@@ -19,14 +19,14 @@ test('all registered IDs are unique nine-digit MMSI',async()=>{
  const {REDNINGSSELSKAPET_MMSI}=await registry();
  const ids=Object.keys(REDNINGSSELSKAPET_MMSI);
  assert.ok(ids.length>=12);
- assert.ok(ids.every(id=>/^\\d{9}$/.test(id)));
+ assert.ok(ids.every(id=>/^\d{9}$/.test(id)));
  assert.equal(new Set(ids).size,ids.length);
 });
 test('Worker retains fresh rescue craft with stopped AIS and does not add requests',()=>{
  const src=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
- assert.match(src,/rescueIdentity\\(v\\).*d<=110.*recentAisFix/s);
- assert.match(src,/category:rescue\\?"redningsskoyte":category/);
- assert.match(src,/Boolean\\(row\\.rescue\\)/);
+ assert.match(src,/rescueIdentity\(v\).*d<=110.*recentAisFix/s);
+ assert.match(src,/category:rescue\?"redningsskoyte":category/);
+ assert.match(src,/Boolean\(row\.rescue\)/);
 });
 test('Map shows rescue icon before slow harbour icon',()=>{
  const src=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
@@ -35,5 +35,5 @@ test('Map shows rescue icon before slow harbour icon',()=>{
  const slice=src.slice(i,j);
  assert.ok(slice.indexOf('if(v?.rescue?.rs)')>=0);
  assert.ok(slice.indexOf('if(v?.rescue?.rs)')<slice.indexOf('if(slowHarborVessel(v))'));
- assert.match(src,/if\\(v\\?\\.rescue\\?\\.rs\\)return true/);
+ assert.match(src,/if\(v\?\.rescue\?\.rs\)return true/);
 });
