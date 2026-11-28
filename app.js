@@ -3421,11 +3421,10 @@ function avinorMatchPlausible(p,f,exact=false){
 // Verified operational callsign association. Only use against today's
 // matching Avinor KSU flight, never as an unconditional flight route.
 // Observed operational callsigns, scoped to the matching Avinor movement.
-// WIF5AD (LN-WDI) was observed taxiing before WF571 KSU->BGO on 24.11.2026.
-// Arrival WIF5DY/WF570 is a separate flight and must not be carried forward.
+// Only retain confirmed operational callsign associations that are independent
+// of the earlier mistaken LN-WDI identification for the Bergen photo aircraft.
 const VERIFIED_KSU_CALLSIGNS=Object.freeze({
- WIF9VK:{flight:'WF568',direction:'A',airport:'BGO'},
- WIF5AD:{flight:'WF571',direction:'D',airport:'BGO',registration:'LN-WDI'}
+ WIF9VK:{flight:'WF568',direction:'A',airport:'BGO'}
 });
 function verifiedKsuCallsignMatch(p,f){
  const call=compactFlightId(p?.flight);
