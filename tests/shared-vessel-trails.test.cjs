@@ -33,7 +33,8 @@ test('impossible position jump starts a new segment',async()=>{
  const {advanceVesselTrails}=await moduleUnderTest();
  let a=advanceVesselTrails({},[ship(t)],t).tracks;
  a=advanceVesselTrails(a,[ship(t+30000,63.4,8.4)],t+30000).tracks;
- assert.equal(a['259604000'].length,1);
+ assert.equal(a['259604000'].length,2);
+ assert.equal(a['259604000'][1].breakBefore,true);
 });
 test('unavailable or invalid MMSI does not create a shared track',async()=>{
  const {advanceVesselTrails}=await moduleUnderTest();
