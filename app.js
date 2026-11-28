@@ -3188,7 +3188,8 @@ function renderVesselGuides(){
   }
 }
 // Slow vessels are secondary context, visible only when zoomed into the inner harbour.
-const STATIONARY_HARBOR_MIN_ZOOM=13;
+// Keep stationary ships visible in ordinary city/harbour views.
+const STATIONARY_HARBOR_MIN_ZOOM=11;
 function slowHarborVessel(v){
  if(isSundbatenAngvik(v))return false;
  const speed=v?.speed===null||v?.speed===undefined||v?.speed===''?NaN:Number(v.speed);
