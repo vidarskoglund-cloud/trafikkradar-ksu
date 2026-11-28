@@ -3110,9 +3110,18 @@ function renderVesselGuides(){
     const visibleMinutes=dHarbour<=VESSEL_HARBOR_CORE_NM?15:dKsu<=10?30:dKsu<=30?60:120;
     const cutoff=now-visibleMinutes*60000;
     const serverFixes=sharedFresh&&Array.isArray(fromServer)?
-      fromServer.filter(p=>validVesselTrackFix(p,now,120*60000)):[];
-    const fixes=(serverFixes.length?serverFixes:(row.fixes||[]))
-      .filter(p=>validVesselTrackFix(p,now,120*60000)&&p.at>=cutoff)
+      fromServer.filter(p=>validVesselTrackFix(p,now,120*60000)&&p.at>=cutoff):[];
+    const localFixes=(row.fixes||[]).filter(p=>validVesselTrackFix(p,now)&&p.at>=cutoff);
+    // A newly deployed shared store may have only a single AIS point.
+    // Never hide an already drawable local track until the shared track can
+    // form at least one valid two-point observed segment.
+    const hasDrawableSegment=fixes=>fixes.some((p,i)=>{
+      if(!i||p.breakBefore)return false;
+      const previous=fixes[i-1];
+      return p.at>previous.at&&p.at-previous.at<=3*60000&&
+        nm(dist(previous.lat,previous.lon,p.lat,p.lon))<=1.5;
+    });
+    const fixes=(hasDrawableSegment(serverFixes)?serverFixes:localFixes)
       .sort((a,b)=>a.at-b.at);
     // Draw distinct observed segments. Never connect over a signal gap,
     // an implausible position jump, or missing historical fixes.
