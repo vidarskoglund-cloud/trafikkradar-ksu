@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const CACHE='kristiansund-vessel-photos-v11', pending=new Map();
+const CACHE='kristiansund-vessel-photos-v12', pending=new Map();
 const photoErrors=new Map();
 // Source-verified Commons file titles, bound to a specific AIS identity.
 // A title is only a lookup hint: each image still passes the license and identity checks.
@@ -84,6 +84,10 @@ function pick(v,pages){
   if(!/^https:\/\/upload\.wikimedia\.org\//.test(src||'')||!/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/.test(source||''))continue;
   const categories=(page.categories||[]).map(x=>String(x.title||'').replace(/^Category:/i,'')).join(' ');
   const description=plain(meta.ImageDescription?.value||'');
+  // A matching IMO can occur on cabin and machinery photographs.
+  // Filter explicitly identified interior views rather than displaying them as ship portraits.
+  const interior=/(?:interior|inside|engine[ _-]?room|machine[ _-]?room|wheelhouse[ _-]?interior|bridge[ _-]?interior|cabin[ _-]?interior|saloon|staircase|stairwell|corridor|interi[oø]r|maskinrom|innvendig|trapp|lugar)/i;
+  if(interior.test(filename+' '+categories+' '+description))continue;
   const titleName=words.length&&hasWords(filename,words);
   const categoryName=words.length&&hasWords(categories,words);
   const descriptionName=words.length&&hasWords(description,words);
