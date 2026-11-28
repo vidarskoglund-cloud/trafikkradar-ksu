@@ -2675,6 +2675,7 @@ async function updateSharedHarbourStays(){
   sharedHarbourStays=json.active;
   sharedHarbourHistory=Array.isArray(json.history)?json.history:[];
   sharedHarbourCheckedAt=Date.now();
+  if(selectedVesselTypeKey)updateTypeCard(selected);
  }catch(error){
   // Do not extend stale periods on the client when central AIS data is unavailable.
   if(Date.now()-sharedHarbourCheckedAt>5*60000)sharedHarbourStays={};
@@ -3196,7 +3197,7 @@ async function loadVessels(){
     lastSuccessfulAisAt=Date.now();
     lastAisRefreshError='';
     updateVesselMotionHistory(vessels);
-    await updateSharedHarbourStays();
+    void updateSharedHarbourStays(); // Do not delay AIS rendering on a separate status lookup.
     observeHarbourDepartures(vessels);
     renderVessels();
     autoSelectHarborVessel();
