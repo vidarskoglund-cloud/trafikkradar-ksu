@@ -95,27 +95,32 @@ function renderHarborCameras(){
   const marker=L.marker([cam.lat,cam.lon],{
    icon:harborCameraIcon(),pane:'harborCameraPane',zIndexOffset:700,
    title:'Kamera: '+cam.title
-  }).bindPopup(popup,{maxWidth:365,minWidth:235,autoPan:true,autoPanPaddingTopLeft:[12,70],autoPanPaddingBottomRight:[12,90]});
-  marker.on('popupopen',event=>{
+  });
+  marker.on('click',event=>{
+   if(event.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);
    holdCameraView();
-   const target=event.popup.getElement()?.querySelector('.harbor-camera-player');
+   document.getElementById('harbor-camera-dialog')?.remove();
+   const overlay=document.createElement('div');
+   overlay.id='harbor-camera-dialog';
+   overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:16px;';
+   const panel=document.createElement('div');
+   panel.style.cssText='background:white;color:#172033;border-radius:12px;padding:16px;width:min(100%,420px);max-height:90vh;overflow:auto;box-sizing:border-box;';
+   panel.innerHTML='<button type="button" style="float:right;color:#172033;background:white;border:1px solid #64748b;border-radius:6px;padding:6px 12px">Lukk</button>'+popup;
+   overlay.appendChild(panel);
+   document.body.appendChild(overlay);
+   panel.querySelector('button').addEventListener('click',()=>{overlay.remove();releaseCameraView();});
+   const target=panel.querySelector('.harbor-camera-player');
    const start=target?.querySelector('.harbor-camera-play');
-   if(!start)return;
-   start.addEventListener('click',eventClick=>{
-    eventClick.stopPropagation();
-    if(!target.isConnected)return;
+   if(start)start.addEventListener('click',()=>{
     const frame=document.createElement('iframe');
     frame.title='Kamera: '+cam.title;
-    frame.src='https://www.youtube.com/embed/'+cam.video+'?autoplay=1&mute=1&playsinline=1&origin='+encodeURIComponent(location.origin)+'';
+    frame.src='https://www.youtube.com/embed/'+cam.video+'?autoplay=1&mute=1&playsinline=1&origin='+encodeURIComponent(location.origin);
     frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
     frame.allowFullscreen=true;
-    frame.loading='eager';
     frame.referrerPolicy='strict-origin-when-cross-origin';
     target.replaceChildren(frame);
-    event.popup.update();
    },{once:true});
   });
-  marker.on('popupclose',releaseCameraView);
   marker.addTo(harborCameraLayer);
  }
 }
