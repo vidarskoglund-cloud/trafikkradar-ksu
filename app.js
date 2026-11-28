@@ -74,16 +74,21 @@ function renderHarborCameras(){
  if(harborCamerasRendered)return;
  harborCamerasRendered=true;
  for(const cam of HARBOR_CAMERAS){
-  const validated=cam.id==='vagen'; // User checked the YouTube stream on 28 Nov 2026.
-  const status=validated?'YouTube-sending bekreftet av bruker':'Direktesending ikke bekreftet · kan være utilgjengelig';
+  // User test: Vagen YouTube works. Streambird's first listed feed did not
+  // work, while the other two did. These are distinct playback sources.
+  const validated=cam.id==='vagen';
+  const streambirdWorking=cam.id==='centrum'||cam.id==='nordlandet';
+  const status=validated?'YouTube-video fungerer · Streambird kan ha en annen sending':
+    streambirdWorking?'Video bekreftet hos Streambird · YouTube virker ikke':'Kamerastatus ukjent';
   const popup='<div class="harbor-camera-popup"><b>'+cam.title+'</b>'+
     '<small>'+cam.area+' · Omtrentlig område, kamerastativ ikke verifisert</small>'+
     '<small>'+status+'</small>'+
     '<div class="harbor-camera-player" data-camera-id="'+cam.id+'">'+
       (validated?'<button type="button" class="harbor-camera-play">Vis direktesending</button>':
-        '<span>Video ikke bekreftet. Bruk lenkene nedenfor for kontroll.</span>')+'</div>'+
+        '<span>Åpne fungerende videokilde hos Streambird via lenken nedenfor.</span>')+'</div>'+
     '<a href="https://www.youtube.com/watch?v='+cam.video+'" target="_blank" rel="noopener noreferrer">Kontroller på YouTube</a>'+
-    '<a href="https://www.streambird.no/kristiansund-webcam" target="_blank" rel="noopener noreferrer">Se kameraene hos Streambird Pro</a></div>';
+    '<a href="https://www.streambird.no/kristiansund-webcam" target="_blank" rel="noopener noreferrer">'+
+     (streambirdWorking?'Åpne video hos Streambird':'Se kameraene hos Streambird Pro')+'</a></div>';
   const marker=L.marker([cam.lat,cam.lon],{
    icon:harborCameraIcon(),pane:'harborCameraPane',zIndexOffset:700,
    title:'Kamera: '+cam.title
