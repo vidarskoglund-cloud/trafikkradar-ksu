@@ -3,6 +3,7 @@
 // No classification by "RS" prefixes, names, AIS type, or presumed rescue missions.
 // Additional fleet vessels must be added only after their MMSI is verified.
 export const REDNINGSSELSKAPET_MMSI=Object.freeze({
+ "257641000":{rs:"RS 160",name:"Horn Rescue",source:"https://rs.no/om-oss/redningsskoytene/rs-160-horn-rescue/"},
  "259343000":{rs:"RS 111",name:"Peter Henry von Koss",source:"https://rs.no/om-oss/redningsskoytene/rs-111-peter-henry-von-koss/"},
  "257904900":{rs:"RS 128",name:"Gideon",source:"https://rs.no/om-oss/redningsskoytene/rs-128-gideon/"},
  "258235500":{rs:"RS 142",name:"Horn Flyer",source:"https://rs.no/om-oss/redningsskoytene/rs-142-horn-flyer/"},
