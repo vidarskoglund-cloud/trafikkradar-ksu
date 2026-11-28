@@ -46,18 +46,16 @@ function restore(){
  }catch(e){}
 }
 function observe(items,now=Date.now()){
- const seen=new Set();
  for(const v of items||[]){
   const id=String(v?.mmsi||'').trim();
   if(!/^\d{9}$/.test(id))continue;
-  const ts=time(v.msgtime),speed=Number(v.speed);
+  const ts=time(v.msgtime),speed=v.speed==null||v.speed===''?NaN:Number(v.speed);
   if(!Number.isFinite(ts)||ts>now+120000||now-ts>MAX_AGE||!Number.isFinite(speed))continue;
   const quay=candidate(v),old=records.get(id);
   if(!quay||speed>0.5){
    if(old&&ts>old.last)records.delete(id);
    continue;
   }
-  seen.add(id);
   if(old && ts<=old.last)continue; // never stretch a stay on a repeated AIS fix
   if(old && old.quay===quay.name && ts-old.last<=MAX_GAP &&
       ts-old.first<=MAX_STAY && metres(Number(v.lat),Number(v.lon),old.lat,old.lon)<=100){
@@ -74,7 +72,7 @@ function status(v,now=Date.now()){
  if(!r||r.count<2||r.last-r.first<MIN_OBSERVE||now-r.last>MAX_AGE)return null;
  const quay=candidate(v);
  if(!quay||quay.name!==r.quay)return null;
- const speed=Number(v?.speed),ts=time(v?.msgtime);
+ const speed=v?.speed==null||v?.speed===''?NaN:Number(v.speed),ts=time(v?.msgtime);
  if(!Number.isFinite(speed)||speed>0.5||!Number.isFinite(ts)||ts<r.last-MAX_GAP)return null;
  return {quay:r.quay,first:r.first,last:r.last,minutes:Math.max(0,Math.floor((now-r.first)/60000))};
 }
