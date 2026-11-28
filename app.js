@@ -75,6 +75,8 @@ function renderHarborCameras(){
  if(harborCamerasRendered)return;
  harborCamerasRendered=true;
  for(const cam of HARBOR_CAMERAS){
+  // Temporarily hide hotel camera until a working live stream is confirmed.
+  if(cam.id==='centrum')continue;
   // User test: Vagen YouTube works. Streambird's first listed feed did not
   // work, while the other two did. These are distinct playback sources.
   const validated=cam.id==='vagen'||cam.id==='nordlandet';
