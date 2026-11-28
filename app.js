@@ -2646,6 +2646,40 @@ const VESSEL_HARBOR_CENTER=[63.1115,7.7600];
 const VESSEL_HARBOR_CORE_NM=2.2;
 const VESSEL_HARBOR_APPROACH_NM=6.0;
 const vesselMotionHistory=new Map();
+let sharedHarbourStays={};
+let sharedHarbourHistory=[];
+let sharedHarbourCheckedAt=0;
+const HARBOUR_STAYS_URL='https://flyradar-ksu.vidar-skoglund.workers.dev/harbour-stays';
+function sharedHarbourStay(v){
+ const id=String(v?.mmsi||'').trim();
+ const item=sharedHarbourStays[id];
+ if(!item||Date.now()-sharedHarbourCheckedAt>5*60000)return null;
+ return item;
+}
+function sharedHarbourStayLabel(item){
+ if(!item)return '';
+ const first=Date.parse(item.first_observed_at);
+ if(!Number.isFinite(first))return '';
+ const mins=Math.max(0,Math.floor((Date.now()-first)/60000));
+ const duration=(mins>=1440?Math.floor(mins/1440)+' d ':'')+
+   (mins>=60?Math.floor((mins%1440)/60)+' t ':'')+(mins%60)+' min';
+ return (item.kind==='quay'?'Mulig kaiopphold':'Mulig opphold i havneområdet')+
+    ' · '+item.area+' · minst '+duration+' observert (felles AIS)';
+}
+async function updateSharedHarbourStays(){
+ try{
+  const response=await fetch(HARBOUR_STAYS_URL,{cache:'no-store',signal:AbortSignal.timeout(11000)});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const json=await response.json();
+  if(!json?.ok||!json.active||typeof json.active!=='object')throw new Error('Ugyldig status');
+  sharedHarbourStays=json.active;
+  sharedHarbourHistory=Array.isArray(json.history)?json.history:[];
+  sharedHarbourCheckedAt=Date.now();
+ }catch(error){
+  // Do not extend stale periods on the client when central AIS data is unavailable.
+  if(Date.now()-sharedHarbourCheckedAt>5*60000)sharedHarbourStays={};
+ }
+}
 const VESSEL_TRACK_KEEP_MS=30*60*1000;
 const VESSEL_TRACK_MAX_FIXES=120;
 const VESSEL_TRACK_STORAGE_KEY='trafikkradar-vessel-trails-v1';
@@ -2788,9 +2822,9 @@ function vesselKey(v){return String(v.mmsi||v.name||'').trim();}
 function vesselDetail(v){
  const name=v.name||('MMSI '+(v.mmsi||'ukjent'));
  const category=v.category==='hurtigrute'?'Hurtigruten/Havila':v.category==='hurtigbat'?'Hurtigbåt':v.category==='mulig_hurtigbat'?'Mulig hurtigbåt':vesselKind(v);
- const berth=window.KsuBerthStay?.status(v);
+ const berth=sharedHarbourStay(v);
  const fields=[
-  ...(berth?[['Kaiopphold (estimat)',window.KsuBerthStay.label(berth)]]:[]),
+  ...(berth?[['Kaiopphold (estimat)',sharedHarbourStayLabel(berth)]]:[]),
   ['Type',category],['MMSI',v.mmsi],['Fart',Number.isFinite(Number(v.speed))?Number(v.speed).toFixed(1)+' knop':''],
   ['Kurs',Number.isFinite(Number(v.course))?Math.round(Number(v.course))+'°':''],
   ['Avstand KSU',Number.isFinite(Number(v.distanceNm))?Number(v.distanceNm).toFixed(1)+' NM':''],
@@ -2941,8 +2975,8 @@ function vesselDimensionIllustration(v){
 function vesselTypeCard(v){
  const title=v.name||('MMSI '+(v.mmsi||'ukjent'));
  const category=v.category==='hurtigrute'?'Hurtigruten/Havila':v.category==='hurtigbat'?'Hurtigbåt':v.category==='mulig_hurtigbat'?'Mulig hurtigbåt':vesselKind(v);
- const berth=window.KsuBerthStay?.status(v);
- const fields=[...(berth?[['Kaiopphold (estimat)',window.KsuBerthStay.label(berth)]]:[]),['MMSI',v.mmsi],['IMO',v.imo],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
+ const berth=sharedHarbourStay(v);
+ const fields=[...(berth?[['Kaiopphold (estimat)',sharedHarbourStayLabel(berth)]]:[]),['MMSI',v.mmsi],['IMO',v.imo],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
  const speed=v.speed!=null&&v.speed!==''&&Number.isFinite(Number(v.speed))?Number(v.speed).toFixed(1)+' knop':'–';
  const course=v.course!=null&&v.course!==''&&Number.isFinite(Number(v.course))?Math.round(Number(v.course))+'°':'–';
  return '<section class="vessel-detail" aria-label="Valgt skip">'+
@@ -2967,8 +3001,8 @@ function updateTypeCard(p){
    if(speed)speed.textContent=vessel.speed!=null&&vessel.speed!==''&&Number.isFinite(Number(vessel.speed))?Number(vessel.speed).toFixed(1)+' knop':'–';
    if(course)course.textContent=vessel.course!=null&&vessel.course!==''&&Number.isFinite(Number(vessel.course))?Math.round(Number(vessel.course))+'°':'–';
    const name=el.querySelector('#vessel-detail-name');if(name)name.textContent=vessel.name||('MMSI '+(vessel.mmsi||'ukjent'));
-   const berth=window.KsuBerthStay?.status(vessel);
-  const fields={'Kaiopphold (estimat)':berth?window.KsuBerthStay.label(berth):null,MMSI:vessel.mmsi,IMO:vessel.imo,'Oppgitt AIS-destinasjon':vessel.destination,Lengde:vessel.length&&vessel.length+' m',Bredde:vessel.width&&vessel.width+' m','Siste AIS-posisjon':formatAisTime(vessel.msgtime)};
+   const berth=sharedHarbourStay(vessel);
+  const fields={'Kaiopphold (estimat)':berth?sharedHarbourStayLabel(berth):null,MMSI:vessel.mmsi,IMO:vessel.imo,'Oppgitt AIS-destinasjon':vessel.destination,Lengde:vessel.length&&vessel.length+' m',Bredde:vessel.width&&vessel.width+' m','Siste AIS-posisjon':formatAisTime(vessel.msgtime)};
    let berthField=el.querySelector('[data-vessel-field="Kaiopphold (estimat)"]');
    if(berth&&!berthField){
      berthField=document.createElement('span');
@@ -3162,7 +3196,7 @@ async function loadVessels(){
     lastSuccessfulAisAt=Date.now();
     lastAisRefreshError='';
     updateVesselMotionHistory(vessels);
-    window.KsuBerthStay?.observe(vessels);
+    await updateSharedHarbourStays();
     observeHarbourDepartures(vessels);
     renderVessels();
     autoSelectHarborVessel();
