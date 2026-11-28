@@ -36,7 +36,7 @@ let vesselGuideLayer=L.layerGroup().addTo(map); // AIS guide overlays
 const HARBOR_CAMERAS=Object.freeze([
  {id:'centrum',title:'Sentrum mot Nordlandet',lat:63.1103,lon:7.7279,video:'gAtrNiuI544',area:'Sentrum/Kirkelandet'},
  {id:'vagen',title:'Vågen',lat:63.118702,lon:7.733055,video:'JJuaHGhd8g8',area:'Vågen'},
- {id:'nordlandet',title:'Nordlandet mot sentrum',lat:63.10989,lon:7.7536,video:'6zmdtvep0AQ',area:'Nordlandet'}
+ {id:'nordlandet',title:'Nordlandet mot sentrum',lat:63.10989,lon:7.7536,video:'OEHJwXVAAoY',area:'Nordlandet'}
 ]);
 map.createPane('harborCameraPane');
 map.getPane('harborCameraPane').style.zIndex='660';
@@ -77,7 +77,7 @@ function renderHarborCameras(){
  for(const cam of HARBOR_CAMERAS){
   // User test: Vagen YouTube works. Streambird's first listed feed did not
   // work, while the other two did. These are distinct playback sources.
-  const validated=cam.id==='vagen';
+  const validated=cam.id==='vagen'||cam.id==='nordlandet';
   // Exact correspondence between the two working Streambird players and the
   // three existing map labels is not verified.
   const streambirdWorking=!validated;
