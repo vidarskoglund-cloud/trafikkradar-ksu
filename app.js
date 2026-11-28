@@ -62,7 +62,7 @@ function harborCameraIcon(){
  });
 }
 function renderHarborCameras(){
- // Keep active popup alive while zooming; rebuilding all markers closes video.
+ // Preserve the selected popup and its player when the map is zoomed.
  if(map.getZoom()<11){
   if(harborCamerasRendered){
    harborCameraLayer.clearLayers();
@@ -74,27 +74,38 @@ function renderHarborCameras(){
  if(harborCamerasRendered)return;
  harborCamerasRendered=true;
  for(const cam of HARBOR_CAMERAS){
+  const validated=cam.id==='vagen'; // User checked the YouTube stream on 28 Nov 2026.
+  const status=validated?'YouTube-sending bekreftet av bruker':'Direktesending ikke bekreftet · kan være utilgjengelig';
   const popup='<div class="harbor-camera-popup"><b>'+cam.title+'</b>'+
     '<small>'+cam.area+' · Omtrentlig område, kamerastativ ikke verifisert</small>'+
-    '<div class="harbor-camera-player" data-camera-id="'+cam.id+'"><span>Åpner direktesending…</span></div>'+
-    '<a href="https://www.youtube.com/watch?v='+cam.video+'" target="_blank" rel="noopener noreferrer">Se originalsending på YouTube</a></div>';
+    '<small>'+status+'</small>'+
+    '<div class="harbor-camera-player" data-camera-id="'+cam.id+'">'+
+      (validated?'<button type="button" class="harbor-camera-play">Vis direktesending</button>':
+        '<span>Video ikke bekreftet. Bruk lenkene nedenfor for kontroll.</span>')+'</div>'+
+    '<a href="https://www.youtube.com/watch?v='+cam.video+'" target="_blank" rel="noopener noreferrer">Kontroller på YouTube</a>'+
+    '<a href="https://www.streambird.no/kristiansund-webcam" target="_blank" rel="noopener noreferrer">Se kameraene hos Streambird Pro</a></div>';
   const marker=L.marker([cam.lat,cam.lon],{
    icon:harborCameraIcon(),pane:'harborCameraPane',zIndexOffset:700,
-   title:'Livekamera: '+cam.title
+   title:'Kamera: '+cam.title
   }).bindPopup(popup,{maxWidth:365,minWidth:235,autoPan:false});
   marker.on('popupopen',event=>{
    holdCameraView();
    const target=event.popup.getElement()?.querySelector('.harbor-camera-player');
-   if(!target)return;
-   const frame=document.createElement('iframe');
-   frame.title='Livekamera: '+cam.title;
-   frame.src='https://www.youtube-nocookie.com/embed/'+cam.video+'?autoplay=1&mute=1&playsinline=1';
-   frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
-   frame.allowFullscreen=true;
-   frame.loading='eager';
-   frame.referrerPolicy='strict-origin-when-cross-origin';
-   target.replaceChildren(frame);
-   event.popup.update();
+   const start=target?.querySelector('.harbor-camera-play');
+   if(!start)return;
+   L.DomEvent.disableClickPropagation(target);
+   start.addEventListener('click',()=>{
+    if(!target.isConnected)return;
+    const frame=document.createElement('iframe');
+    frame.title='Kamera: '+cam.title;
+    frame.src='https://www.youtube-nocookie.com/embed/'+cam.video+'?autoplay=1&mute=1&playsinline=1';
+    frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+    frame.allowFullscreen=true;
+    frame.loading='eager';
+    frame.referrerPolicy='strict-origin-when-cross-origin';
+    target.replaceChildren(frame);
+    event.popup.update();
+   },{once:true});
   });
   marker.on('popupclose',releaseCameraView);
   marker.addTo(harborCameraLayer);
