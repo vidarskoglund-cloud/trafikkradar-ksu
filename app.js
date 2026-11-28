@@ -2701,10 +2701,10 @@ const VESSEL_TRACK_KEEP_MS=30*60*1000;
 const VESSEL_TRACK_MAX_FIXES=120;
 const VESSEL_TRACK_STORAGE_KEY='trafikkradar-vessel-trails-v1';
 const VESSEL_TRACK_MAX_VESSELS=100;
-function validVesselTrackFix(p,now=Date.now()){
+function validVesselTrackFix(p,now=Date.now(),keepMs=VESSEL_TRACK_KEEP_MS){
   return p && Number.isFinite(p.lat) && Math.abs(p.lat)<=90 &&
     Number.isFinite(p.lon) && Math.abs(p.lon)<=180 &&
-    Number.isFinite(p.at) && p.at<=now+10000 && now-p.at<=VESSEL_TRACK_KEEP_MS;
+    Number.isFinite(p.at) && p.at<=now+10000 && now-p.at<=keepMs;
 }
 function loadStoredVesselTracks(){
   try{
@@ -3105,14 +3105,31 @@ function renderVesselGuides(){
     // Previous route: observed AIS positions only, also after a vessel stops.
     const fromServer=sharedVesselTrails[String(v?.mmsi||'')];
     const sharedFresh=Date.now()-sharedVesselTrailsAt<=120000;
+    const dHarbour=nm(dist(lat,lon,VESSEL_HARBOR_CENTER[0],VESSEL_HARBOR_CENTER[1]));
+    const dKsu=nm(dist(lat,lon,63.1118,7.8245));
+    const visibleMinutes=dHarbour<=VESSEL_HARBOR_CORE_NM?15:dKsu<=10?30:dKsu<=30?60:120;
+    const cutoff=now-visibleMinutes*60000;
     const serverFixes=sharedFresh&&Array.isArray(fromServer)?
-      fromServer.filter(p=>validVesselTrackFix(p,now)):[];
-    const fixes=serverFixes.length?serverFixes:(row.fixes||[]).filter(p=>validVesselTrackFix(p,now));
-    if(fixes.length>=2){
-      L.polyline(fixes.map(p=>[p.lat,p.lon]),{
+      fromServer.filter(p=>validVesselTrackFix(p,now,120*60000)):[];
+    const fixes=(serverFixes.length?serverFixes:(row.fixes||[]))
+      .filter(p=>validVesselTrackFix(p,now,120*60000)&&p.at>=cutoff)
+      .sort((a,b)=>a.at-b.at);
+    // Draw distinct observed segments. Never connect over a signal gap,
+    // an implausible position jump, or missing historical fixes.
+    let segment=[];
+    const drawSegment=()=>{
+      if(segment.length>=2)L.polyline(segment.map(p=>[p.lat,p.lon]),{
         color:'#13d3e6',weight:3,opacity:.8,interactive:false
       }).addTo(vesselGuideLayer);
+    };
+    for(const p of fixes){
+      const prev=segment[segment.length-1];
+      const separated=p.breakBefore||(prev&&(
+        p.at-prev.at>3*60000||nm(dist(prev.lat,prev.lon,p.lat,p.lon))>1.5));
+      if(separated){drawSegment();segment=[];}
+      segment.push(p);
     }
+    drawSegment();
     // Short course-over-ground guide, NOT a predicted destination.
     if(!Number.isFinite(speed)||speed<1.5)continue;
     if(v.course===null||v.course===undefined||v.course==='')continue;
