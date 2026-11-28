@@ -3,10 +3,15 @@
 (function(root){
 'use strict';
 const KEY='trafikkradar-berth-observations-v1';
+// Known quay proximity areas. Coordinates are indicative, not exact berth polygons.
 const QUAYS=[
  {name:'Vedkaia-området',lat:63.116005,lon:7.731658,radiusM:140},
  {name:'Vågakaia-området',lat:63.112747,lon:7.7326984,radiusM:140}
 ];
+// The existing harbour-core radius encompasses the broader Kristiansund harbour.
+// For positions outside named quay proximity, describe harbour presence only,
+// because AIS cannot establish whether a vessel is alongside or at anchor.
+const HARBOR={name:'Kristiansund havneområde',lat:63.1115,lon:7.7600,radiusM:2.2*1852};
 const MAX_AGE=10*60*1000,MAX_GAP=10*60*1000,MIN_OBSERVE=3*60*1000;
 const MAX_STAY=30*24*60*60*1000,MAX_ROWS=120;
 const records=new Map();
@@ -23,7 +28,8 @@ function time(raw){
 function candidate(v){
  const lat=Number(v?.lat),lon=Number(v?.lon);
  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null;
- return QUAYS.find(q=>metres(lat,lon,q.lat,q.lon)<=q.radiusM)||null;
+ return QUAYS.find(q=>metres(lat,lon,q.lat,q.lon)<=q.radiusM)||
+  (metres(lat,lon,HARBOR.lat,HARBOR.lon)<=HARBOR.radiusM?HARBOR:null);
 }
 function save(){
  try{
@@ -40,7 +46,7 @@ function restore(){
    const [id,r]=entry;
    if(!/^\d{9}$/.test(id)||!r||!Number.isFinite(r.first)||!Number.isFinite(r.last))continue;
    if(Date.now()-r.last>MAX_GAP||r.last-r.first>MAX_STAY)continue;
-   if(!QUAYS.some(q=>q.name===r.quay))continue;
+   if(![...QUAYS,HARBOR].some(q=>q.name===r.quay))continue;
    records.set(id,r);
   }
  }catch(e){}
@@ -74,12 +80,12 @@ function status(v,now=Date.now()){
  if(!quay||quay.name!==r.quay)return null;
  const speed=v?.speed==null||v?.speed===''?NaN:Number(v.speed),ts=time(v?.msgtime);
  if(!Number.isFinite(speed)||speed>0.5||!Number.isFinite(ts)||ts<r.last-MAX_GAP)return null;
- return {quay:r.quay,first:r.first,last:r.last,minutes:Math.max(0,Math.floor((now-r.first)/60000))};
+ return {quay:r.quay,kind:r.quay===HARBOR.name?'harbor':'quay',first:r.first,last:r.last,minutes:Math.max(0,Math.floor((now-r.first)/60000))};
 }
 function label(info){
  if(!info)return '';
  const mins=info.minutes;
- return 'Mulig kaiopphold · '+info.quay+' · minst '+(mins>=1440?Math.floor(mins/1440)+' d ':'')+(mins>=60?Math.floor(mins%1440/60)+' t ':'')+(mins%60)+' min observert';
+ return (info.kind==='harbor'?'Mulig opphold i havneområdet':'Mulig kaiopphold')+' · '+info.quay+' · minst '+(mins>=1440?Math.floor(mins/1440)+' d ':'')+(mins>=60?Math.floor(mins%1440/60)+' t ':'')+(mins%60)+' min observert';
 }
 restore();
 root.KsuBerthStay={observe,status,label};
