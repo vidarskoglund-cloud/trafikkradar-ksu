@@ -67,6 +67,22 @@ jobs:
           with open("data/avinor-ksu.json","w",encoding="utf-8") as f:
               json.dump({"generated_at": datetime.now(timezone.utc).isoformat(), "flights": flights}, f, ensure_ascii=False)
 
+      - name: Stamp deployed frontend version
+        shell: python
+        env:
+          SITE_BUILD_SHA: ${{ github.sha }}
+        run: |
+          import json, os
+          from pathlib import Path
+          build = os.environ["SITE_BUILD_SHA"]
+          path = Path("index.html")
+          html = path.read_text(encoding="utf-8")
+          marker = "__TRAFIKKRADAR_BUILD__"
+          if marker not in html:
+              raise SystemExit("Missing site build marker in index.html")
+          path.write_text(html.replace(marker, build), encoding="utf-8")
+          Path("version.json").write_text(json.dumps({"build": build}) + "\n", encoding="utf-8")
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
