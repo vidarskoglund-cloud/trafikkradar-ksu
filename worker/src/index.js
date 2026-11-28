@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { advanceHarbourStays, publicHarbourStays } from "./harbour-stays.js";
+import { advanceVesselTrails, publicVesselTrails } from "./vessel-trails.js";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 
 const ADSB_PAUSE_UNTIL_MS = 0; // ADS-B tracking enabled.
@@ -169,6 +170,19 @@ export class TrackStore extends DurableObject {
 
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if(request.method==="POST" && url.pathname==="/vessel-trails-observe"){
+      const data=await request.json();
+      const items=Array.isArray(data?.vessels)?data.vessels:[];
+      const previous=(await this.ctx.storage.get("vessel-trails"))||{};
+      const next=advanceVesselTrails(previous,items);
+      if(next.changed)await this.ctx.storage.put("vessel-trails",next.tracks);
+      return new Response(JSON.stringify({ok:true}),{headers:{"Content-Type":"application/json"}});
+    }
+    if(request.method==="GET" && url.pathname==="/vessel-trails"){
+      const tracks=(await this.ctx.storage.get("vessel-trails"))||{};
+      return new Response(JSON.stringify(publicVesselTrails(tracks)),{headers:{"Content-Type":"application/json"}});
+    }
 
     if (request.method === "POST" && url.pathname === "/harbour-observe") {
       const payload=await request.json();
@@ -1310,6 +1324,16 @@ export default {
       }
     }
 
+    if(url.pathname==="/vessel-trails"){
+      if(!env.TRACK_STORE)return new Response(JSON.stringify({ok:false,error:"Shared store unavailable"}),{status:503,headers:{...corsHeaders(),"Cache-Control":"no-store"}});
+      try{
+        const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
+        const result=await stub.fetch("https://track-store/vessel-trails");
+        return new Response(result.body,{status:result.status,headers:{...corsHeaders(),"Cache-Control":"no-store"}});
+      }catch(error){
+        return new Response(JSON.stringify({ok:false,error:"Shared AIS track lookup unavailable"}),{status:503,headers:{...corsHeaders(),"Cache-Control":"no-store"}});
+      }
+    }
     if (url.pathname === "/harbour-stays") {
       if(!env.TRACK_STORE)return new Response(JSON.stringify({ok:false,error:"Shared store unavailable"}),{status:503,headers:{...corsHeaders(),"Cache-Control":"no-store"}});
       try{
@@ -1393,6 +1417,19 @@ export default {
           }
         }
         vessels.sort((a, b) => a.distanceNm - b.distanceNm);
+        // Shared AIS trails and harbour stays use the same upstream fetch.
+        // Both are independent of which browser is open.
+        if(env.TRACK_STORE && ctx?.waitUntil){
+          ctx.waitUntil((async()=>{
+            try{
+              const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
+              await stub.fetch("https://track-store/vessel-trails-observe",{
+                method:"POST",headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({vessels})
+              });
+            }catch(error){console.warn("Shared AIS trails unavailable",String(error?.message||error));}
+          })());
+        }
         // One shared server record, independent of which browser is open.
         // Never block the AIS response if storage is temporarily unavailable.
         if(env.TRACK_STORE && ctx?.waitUntil){
