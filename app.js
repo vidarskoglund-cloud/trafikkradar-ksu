@@ -2969,8 +2969,13 @@ function updateTypeCard(p){
    const name=el.querySelector('#vessel-detail-name');if(name)name.textContent=vessel.name||('MMSI '+(vessel.mmsi||'ukjent'));
    const berth=window.KsuBerthStay?.status(vessel);
   const fields={'Kaiopphold (estimat)':berth?window.KsuBerthStay.label(berth):null,MMSI:vessel.mmsi,IMO:vessel.imo,'Oppgitt AIS-destinasjon':vessel.destination,Lengde:vessel.length&&vessel.length+' m',Bredde:vessel.width&&vessel.width+' m','Siste AIS-posisjon':formatAisTime(vessel.msgtime)};
-   const berthField=el.querySelector('[data-vessel-field="Kaiopphold (estimat)"]');
-   if(berthField){if(berth){berthField.hidden=false;}else{berthField.hidden=true;}}
+   let berthField=el.querySelector('[data-vessel-field="Kaiopphold (estimat)"]');
+   if(berth&&!berthField){
+     berthField=document.createElement('span');
+     berthField.dataset.vesselField='Kaiopphold (estimat)';
+     el.querySelector('.vessel-detail-fields')?.prepend(berthField);
+   }
+   if(!berth&&berthField)berthField.remove();
    for(const field of el.querySelectorAll('[data-vessel-field]')){
      const key=field.dataset.vesselField,value=fields[key];
      field.textContent=key+': '+(value??'–');
