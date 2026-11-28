@@ -14,7 +14,20 @@ export const REDNINGSSELSKAPET_MMSI=Object.freeze({
  "258027670":{rs:"RS 175",name:"Wilhelm Wilhelmsen",source:"https://rs.no/om-oss/redningsskoytene/rs-175/"},
  "257959900":{rs:"RS 130",name:"Utvær",source:"https://rs.no/om-oss/redningsskoytene/rs-130-utvaer/"},
  "257964900":{rs:"RS 131",name:"Polar Bear",source:"https://rs.no/om-oss/redningsskoytene/rs-131-uni/"},
- "258073000":{rs:"RS 126",name:"Harald V",source:"https://rs.no/om-oss/redningsskoytene/rs-126-harald-v/"}
+ "258073000":{rs:"RS 126",name:"Harald V",source:"https://rs.no/om-oss/redningsskoytene/rs-126-harald-v/"},
+ "258012170":{rs:"RS 808",name:"Sjøvekteren",source:"https://rs.no/om-oss/redningsskoytene/rs-808-sjovekteren/"},
+ "257003550":{rs:"RS 164",name:"Jens Bye",source:"https://rs.no/om-oss/redningsskoytene/rs-164-tbn/"},
+ "257393000":{rs:"RS 158",name:"Idar Ulstein",source:"https://rs.no/om-oss/redningsskoytene/rs-158-idar-ulstein-2/"},
+ "257035500":{rs:"RS 169",name:"Odd Fellow III",source:"https://rs.no/om-oss/redningsskoytene/rs-169-odd-fellow-iii/"},
+ "257035360":{rs:"RS 168",name:"Hans Herman Horn",source:"https://rs.no/om-oss/redningsskoytene/rs-168-hans-herman-horn/"},
+ "259028400":{rs:"RS 177",name:"Einar Helsing UNI",source:"https://rs.no/om-oss/redningsskoytene/rs-177-tbn/"},
+ "259024040":{rs:"RS 176",name:"Leif-Erik Simonsen",source:"https://rs.no/om-oss/redningsskoytene/rs-176-leif-erik-simonsen/"},
+ "259005900":{rs:"RS 174",name:"Oscar Tybring V",source:"https://rs.no/om-oss/redningsskoytene/rs-174-oscar-tybring-v/"},
+ "257089480":{rs:"RS 171",name:"Ivar Formo",source:"https://rs.no/om-oss/redningsskoytene/rs-171-tbn/"},
+ "257067640":{rs:"RS 170",name:"Prinsesse Ragnhild",source:"https://rs.no/om-oss/redningsskoytene/rs-170-prinsesse-ragnhild/"},
+ "258002830":{rs:"RS 173",name:"Erling Skjalgsson",source:"https://rs.no/om-oss/redningsskoytene/rs-173-tbn/"},
+ "259193000":{rs:"RS 125",name:"Det Norske Veritas",source:"https://rs.no/om-oss/redningsskoytene/rs-125-det-norske-veritas/"},
+ "259004550":{rs:"RS 810",name:"Berge liv",source:"https://rs.no/om-oss/redningsskoytene/rs-810-tbn/"}
 });
 export function rescueIdentity(v){
  const mmsi=String(v?.mmsi??"").trim();
