@@ -2646,6 +2646,22 @@ const VESSEL_HARBOR_CENTER=[63.1115,7.7600];
 const VESSEL_HARBOR_CORE_NM=2.2;
 const VESSEL_HARBOR_APPROACH_NM=6.0;
 const vesselMotionHistory=new Map();
+let sharedVesselTrails={};
+let sharedVesselTrailsAt=0;
+const SHARED_VESSEL_TRAILS_URL='https://flyradar-ksu.vidar-skoglund.workers.dev/vessel-trails';
+async function updateSharedVesselTrails(){
+ try{
+  const response=await fetch(SHARED_VESSEL_TRAILS_URL,{cache:'no-store',signal:AbortSignal.timeout(11000)});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const json=await response.json();
+  if(!json?.ok||!json.tracks||typeof json.tracks!=='object')throw new Error('Ugyldige spor');
+  sharedVesselTrails=json.tracks;
+  sharedVesselTrailsAt=Date.now();
+  renderVesselGuides();
+ }catch(error){
+  if(Date.now()-sharedVesselTrailsAt>120000)sharedVesselTrails={};
+ }
+}
 let sharedHarbourStays={};
 let sharedHarbourHistory=[];
 let sharedHarbourCheckedAt=0;
@@ -3087,7 +3103,11 @@ function renderVesselGuides(){
     const lat=Number(v.lat),lon=Number(v.lon),speed=Number(v.speed);
     if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
     // Previous route: observed AIS positions only, also after a vessel stops.
-    const fixes=(row.fixes||[]).filter(p=>now-p.at<=VESSEL_TRACK_KEEP_MS);
+    const fromServer=sharedVesselTrails[String(v?.mmsi||'')];
+    const sharedFresh=Date.now()-sharedVesselTrailsAt<=120000;
+    const serverFixes=sharedFresh&&Array.isArray(fromServer)?
+      fromServer.filter(p=>validVesselTrackFix(p,now)):[];
+    const fixes=serverFixes.length?serverFixes:(row.fixes||[]).filter(p=>validVesselTrackFix(p,now));
     if(fixes.length>=2){
       L.polyline(fixes.map(p=>[p.lat,p.lon]),{
         color:'#13d3e6',weight:3,opacity:.8,interactive:false
@@ -3198,6 +3218,7 @@ async function loadVessels(){
     lastAisRefreshError='';
     updateVesselMotionHistory(vessels);
     void updateSharedHarbourStays(); // Do not delay AIS rendering on a separate status lookup.
+    void updateSharedVesselTrails(); // Shared central history, local tracks remain fallback.
     observeHarbourDepartures(vessels);
     renderVessels();
     autoSelectHarborVessel();
