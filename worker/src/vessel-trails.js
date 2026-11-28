@@ -1,8 +1,8 @@
 // Shared AIS vessel trails (observed positions only).
-// Do not join gaps or create predicted coordinates. Retain at most 30 minutes.
-const KEEP_MS=30*60*1000;
+// Do not join gaps or create predicted coordinates. Retain at most 120 minutes; select a shorter visible trail by distance.
+const KEEP_MS=120*60*1000;
 const MAX_GAP_MS=3*60*1000;
-const MAX_VESSELS=100,MAX_FIXES=120;
+const MAX_VESSELS=100,MAX_FIXES=300;
 const RAD=Math.PI/180;
 function distanceNm(a,b,c,d){
  const h=Math.sin((c-a)*RAD/2)**2+Math.cos(a*RAD)*Math.cos(c*RAD)*Math.sin((d-b)*RAD/2)**2;
@@ -35,7 +35,8 @@ export function advanceVesselTrails(previous,vessels,now=Date.now()){
   if(last&&point.at<=last.at)continue;
   const dist=last?distanceNm(last.lat,last.lon,point.lat,point.lon):0;
   if(last&&point.at-last.at<=MAX_GAP_MS&&dist<0.015)continue;
-  const next=(!last||point.at-last.at>MAX_GAP_MS||dist>1.5)?[point]:[...previousFixes,point];
+  const discontinuity=Boolean(last&&(point.at-last.at>MAX_GAP_MS||dist>1.5));
+  const next=[...previousFixes,{...point,...(discontinuity?{breakBefore:true}:{})}];
   tracks[id]=next.slice(-MAX_FIXES);changed=true;
  }
  const keys=Object.keys(tracks);
@@ -52,5 +53,5 @@ export function publicVesselTrails(tracks,now=Date.now()){
   if(clean.length)result[id]=clean;
  }
  return {ok:true,source:'shared AIS track history',generated_at:new Date(now).toISOString(),
-  keep_minutes:30,tracks:result};
+  keep_minutes:120,tracks:result};
 }
