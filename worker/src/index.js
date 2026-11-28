@@ -1426,7 +1426,9 @@ export default {
           // AIS 30 = fishing, 31/32 = towing, 52 = tug. These generic
           // categories are not evidence for fish-farm service or local ferries.
           const type=Number(v.shipType);
-          const genericKind=type===30?"fiskefartoy":([31,32,52].includes(type)?"slepebat":"");
+          const ferryByName=/^(?:M\/F|MF|FERGE)\s+[A-ZÆØÅ0-9]/i.test(name);
+          const localFerry=type>=60&&type<=69&&ferryByName;
+          const genericKind=type===30?"fiskefartoy":([31,32,52].includes(type)?"slepebat":localFerry?"lokalferge":"");
           const category = coastal ? "hurtigrute" : observed ? "hurtigbat" : fastNamed ? "hurtigbat" : fastRoute ? "mulig_hurtigbat" : pilot ? "losbat" : genericKind;
           const rescue=rescueIdentity(v);
           const ambulance=ambulanceIdentity(v);
