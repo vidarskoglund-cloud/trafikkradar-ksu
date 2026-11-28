@@ -87,7 +87,7 @@ function renderHarborCameras(){
     '<small>'+cam.area+' · Omtrentlig område, kamerastativ ikke verifisert</small>'+
     '<small>'+status+'</small>'+
     '<div class="harbor-camera-player" data-camera-id="'+cam.id+'">'+
-      (validated?'<button type="button" class="harbor-camera-play">Vis direktesending</button>':
+      (validated?'<span>Laster direktesending…</span>':
         '<span>Åpne fungerende videokilde hos Streambird via lenken nedenfor.</span>')+'</div>'+
     '<a href="https://www.youtube.com/watch?v='+cam.video+'" target="_blank" rel="noopener noreferrer">Kontroller på YouTube</a>'+
     '<a href="https://www.streambird.no/kristiansund-webcam" target="_blank" rel="noopener noreferrer">'+
@@ -110,8 +110,7 @@ function renderHarborCameras(){
    document.body.appendChild(overlay);
    panel.querySelector('button').addEventListener('click',()=>{overlay.remove();releaseCameraView();});
    const target=panel.querySelector('.harbor-camera-player');
-   const start=target?.querySelector('.harbor-camera-play');
-   if(start)start.addEventListener('click',()=>{
+   if(validated&&target){
     const frame=document.createElement('iframe');
     frame.title='Kamera: '+cam.title;
     frame.src='https://www.youtube.com/embed/'+cam.video+'?autoplay=1&mute=1&playsinline=1&origin='+encodeURIComponent(location.origin);
@@ -119,7 +118,7 @@ function renderHarborCameras(){
     frame.allowFullscreen=true;
     frame.referrerPolicy='strict-origin-when-cross-origin';
     target.replaceChildren(frame);
-   },{once:true});
+   }
   });
   marker.addTo(harborCameraLayer);
  }
