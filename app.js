@@ -41,6 +41,19 @@ const HARBOR_CAMERAS=Object.freeze([
 map.createPane('harborCameraPane');
 map.getPane('harborCameraPane').style.zIndex='660';
 const harborCameraLayer=L.layerGroup().addTo(map);
+let cameraPopupOpen=false, harborCamerasRendered=false;
+function holdCameraView(){
+ cameraPopupOpen=true;
+ // Cancel any automatic animated relocation already in progress.
+ map.stop();
+ holdManualMapControl();
+ manualMapUntil=Number.POSITIVE_INFINITY;
+ updateMapFocusStatus();
+}
+function releaseCameraView(){
+ cameraPopupOpen=false;
+ holdManualMapControl();
+}
 function harborCameraIcon(){
  return L.divIcon({
   className:'harbor-camera-wrap',
@@ -49,9 +62,17 @@ function harborCameraIcon(){
  });
 }
 function renderHarborCameras(){
- harborCameraLayer.clearLayers();
- // These are close-range points of interest, not part of the 110 NM AIS coverage.
- if(map.getZoom()<11)return;
+ // Keep active popup alive while zooming; rebuilding all markers closes video.
+ if(map.getZoom()<11){
+  if(harborCamerasRendered){
+   harborCameraLayer.clearLayers();
+   harborCamerasRendered=false;
+   if(cameraPopupOpen)releaseCameraView();
+  }
+  return;
+ }
+ if(harborCamerasRendered)return;
+ harborCamerasRendered=true;
  for(const cam of HARBOR_CAMERAS){
   const popup='<div class="harbor-camera-popup"><b>'+cam.title+'</b>'+
     '<small>'+cam.area+' · Omtrentlig område, kamerastativ ikke verifisert</small>'+
@@ -60,8 +81,9 @@ function renderHarborCameras(){
   const marker=L.marker([cam.lat,cam.lon],{
    icon:harborCameraIcon(),pane:'harborCameraPane',zIndexOffset:700,
    title:'Livekamera: '+cam.title
-  }).bindPopup(popup,{maxWidth:365,minWidth:235,autoPan:true});
+  }).bindPopup(popup,{maxWidth:365,minWidth:235,autoPan:false});
   marker.on('popupopen',event=>{
+   holdCameraView();
    const target=event.popup.getElement()?.querySelector('.harbor-camera-player');
    if(!target)return;
    const frame=document.createElement('iframe');
@@ -74,6 +96,7 @@ function renderHarborCameras(){
    target.replaceChildren(frame);
    event.popup.update();
   });
+  marker.on('popupclose',releaseCameraView);
   marker.addTo(harborCameraLayer);
  }
 }
@@ -1936,7 +1959,7 @@ function fitMap(list,s){
 // while an automatic flyToBounds transition is already in progress.
 function holdManualMapControl(){
  const until=Date.now()+SMART_MAP_MANUAL_MS;
- manualMapUntil=until;
+ manualMapUntil=cameraPopupOpen?Number.POSITIVE_INFINITY:until;
  overflightIntroUntil=0;
  idleViewStartedAt=null;
  idleViewPhase=-1;
