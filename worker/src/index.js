@@ -108,6 +108,13 @@ function includeVesselInRadar(v,now=Date.now()){
   const speed=v.speed===null||v.speed===undefined||v.speed===""?NaN:Number(v.speed);
   const d=Number(v.distanceNm);
   if(!Number.isFinite(d))return false;
+  // Sundbaten Angvik is a specifically identified local ferry. Missing AIS
+  // speed must not hide its fresh position in the inner harbour.
+  // Never display a stale position or assume a missing position.
+  if(String(v.mmsi||"").trim()==="257982900"&&
+     Number.isFinite(Number(v.lat))&&Number.isFinite(Number(v.lon))&&
+     distanceNm(63.1115,7.7600,Number(v.lat),Number(v.lon))<=2.2&&
+     recentAisFix(v.msgtime,now))return true;
   // All slow targets in the inner harbour are secondary and require fresh AIS.
   // No additional upstream request; they are already in the current GeoJSON.
   if(Number.isFinite(speed)&&speed>=0&&speed<1.5&&d<=25&&
