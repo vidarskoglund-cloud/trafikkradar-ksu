@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { advanceHarbourStays, publicHarbourStays } from "./harbour-stays.js";
 import { advanceVesselTrails, publicVesselTrails } from "./vessel-trails.js";
+import { rescueIdentity } from "./redningsselskapet-registry.js";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 
 const ADSB_PAUSE_UNTIL_MS = 0; // ADS-B tracking enabled.
@@ -108,6 +109,9 @@ function includeVesselInRadar(v,now=Date.now()){
   const speed=v.speed===null||v.speed===undefined||v.speed===""?NaN:Number(v.speed);
   const d=Number(v.distanceNm);
   if(!Number.isFinite(d))return false;
+  // Verified Redningsselskapet MMSI are retained within AIS range even when
+  // stopped; do not invent positions or infer active rescue operations.
+  if(rescueIdentity(v)&&d<=110&&recentAisFix(v.msgtime,now))return true;
   // Sundbaten Angvik is a specifically identified local ferry. Missing AIS
   // speed must not hide its fresh position in the inner harbour.
   // Never display a stale position or assume a missing position.
@@ -1411,13 +1415,15 @@ export default {
           const known = kystekspressenIdentity(v);
           const observed = known?.status === "observed_2026";
           const category = coastal ? "hurtigrute" : observed ? "hurtigbat" : fastNamed ? "hurtigbat" : fastRoute ? "mulig_hurtigbat" : "";
-          const row = { ...v, distanceNm: distanceNmFromKsu, category,
+          const rescue=rescueIdentity(v);
+          const row = { ...v, distanceNm: distanceNmFromKsu, category:rescue?"redningsskoyte":category,
+            rescue:rescue?{rs:rescue.rs,name:rescue.name}:null,
             kystekspressen: known ? { name: known.name, route: known.route, status: known.status } : null };
           if (includeVesselInRadar(row)) {
             const slowHarbour = row.speed!==null && row.speed!=="" &&
               Number.isFinite(Number(row.speed)) && Number(row.speed)<1.5 &&
               distanceNm(63.1115,7.7600,row.lat,row.lon)<=2.2;
-            if (!slowHarbour || slowHarbourCount<60 || String(row.mmsi)==="257982900") {
+            if (!slowHarbour || slowHarbourCount<60 || String(row.mmsi)==="257982900" || Boolean(row.rescue)) {
               vessels.push(row);
               if(slowHarbour)slowHarbourCount++;
             }
