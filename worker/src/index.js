@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { advanceHarbourStays, publicHarbourStays } from "./harbour-stays.js";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 
 const ADSB_PAUSE_UNTIL_MS = 0; // ADS-B tracking enabled.
@@ -168,6 +169,19 @@ export class TrackStore extends DurableObject {
 
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (request.method === "POST" && url.pathname === "/harbour-observe") {
+      const payload=await request.json();
+      const items=Array.isArray(payload?.vessels)?payload.vessels:[];
+      const previous=(await this.ctx.storage.get("harbour-stays"))||{active:{},history:[]};
+      const result=advanceHarbourStays(previous,items);
+      if(result.changed)await this.ctx.storage.put("harbour-stays",result.state);
+      return new Response(JSON.stringify({ok:true}),{headers:{"Content-Type":"application/json"}});
+    }
+    if (request.method === "GET" && url.pathname === "/harbour-stays") {
+      const state=(await this.ctx.storage.get("harbour-stays"))||{active:{},history:[]};
+      return new Response(JSON.stringify(publicHarbourStays(state)),{headers:{"Content-Type":"application/json"}});
+    }
 
     if (request.method === "GET" && url.pathname === "/aircraft-shared") {
       const now = Date.now();
@@ -1296,6 +1310,17 @@ export default {
       }
     }
 
+    if (url.pathname === "/harbour-stays") {
+      if(!env.TRACK_STORE)return new Response(JSON.stringify({ok:false,error:"Shared store unavailable"}),{status:503,headers:{...corsHeaders(),"Cache-Control":"no-store"}});
+      try{
+        const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
+        const result=await stub.fetch("https://track-store/harbour-stays");
+        return new Response(result.body,{status:result.status,headers:{...corsHeaders(),"Cache-Control":"no-store"}});
+      }catch(error){
+        return new Response(JSON.stringify({ok:false,error:"Shared stay lookup unavailable"}),{status:503,headers:{...corsHeaders(),"Cache-Control":"no-store"}});
+      }
+    }
+
     if (url.pathname === "/vessels") {
       // Share the same short-lived AIS response between visitors in one Cloudflare colo.
       // A cached response avoids re-parsing the nationwide GeoJSON on every page refresh.
@@ -1368,6 +1393,19 @@ export default {
           }
         }
         vessels.sort((a, b) => a.distanceNm - b.distanceNm);
+        // One shared server record, independent of which browser is open.
+        // Never block the AIS response if storage is temporarily unavailable.
+        if(env.TRACK_STORE && ctx?.waitUntil){
+          ctx.waitUntil((async()=>{
+            try{
+              const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
+              await stub.fetch("https://track-store/harbour-observe",{
+                method:"POST",headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({vessels:vessels.filter(v=>distanceNm(63.1115,7.7600,v.lat,v.lon)<=2.2)})
+              });
+            }catch(error){console.warn("Harbour observation unavailable",String(error?.message||error));}
+          })());
+        }
         const diagnostic = {
           upstream_type: Array.isArray(data) ? "array" : String(data?.type || typeof data),
           upstream_rows: rows.length,
@@ -1773,7 +1811,17 @@ export default {
   async scheduled(controller, env, ctx) {
     if (Date.now() < ADSB_PAUSE_UNTIL_MS) return;
 
-    return; // Diagnostic mode: disable scheduled ADS-B polling and push checks.
+    // Dedicated server-side AIS observation: operates without open web browsers.
+    // Preserve the prior decision to keep scheduled ADS-B polling and push checks disabled.
+    if(env.TRACK_STORE && ctx?.waitUntil){
+      ctx.waitUntil((async()=>{
+        try{
+          const response=await this.fetch(new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/vessels"),env,ctx);
+          if(!response.ok)console.warn("Scheduled harbour AIS unavailable",response.status);
+        }catch(error){console.warn("Scheduled harbour check failed",String(error?.message||error));}
+      })());
+    }
+    return; // Keep older scheduled ADS-B polling and push checks disabled.
 
     ctx.waitUntil((async () => {
       const sharedId = env.TRACK_STORE.idFromName("ksu");
