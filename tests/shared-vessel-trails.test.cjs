@@ -26,7 +26,8 @@ test('coverage time gap starts a new segment and never bridges it',async()=>{
  const {advanceVesselTrails}=await moduleUnderTest();
  let a=advanceVesselTrails({},[ship(t)],t).tracks;
  a=advanceVesselTrails(a,[ship(t+5*60000,63.113,7.733)],t+5*60000).tracks;
- assert.equal(a['259604000'].length,1);
+ assert.equal(a['259604000'].length,2);
+ assert.equal(a['259604000'][1].breakBefore,true);
 });
 test('impossible position jump starts a new segment',async()=>{
  const {advanceVesselTrails}=await moduleUnderTest();
@@ -38,4 +39,18 @@ test('unavailable or invalid MMSI does not create a shared track',async()=>{
  const {advanceVesselTrails}=await moduleUnderTest();
  const a=advanceVesselTrails({},[{...ship(t),mmsi:'unknown'}],t).tracks;
  assert.equal(Object.keys(a).length,0);
+});
+
+test('shared store keeps up to 120 minutes and expires older fixes',async()=>{
+ const {advanceVesselTrails,publicVesselTrails}=await moduleUnderTest();
+ const base=t+120*60000;
+ let state=advanceVesselTrails({},[ship(base-119*60000)],base).tracks;
+ state=advanceVesselTrails(state,[ship(base-118*60000,63.113,7.733)],base).tracks;
+ assert.equal(publicVesselTrails(state,base).tracks['259604000'].length,2);
+ state=advanceVesselTrails(state,[ship(base+3*60000,63.114,7.734)],base+3*60000).tracks;
+ assert.ok(state['259604000'].every(p=>p.at>=base-117*60000));
+});
+test('shared output advertises 120-minute retention',async()=>{
+ const {publicVesselTrails}=await moduleUnderTest();
+ assert.equal(publicVesselTrails({},t).keep_minutes,120);
 });
