@@ -63,6 +63,7 @@ function harborCameraIcon(){
 }
 function renderHarborCameras(){
  // Preserve the selected popup and its player when the map is zoomed.
+ if(cameraPopupOpen)return;
  if(map.getZoom()<11){
   if(harborCamerasRendered){
    harborCameraLayer.clearLayers();
@@ -94,18 +95,18 @@ function renderHarborCameras(){
   const marker=L.marker([cam.lat,cam.lon],{
    icon:harborCameraIcon(),pane:'harborCameraPane',zIndexOffset:700,
    title:'Kamera: '+cam.title
-  }).bindPopup(popup,{maxWidth:365,minWidth:235,autoPan:false});
+  }).bindPopup(popup,{maxWidth:365,minWidth:235,autoPan:true,autoPanPaddingTopLeft:[12,70],autoPanPaddingBottomRight:[12,90]});
   marker.on('popupopen',event=>{
    holdCameraView();
    const target=event.popup.getElement()?.querySelector('.harbor-camera-player');
    const start=target?.querySelector('.harbor-camera-play');
    if(!start)return;
-   L.DomEvent.disableClickPropagation(target);
-   start.addEventListener('click',()=>{
+   start.addEventListener('click',eventClick=>{
+    eventClick.stopPropagation();
     if(!target.isConnected)return;
     const frame=document.createElement('iframe');
     frame.title='Kamera: '+cam.title;
-    frame.src='https://www.youtube-nocookie.com/embed/'+cam.video+'?autoplay=1&mute=1&playsinline=1';
+    frame.src='https://www.youtube.com/embed/'+cam.video+'?autoplay=1&mute=1&playsinline=1&origin='+encodeURIComponent(location.origin)+'';
     frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
     frame.allowFullscreen=true;
     frame.loading='eager';
@@ -1372,6 +1373,7 @@ function hasMapTraffic(list){
   return list.some(p=>!p.signalLost && (ksuDistanceNm(p)<=50 || confirmedKsuArrival(p)));
 }
 function focusIdleCandidate(list,advance=false){
+  if(cameraPopupOpen)return true;
   if(hasMapTraffic(list)){
     idleViewStartedAt=null;idleViewPhase=-1;
     return false;
@@ -1389,7 +1391,7 @@ function focusIdleCandidate(list,advance=false){
   }
   return true;
 }
-map.on('dragstart',()=>{manualMapUntil=Date.now()+120000;idleViewStartedAt=null;idleViewPhase=-1;updateMapFocusStatus();});
+map.on('dragstart',()=>{manualMapUntil=cameraPopupOpen?Number.POSITIVE_INFINITY:Date.now()+120000;idleViewStartedAt=null;idleViewPhase=-1;updateMapFocusStatus();});
 function confirmedKsuArrival(p){
   const info=ksuFlightInfo(p);
   if(info && info.direction==='Ankomst KSU' && info.status!=='Innstilt')return true;
@@ -1816,6 +1818,7 @@ function idleAircraftGlimpse(list,now){
 // Pan only when hidden/near the covered edge; leave ordinary map focus intact.
 let immersiveVisibilityPending=false;
 function ensureImmersiveTargetVisible(){
+ if(cameraPopupOpen)return;
  if(!document.body.classList.contains('radar-immersive'))return;
  const panel=document.querySelector('.nearest-panel');
  const mapElement=map.getContainer();
@@ -1854,6 +1857,7 @@ function queueImmersiveTargetVisibility(){
 }
 window.KsuEnsureSelectedVisible=queueImmersiveTargetVisibility;
 function fitMap(list,s){
+  if(cameraPopupOpen)return;
   const now=Date.now();
   if(now<manualMapUntil)return;
   // A confirmed KSU arrival, SAR/emergency/military flight or other higher
@@ -2316,7 +2320,7 @@ async function showOverflightRouteIntro(p){
   const key=flightRouteKey(p);
   if(!key||overflightShown.has(key)||overflightIntroPending.has(key)||
      !isHighOverflight(p)||routeText(p.routeData)==='Rute ikke tilgjengelig'||
-     Date.now()<manualMapUntil||Date.now()<overflightIntroUntil||
+     cameraPopupOpen||Date.now()<manualMapUntil||Date.now()<overflightIntroUntil||
      higherPriorityOverflightTraffic(planes))return;
   const airports=p.routeData?._airports;
   if(!Array.isArray(airports)||airports.length<2)return;
@@ -2326,7 +2330,7 @@ async function showOverflightRouteIntro(p){
       overflightRoutePoint(airports[0]),overflightRoutePoint(airports[airports.length-1])
     ]);
     if(!fromResult||!toResult)return;
-    if(Date.now()<manualMapUntil||!selected||planeKey(selected)!==planeKey(p)||
+    if(cameraPopupOpen||Date.now()<manualMapUntil||!selected||planeKey(selected)!==planeKey(p)||
        !isHighOverflight(p)||higherPriorityOverflightTraffic(planes))return;
     overflightShown.add(key);
     const from=fromResult.point,to=toResult.point;
@@ -2343,7 +2347,7 @@ async function showOverflightRouteIntro(p){
     setTimeout(()=>{
       if(overflightIntroUntil!==introAt+OVERFLIGHT_ROUTE_HOLD_MS)return;
       overflightIntroUntil=0;
-      if(Date.now()<manualMapUntil)return;
+      if(cameraPopupOpen||Date.now()<manualMapUntil)return;
       // Return to Kristiansund rather than keeping the distant overflight
       // inside the automatic 100 NM selected-aircraft framing.
       overflightLocalReturnUntil=Date.now()+25000;
