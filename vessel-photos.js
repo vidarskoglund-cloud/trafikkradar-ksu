@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const CACHE='kristiansund-vessel-photos-v12', pending=new Map();
+const CACHE='kristiansund-vessel-photos-v13', pending=new Map();
 const photoErrors=new Map();
 // Source-verified Commons file titles, bound to a specific AIS identity.
 // A title is only a lookup hint: each image still passes the license and identity checks.
@@ -113,6 +113,10 @@ function pick(v,pages){
  return options.sort((a,b)=>b.score-a.score)[0]?.photo||null;
 }
 async function search(v){
+ // Screenshot-confirmed false positive: Commons result for EIDSVÅG AURORA
+ // (MMSI 257433580) shows an interior. Suppress even cached copies.
+ // Re-enable only with a specifically verified exterior file.
+ if(String(v?.mmsi||'').trim()==='257433580')return null;
  if(isAngvik(v))return ANGVIK_PHOTO;
  const name=String(v.name||'').trim(),key=vesselPhotoKey(v);
  const cached=get(key);if(cached.hit)return cached.photo;
