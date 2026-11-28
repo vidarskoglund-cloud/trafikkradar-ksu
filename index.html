@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08111f">
+<meta name="trafikkradar-build" content="__TRAFIKKRADAR_BUILD__">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Trafikkradar KSU">
 <meta name="application-name" content="Kristiansund Trafikkradar">
@@ -1845,6 +1846,14 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .vessel-wrap-stationary{background:transparent;border:0;opacity:.72;overflow:visible!important}
 .vessel-wrap-stationary .slow-vessel-marker{width:24px;height:24px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 1px 1px #0018)}
 .vessel-wrap .vessel-shape{width:100%;height:100%}
+
+/* Nonintrusive update notice, including iPhone home-screen mode. */
+#site-update-notice[hidden]{display:none!important}
+#site-update-notice{position:fixed;z-index:20000;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:500px;margin:0 auto;padding:12px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;border:1px solid #4b7796;border-radius:12px;background:#102c42;box-shadow:0 6px 30px #0009;font-size:13px;color:#f4f7fb}
+#site-update-notice span{flex:1 1 190px}
+#site-update-notice button{min-height:38px;font-size:13px}
+#site-update-now{background:#165b82;border-color:#4f9fc5}
+#site-update-later{background:transparent}
 </style>
 </head>
 <body>
@@ -2075,4 +2084,5 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  media.addEventListener?.('change',place);
 })();
 </script>
+<script src="site-update.js?v=1"></script>
 </body></html>
