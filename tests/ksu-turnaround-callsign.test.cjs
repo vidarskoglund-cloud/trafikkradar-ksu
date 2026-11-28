@@ -25,23 +25,11 @@ function setup(distance=0.3){
  vm.runInContext(code,ctx);
  return ctx.verifiedKsuCallsignMatch;
 }
-test('WIF5AD LN-WDI is identified as WF571 departure to BGO',()=>{
+test('previous WIF5AD registration mapping is not hardcoded',()=>{
  const match=setup();
- assert.equal(match({flight:'WIF5AD',reg:'LN-WDI'},departure),true);
- assert.equal(match({flight:'WIF5AD',reg:'LN-WDI'},arrival),false);
- assert.equal(match({flight:'WIF5DY',reg:'LN-WDI'},departure),false);
-});
-test('reject another destination, wrong registration or unavailable schedule',()=>{
- const match=setup();
- assert.equal(match({flight:'WIF5AD',reg:'LN-WDI'},{...departure,airport:'OSL'}),false);
- assert.equal(match({flight:'WIF5AD',reg:'LN-OTHER'},departure),false);
- assert.equal(match({flight:'WIF5AD',reg:'LN-WDI'},{...departure,schedule_time:'2020-01-01T15:30:00Z'}),false);
- assert.equal(setup(55.1)({flight:'WIF5AD',reg:'LN-WDI'},departure),false);
-});
-test('do not override a contradictory confirmed BGO to KSU arrival route',()=>{
- const match=setup();
- assert.equal(match({flight:'WIF5AD',reg:'LN-WDI',routeData:{airport_codes:'BGO-KSU'}},departure),false);
- assert.equal(match({flight:'WIF5AD',reg:'LN-WDI',routeData:{airport_codes:'KSU-BGO'}},departure),true);
+ assert.equal(match({flight:'WIF5AD',reg:'LN-WDI'},departure),false);
+ assert.equal(match({flight:'WIF5AD',reg:'LN-WDP'},departure),false);
+ assert.equal(match({flight:'WIF5DY',reg:'LN-WDI'},arrival),false);
 });
 test('existing verified arrival WIF9VK remains supported',()=>{
  assert.equal(setup()({flight:'WIF9VK'},otherArrival),true);
