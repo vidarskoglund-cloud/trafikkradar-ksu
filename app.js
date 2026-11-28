@@ -83,7 +83,7 @@ function renderHarborCameras(){
   const streambirdWorking=!validated;
   const status=validated?'YouTube-video fungerer · Streambird kan ha en annen sending':
     streambirdWorking?'YouTube-lenken fungerer ikke · to andre kilder gir bilde hos Streambird':'Kamerastatus ukjent';
-  const popup='<div class="harbor-camera-popup"><b>'+cam.title+'</b>'+
+  const popup=validated?'<div class="harbor-camera-popup" style="max-width:none;width:100%;min-width:0"><b>'+cam.title+'</b><div class="harbor-camera-player" data-camera-id="'+cam.id+'"><span>Laster direktesending…</span></div><small>Kilde: <a href="https://www.streambird.no/kristiansund-webcam" target="_blank" rel="noopener noreferrer">Streambird Pro</a> / <a href="https://www.youtube.com/watch?v='+cam.video+'" target="_blank" rel="noopener noreferrer">YouTube</a></small></div>':'<div class="harbor-camera-popup"><b>'+cam.title+'</b>'+
     '<small>'+cam.area+' · Omtrentlig område, kamerastativ ikke verifisert</small>'+
     '<small>'+status+'</small>'+
     '<div class="harbor-camera-player" data-camera-id="'+cam.id+'">'+
@@ -105,7 +105,7 @@ function renderHarborCameras(){
    overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:16px;';
    const panel=document.createElement('div');
    panel.style.cssText='background:white;color:#172033;border-radius:12px;padding:16px;width:min(100%,420px);max-height:90vh;overflow:auto;box-sizing:border-box;';
-   panel.innerHTML='<button type="button" style="float:right;color:#172033;background:white;border:1px solid #64748b;border-radius:6px;padding:6px 12px">Lukk</button>'+popup;
+   panel.innerHTML='<button type="button" style="float:right;position:relative;z-index:1;color:#172033;background:white;border:1px solid #64748b;border-radius:6px;padding:6px 12px">Lukk</button>'+popup;
    overlay.appendChild(panel);
    document.body.appendChild(overlay);
    panel.querySelector('button').addEventListener('click',()=>{overlay.remove();releaseCameraView();});
