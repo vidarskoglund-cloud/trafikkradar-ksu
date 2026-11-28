@@ -2679,8 +2679,8 @@ function sharedHarbourStayLabel(item){
  const mins=Math.max(0,Math.floor((Date.now()-first)/60000));
  const duration=(mins>=1440?Math.floor(mins/1440)+' d ':'')+
    (mins>=60?Math.floor((mins%1440)/60)+' t ':'')+(mins%60)+' min';
- return (item.kind==='quay'?'Mulig kaiopphold':'Mulig opphold i havneområdet')+
-    ' · '+item.area+' · minst '+duration+' observert (felles AIS)';
+ return duration+' · '+item.area+' · beregnet fra felles AIS'+
+   (item.kind==='quay'?' (mulig kaiopphold)':' (kai ikke bekreftet)');
 }
 async function updateSharedHarbourStays(){
  try{
@@ -2841,7 +2841,7 @@ function vesselDetail(v){
  const category=v.category==='hurtigrute'?'Hurtigruten/Havila':v.category==='hurtigbat'?'Hurtigbåt':v.category==='mulig_hurtigbat'?'Mulig hurtigbåt':vesselKind(v);
  const berth=sharedHarbourStay(v);
  const fields=[
-  ...(berth?[['Kaiopphold (estimat)',sharedHarbourStayLabel(berth)]]:[]),
+  ...(berth?[['Observert opphold',sharedHarbourStayLabel(berth)]]:[]),
   ['Type',category],['MMSI',v.mmsi],['Fart',Number.isFinite(Number(v.speed))?Number(v.speed).toFixed(1)+' knop':''],
   ['Kurs',Number.isFinite(Number(v.course))?Math.round(Number(v.course))+'°':''],
   ['Avstand KSU',Number.isFinite(Number(v.distanceNm))?Number(v.distanceNm).toFixed(1)+' NM':''],
@@ -2993,7 +2993,7 @@ function vesselTypeCard(v){
  const title=v.name||('MMSI '+(v.mmsi||'ukjent'));
  const category=v.category==='hurtigrute'?'Hurtigruten/Havila':v.category==='hurtigbat'?'Hurtigbåt':v.category==='mulig_hurtigbat'?'Mulig hurtigbåt':vesselKind(v);
  const berth=sharedHarbourStay(v);
- const fields=[...(berth?[['Kaiopphold (estimat)',sharedHarbourStayLabel(berth)]]:[]),['MMSI',v.mmsi],['IMO',v.imo],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
+ const fields=[...(berth?[['Observert opphold',sharedHarbourStayLabel(berth)]]:[]),['MMSI',v.mmsi],['IMO',v.imo],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
  const speed=v.speed!=null&&v.speed!==''&&Number.isFinite(Number(v.speed))?Number(v.speed).toFixed(1)+' knop':'–';
  const course=v.course!=null&&v.course!==''&&Number.isFinite(Number(v.course))?Math.round(Number(v.course))+'°':'–';
  return '<section class="vessel-detail" aria-label="Valgt skip">'+
@@ -3019,11 +3019,11 @@ function updateTypeCard(p){
    if(course)course.textContent=vessel.course!=null&&vessel.course!==''&&Number.isFinite(Number(vessel.course))?Math.round(Number(vessel.course))+'°':'–';
    const name=el.querySelector('#vessel-detail-name');if(name)name.textContent=vessel.name||('MMSI '+(vessel.mmsi||'ukjent'));
    const berth=sharedHarbourStay(vessel);
-  const fields={'Kaiopphold (estimat)':berth?sharedHarbourStayLabel(berth):null,MMSI:vessel.mmsi,IMO:vessel.imo,'Oppgitt AIS-destinasjon':vessel.destination,Lengde:vessel.length&&vessel.length+' m',Bredde:vessel.width&&vessel.width+' m','Siste AIS-posisjon':formatAisTime(vessel.msgtime)};
-   let berthField=el.querySelector('[data-vessel-field="Kaiopphold (estimat)"]');
+  const fields={'Observert opphold':berth?sharedHarbourStayLabel(berth):null,MMSI:vessel.mmsi,IMO:vessel.imo,'Oppgitt AIS-destinasjon':vessel.destination,Lengde:vessel.length&&vessel.length+' m',Bredde:vessel.width&&vessel.width+' m','Siste AIS-posisjon':formatAisTime(vessel.msgtime)};
+   let berthField=el.querySelector('[data-vessel-field="Observert opphold"]');
    if(berth&&!berthField){
      berthField=document.createElement('span');
-     berthField.dataset.vesselField='Kaiopphold (estimat)';
+     berthField.dataset.vesselField='Observert opphold';
      el.querySelector('.vessel-detail-fields')?.prepend(berthField);
    }
    if(!berth&&berthField)berthField.remove();
