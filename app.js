@@ -30,6 +30,57 @@ let airportLayer=L.layerGroup().addTo(map);
 let vesselLayer=L.layerGroup().addTo(map);
 let vesselGuideLayer=L.layerGroup().addTo(map); // AIS guide overlays
 
+// Public official Streambird Pro live feeds embedded by Kristiansund og Nordmore Havn.
+// Coordinates are neighbourhood reference points, NOT verified camera mounts.
+// Keep embeds inactive until the viewer explicitly opens a marker.
+const HARBOR_CAMERAS=Object.freeze([
+ {id:'centrum',title:'Sentrum mot Nordlandet',lat:63.1103,lon:7.7279,video:'gAtrNiuI544',area:'Sentrum/Kirkelandet'},
+ {id:'vagen',title:'Vågen',lat:63.118702,lon:7.733055,video:'JJuaHGhd8g8',area:'Vågen'},
+ {id:'nordlandet',title:'Nordlandet mot sentrum',lat:63.10989,lon:7.7536,video:'6zmdtvep0AQ',area:'Nordlandet'}
+]);
+map.createPane('harborCameraPane');
+map.getPane('harborCameraPane').style.zIndex='660';
+const harborCameraLayer=L.layerGroup().addTo(map);
+function harborCameraIcon(){
+ return L.divIcon({
+  className:'harbor-camera-wrap',
+  html:'<span class="harbor-camera-icon" aria-hidden="true"><svg viewBox="0 0 36 36" width="27" height="27"><rect x="4" y="10" width="23" height="18" rx="4" fill="#19324d" stroke="#e0f2fe" stroke-width="2"/><circle cx="15.5" cy="19" r="6" fill="#06b6d4" stroke="white" stroke-width="1.5"/><path d="M27 15 L33 12 V26 L27 23 Z" fill="#b4e7f5"/></svg></span>',
+  iconSize:[32,32],iconAnchor:[16,16]
+ });
+}
+function renderHarborCameras(){
+ harborCameraLayer.clearLayers();
+ // These are close-range points of interest, not part of the 110 NM AIS coverage.
+ if(map.getZoom()<11)return;
+ for(const cam of HARBOR_CAMERAS){
+  const popup='<div class="harbor-camera-popup"><b>'+cam.title+'</b>'+
+    '<small>'+cam.area+' · Omtrentlig område, kamerastativ ikke verifisert</small>'+
+    '<div class="harbor-camera-player" data-camera-id="'+cam.id+'"><span>Åpner direktesending…</span></div>'+
+    '<a href="https://www.youtube.com/watch?v='+cam.video+'" target="_blank" rel="noopener noreferrer">Se originalsending på YouTube</a></div>';
+  const marker=L.marker([cam.lat,cam.lon],{
+   icon:harborCameraIcon(),pane:'harborCameraPane',zIndexOffset:700,
+   title:'Livekamera: '+cam.title
+  }).bindPopup(popup,{maxWidth:365,minWidth:235,autoPan:true});
+  marker.on('popupopen',event=>{
+   const target=event.popup.getElement()?.querySelector('.harbor-camera-player');
+   if(!target)return;
+   const frame=document.createElement('iframe');
+   frame.title='Livekamera: '+cam.title;
+   frame.src='https://www.youtube-nocookie.com/embed/'+cam.video+'?autoplay=1&mute=1&playsinline=1';
+   frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+   frame.allowFullscreen=true;
+   frame.loading='eager';
+   frame.referrerPolicy='strict-origin-when-cross-origin';
+   target.replaceChildren(frame);
+   event.popup.update();
+  });
+  marker.addTo(harborCameraLayer);
+ }
+}
+map.on('zoomend',renderHarborCameras);
+renderHarborCameras();
+
+
 // DATEX traffic notices: separate Leaflet pane keeps existing aircraft/AIS
 // markers and map movement untouched. Only geocoded road messages get pins.
 map.createPane('trafficNoticePane');
