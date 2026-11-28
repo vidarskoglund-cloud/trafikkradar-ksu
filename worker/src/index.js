@@ -101,6 +101,13 @@ function kystekspressenIdentity(v) {
   if(mmsi)return KYSTEKSPRESSEN_VESSELS[mmsi]||null;
   return Object.values(KYSTEKSPRESSEN_VESSELS).find(x=>x.status==="observed_2026"&&x.name===name)||null;
 }
+// AIS ship type 50 is reserved for pilot vessels. Do not infer pilot status
+// from a vague substring of a ship's name.
+function isPilotVessel(v){
+ const type=Number(v?.shipType);
+ const name=String(v?.name||"").trim().toUpperCase();
+ return type===50||/^(?:LOS[ -]?\d{1,4}(?:\b|[- ])|PILOT[ -]?(?:\d{1,4}|BOAT|VESSEL)\b|LOSB[AÅ]T\b)/i.test(name);
+}
 function recentAisFix(msgtime,now=Date.now()){
   if(!msgtime)return false;
   const ms=Date.parse(String(msgtime));
@@ -112,7 +119,7 @@ function includeVesselInRadar(v,now=Date.now()){
   if(!Number.isFinite(d))return false;
   // Verified Redningsselskapet MMSI are retained within AIS range even when
   // stopped; do not invent positions or infer active rescue operations.
-  if((rescueIdentity(v)||ambulanceIdentity(v))&&d<=110&&recentAisFix(v.msgtime,now))return true;
+  if((rescueIdentity(v)||ambulanceIdentity(v)||isPilotVessel(v)||v.category==="hurtigrute"||v.category==="hurtigbat"||v.category==="mulig_hurtigbat")&&d<=110&&recentAisFix(v.msgtime,now))return true;
   // Sundbaten Angvik is a specifically identified local ferry. Missing AIS
   // speed must not hide its fresh position in the inner harbour.
   // Never display a stale position or assume a missing position.
@@ -1415,7 +1422,8 @@ export default {
             /(TRONDHEIM|KRISTIANSUND|BREKSTAD|EDOY|EDØY)/.test(dest);
           const known = kystekspressenIdentity(v);
           const observed = known?.status === "observed_2026";
-          const category = coastal ? "hurtigrute" : observed ? "hurtigbat" : fastNamed ? "hurtigbat" : fastRoute ? "mulig_hurtigbat" : "";
+          const pilot=isPilotVessel(v);
+          const category = coastal ? "hurtigrute" : observed ? "hurtigbat" : fastNamed ? "hurtigbat" : fastRoute ? "mulig_hurtigbat" : pilot ? "losbat" : "";
           const rescue=rescueIdentity(v);
           const ambulance=ambulanceIdentity(v);
           const row = { ...v, distanceNm: distanceNmFromKsu, category:rescue?"redningsskoyte":ambulance?"ambulansebat":category,
@@ -1426,7 +1434,7 @@ export default {
             const slowHarbour = row.speed!==null && row.speed!=="" &&
               Number.isFinite(Number(row.speed)) && Number(row.speed)<1.5 &&
               distanceNm(63.1115,7.7600,row.lat,row.lon)<=2.2;
-            if (!slowHarbour || slowHarbourCount<60 || String(row.mmsi)==="257982900" || Boolean(row.rescue) || Boolean(row.ambulance)) {
+            if (!slowHarbour || slowHarbourCount<60 || String(row.mmsi)==="257982900" || Boolean(row.rescue) || Boolean(row.ambulance) || Boolean(row.category==="hurtigrute"||row.category==="hurtigbat"||row.category==="mulig_hurtigbat"||row.category==="losbat")) {
               vessels.push(row);
               if(slowHarbour)slowHarbourCount++;
             }
