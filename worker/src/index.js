@@ -1423,7 +1423,11 @@ export default {
           const known = kystekspressenIdentity(v);
           const observed = known?.status === "observed_2026";
           const pilot=isPilotVessel(v);
-          const category = coastal ? "hurtigrute" : observed ? "hurtigbat" : fastNamed ? "hurtigbat" : fastRoute ? "mulig_hurtigbat" : pilot ? "losbat" : "";
+          // AIS 30 = fishing, 31/32 = towing, 52 = tug. These generic
+          // categories are not evidence for fish-farm service or local ferries.
+          const type=Number(v.shipType);
+          const genericKind=type===30?"fiskefartoy":([31,32,52].includes(type)?"slepebat":"");
+          const category = coastal ? "hurtigrute" : observed ? "hurtigbat" : fastNamed ? "hurtigbat" : fastRoute ? "mulig_hurtigbat" : pilot ? "losbat" : genericKind;
           const rescue=rescueIdentity(v);
           const ambulance=ambulanceIdentity(v);
           const row = { ...v, distanceNm: distanceNmFromKsu, category:rescue?"redningsskoyte":ambulance?"ambulansebat":category,
