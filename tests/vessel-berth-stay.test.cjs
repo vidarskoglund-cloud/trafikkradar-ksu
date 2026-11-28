@@ -42,3 +42,24 @@ test('repeated positions and stale AIS cannot extend an observed stay',()=>{
  api.observe([vessel(at)],at+4*60000);
  assert.equal(api.status(vessel(at),at+4*60000),null);
 });
+
+test('records stationary AIS in the wider harbour without declaring a quay',()=>{
+ const api=harness();
+ const first=vessel(at,0,63.110,7.785);
+ const last=vessel(at+4*60000,0,63.110,7.785);
+ api.observe([first],at);
+ api.observe([last],at+4*60000);
+ const stay=api.status(last,at+4*60000);
+ assert.equal(stay.quay,'Kristiansund havneområde');
+ assert.equal(stay.kind,'harbor');
+ assert.match(api.label(stay),/Mulig opphold i havneområdet/);
+ assert.doesNotMatch(api.label(stay),/Mulig kaiopphold/);
+});
+test('does not record still vessels beyond Kristiansund harbour core',()=>{
+ const api=harness();
+ const first=vessel(at,0,63.22,7.75);
+ const last=vessel(at+4*60000,0,63.22,7.75);
+ api.observe([first],at);
+ api.observe([last],at+4*60000);
+ assert.equal(api.status(last,at+4*60000),null);
+});
