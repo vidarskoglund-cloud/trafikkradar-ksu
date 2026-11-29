@@ -2994,12 +2994,13 @@ function updateVesselMotionHistory(items){
 // Frequent local ferry movements are useful on the map but not a reason
 // to repeatedly take focus from less routine traffic.
 function routineLocalFerry(v){
- if(isSundbatenAngvik(v))return true;
+ if(v?.category==='lokalferge'||isSundbatenAngvik(v))return true;
  const mmsi=String(v?.mmsi||'').trim(),imo=String(v?.imo||'').trim();
  const name=String(v?.name||'').trim().toUpperCase();
  return mmsi==='257087420'||imo==='9855393'||name==='TUSTNA';
 }
 function movingHarborVessel(v){
+  if(routineLocalFerry(v))return null;
   const key=vesselKey(v),row=vesselMotionHistory.get(key);
   const lat=Number(v.lat),lon=Number(v.lon),speed=Number(v.speed);
   if(!key||!row||!Number.isFinite(lat)||!Number.isFinite(lon)||
@@ -3014,7 +3015,7 @@ function movingHarborVessel(v){
   const entering=row.trend==='inn'&&d>VESSEL_HARBOR_CORE_NM;
   const exiting=row.trend==='ut'&&d>VESSEL_HARBOR_CORE_NM;
   return {key,d,lat,lon,speed,inHarbor,entering,exiting,
-    rank:routineLocalFerry(v)?0.65:(inHarbor?2.8:(entering||exiting?2.65:2.25))};
+    rank:v.category==='hurtigbat'||v.category==='mulig_hurtigbat'?1.1:(inHarbor?2.8:(entering||exiting?2.65:2.25))};
 }
 
 const escapeVesselText=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
