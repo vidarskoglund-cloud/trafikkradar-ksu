@@ -775,7 +775,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=1");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=2");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -829,8 +829,11 @@ export default {
                 : kind==='brann'?'Brannmelding':kind==='redning'?'Redningsmelding':'Trafikkmelding';
             // Per the official feed, we only have textual area labels.
             // Never fabricate latitude/longitude from place names.
+            // Extract only a public street name, never house numbers or narratives.
+            const streetMatch=publicText.match(/\b(?:i|ved|på)\s+([A-ZÆØÅ][\p{L}-]+(?:\s+[\p{L}-]+){0,3}\s+(?:gate|gata|vei|veien|veg|vegen|allé))(?=\s|[.,;]|$)/u);
+            const street=classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
             records.set(id, { id, category:kind, label:classification,
-              area, updated_at:new Date(timestamp).toISOString(), active });
+              area, street, updated_at:new Date(timestamp).toISOString(), active });
           }
           if (!body.hasMoreResults || !body.messageThreads.length) break;
         }
