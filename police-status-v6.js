@@ -3,8 +3,8 @@
 (function(){
 'use strict';
 const URL='https://flyradar-ksu.vidar-skoglund.workers.dev/police';
-const REFRESH=5*60*1000;
-const POLICE_UI_VERSION='6';
+const REFRESH=60*1000;
+const POLICE_UI_VERSION='7';
 const list=document.getElementById('police-incidents');
 const stamp=document.getElementById('police-update');
 let incidents=[],lastGood=0,healthy=false;
@@ -55,7 +55,7 @@ function recent(){
 }
 function render(){
  if(!list)return;
- const current=recent();
+ const current=recent().sort((a,b)=>Number(!isTrafficControl(b)&&b.active)-Number(!isTrafficControl(a)&&a.active));
  list.replaceChildren();
  if(stamp)stamp.textContent=healthy?'Politiloggen v'+POLICE_UI_VERSION+' · '+clock(new Date().toISOString()):'Ikke oppdatert';
  if(!healthy){
@@ -69,7 +69,7 @@ function render(){
  for(const item of current.slice(0,2)){
   const row=document.createElement('div');row.className='police-row';
   const main=document.createElement('span');main.className='police-row-title';
-  const area=String(item.area||'Kristiansund').slice(0,45);
+  const area=String(item.street||item.area||'Kristiansund').slice(0,45);
   const link=policeUrl(item);
   const content=eventLabel(item)+' · '+area;
   if(link){
@@ -92,9 +92,9 @@ window.KsuPoliceStatus={
   return recent().filter(item=>!isTrafficControl(item)&&
      Date.now()-localTime(item.updated_at)<(item.active?2*3600000:30*60000))
    .slice(0,2).map(item=>({
-    level:item.category==='trafikk'?1.8:item.category==='brann'?2.2:3,
+    level:10,
     category:'POLITILOGGEN',
-    message:eventLabel(item)+' · '+String(item.area||'Kristiansund').slice(0,45),
+    message:eventLabel(item)+' · '+String(item.street||item.area||'Kristiansund').slice(0,45),
     detail:'Politiloggen '+clock(item.updated_at)+
       ' · kun område oppgitt · se meldingen hos politiet'
    }));
@@ -113,7 +113,7 @@ async function refresh(){
   incidents=json.incidents.filter(i=>i&&validCategory(i.category)&&
    typeof i.updated_at==='string'&&typeof i.area==='string').slice(0,10);
   healthy=true;lastGood=Date.now();
-  window.KsuPoliceMap?.update(incidents);
+  window.KsuPoliceMap?.update(recent());
  }catch(error){
   healthy=false;
   console.warn('Politiloggen kan ikke oppdateres:',error);
