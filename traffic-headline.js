@@ -47,7 +47,20 @@ function show(x){
  title.textContent=short(x.message,92);
  note.textContent=short(x.detail,115);
 }
+function publishRoadNews(){
+ const snapshot=window.KsuRoadStatus?.getCurrentSnapshot?.();
+ if(!snapshot)return;
+ const now=Date.now();
+ for(const e of [...Object.values(snapshot.roads||{}).flat(),...(snapshot.local||[])]){
+ const message=short(e?.message,120),place=short(e?.place,95);
+ if(!place||!/stengt|stengning|closed/i.test(message)||/ikke stengt|åpnet|gjenåpnet|planlagt/i.test(message))continue;
+ const start=Date.parse(e.start||''),end=Date.parse(e.end||'');
+ if(!Number.isFinite(start)||start>now||now-start>24*3600000||(Number.isFinite(end)&&end<now))continue;
+ window.KsuNews?.publish({id:'road:'+place+'|'+start,priority:1,category:'trafikk',source:'VEGVESENET',title:'Meldt veistengning',area:place,updated_at:e.start});
+ }
+}
 function cycle(){
+ publishRoadNews();
  const items=collect();
  const now=Date.now();
  // Display each message for 12 seconds, without shifting other elements.
