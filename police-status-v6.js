@@ -105,15 +105,16 @@ try{for(const id of JSON.parse(sessionStorage.getItem('ksu-police-announced')||'
 const newsQueue=[];let newsShowing=false;
 function showNextPoliceNews(){
  if(newsShowing||!newsQueue.length)return;
+ newsQueue.sort((a,b)=>(a.priority??0)-(b.priority??0));
  const item=newsQueue.shift();newsShowing=true;
- const color=({trafikk:'#ef4444',brann:'#f59e0b',redning:'#60a5fa'})[item.category];
+ const color=({trafikk:'#ef4444',brann:'#f59e0b',redning:'#60a5fa'})[item.category]||'#f59e0b';
  const box=document.createElement('aside');
  box.setAttribute('role','status');
  box.style.cssText='position:fixed;z-index:100000;top:calc(env(safe-area-inset-top,0px) + 58px);left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 28px));box-sizing:border-box;background:#102638;color:#fff;border:1px solid #506273;border-left:5px solid '+color+';border-radius:12px;padding:12px 42px 12px 14px;box-shadow:0 5px 22px #0006;font:15px system-ui,sans-serif;';
- const tag=document.createElement('div');tag.textContent='NY HENDELSE · POLITILOGGEN';tag.style.cssText='font-size:11px;font-weight:700;color:'+color;
- const title=document.createElement('div');title.textContent=eventLabel(item)+' – Kristiansund';title.style.cssText='font-weight:700;margin:4px 0';
+ const tag=document.createElement('div');tag.textContent='NY HENDELSE · '+(item.source||'POLITILOGGEN');tag.style.cssText='font-size:11px;font-weight:700;color:'+color;
+ const title=document.createElement('div');title.textContent=item.title||eventLabel(item)+' – Kristiansund';title.style.cssText='font-weight:700;margin:4px 0';
  const place=document.createElement('div');place.textContent=String(item.street||item.area||'Kristiansund');
- const time=document.createElement('small');time.textContent=clock(item.updated_at)+' · Politiet';time.style.color='#b9d0df';
+ const time=document.createElement('small');time.textContent=clock(item.updated_at)+' · '+(item.source||'Politiet');time.style.color='#b9d0df';
  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Lukk nyhetsvarsel');close.style.cssText='position:absolute;right:8px;top:8px;background:transparent;color:white;border:0;font-size:25px;cursor:pointer;padding:4px 8px';
  const bar=document.createElement('div');bar.style.cssText='height:3px;background:'+color+';margin-top:10px;transform-origin:left;transition:transform 15s linear';
  box.append(tag,title,place,time,close,bar);document.body.append(box);
@@ -121,6 +122,12 @@ function showNextPoliceNews(){
  close.onclick=dismiss;timer=setTimeout(dismiss,15000);
  requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transform='scaleX(0)';}));
 }
+window.KsuNews={publish(item){
+ if(!item?.id||announced.has(item.id))return;
+ announced.add(item.id);newsQueue.push(item);
+ try{sessionStorage.setItem('ksu-police-announced',JSON.stringify([...announced].slice(-200)));}catch(_){}
+ showNextPoliceNews();
+}};
 function announcePoliceNews(){
  for(const item of recent()){
  if(!item.active||isTrafficControl(item)||Date.now()-localTime(item.updated_at)>30*60000||announced.has(item.id)||!item.id)continue;
