@@ -2905,8 +2905,7 @@ function sharedHarbourStayLabel(item){
  const mins=Math.max(0,Math.floor((Date.now()-first)/60000));
  const duration=(mins>=1440?Math.floor(mins/1440)+' d ':'')+
    (mins>=60?Math.floor((mins%1440)/60)+' t ':'')+(mins%60)+' min';
- return duration+' · '+item.area+' · beregnet fra felles AIS'+
-   (item.kind==='quay'?' (mulig kaiopphold)':' (kai ikke bekreftet)');
+ return 'Oppholdstid: '+duration+' · '+(item.kind==='quay'?'Ved '+item.area+' (AIS-estimat)':'Kristiansund havneområde');
 }
 async function updateSharedHarbourStays(){
  try{
@@ -3186,7 +3185,7 @@ function vesselMovementContext(v){
  const record=vesselMotionHistory.get(vesselKey(v));
  const speed=Number(v.speed);
  if(distance<=VESSEL_HARBOR_CORE_NM)
-   return {title:'Fartøy i havneområdet',detail:'Innenfor ca. 2,2 NM fra havneområdets referansepunkt · havneanløp ikke bekreftet'};
+   return {title:'Fartøy i havneområdet',detail:Number.isFinite(speed)&&v.speed!=null&&v.speed!==''&&speed<=0.5?'Ligger stille i Kristiansund havneområde':'I Kristiansund havneområde'};
  if(record?.observed>=1 && Date.now()-record.at<=100000 &&
     Number.isFinite(speed)&&speed>=1.5){
    if(record.trend==='inn')
@@ -3256,7 +3255,7 @@ function vesselTypeCard(v){
  return '<section class="vessel-detail'+(stationary?' vessel-detail-stationary':'')+'" aria-label="Valgt skip">'+
  '<div class="vessel-detail-head"><strong id="vessel-detail-name">'+escapeVesselText(title)+'</strong><span>'+escapeVesselText(category)+'</span></div>'+
  (stationary?
-   '<small id="vessel-motion-note">Ligger stille · havneområde, kai ikke bekreftet</small>'+
+   '<small id="vessel-motion-note">Ligger stille i havneområdet</small>'+
    compactStayMarkup(v)+
    '<small data-stationary-ais>Siste AIS-posisjon: '+escapeVesselText(formatAisTime(v.msgtime))+'</small>'
   :'<small id="vessel-motion-note">'+escapeVesselText(vesselMovementContext(v).detail)+'</small>'+
