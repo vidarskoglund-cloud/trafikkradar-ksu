@@ -231,7 +231,7 @@ function renderPoliceAreaNotices(){
  const color=({brann:'#f59e0b',trafikk:'#ef4444',redning:'#64b5f6'})[item.category]||'#64b5f6';
  const label=safeTrafficText(item.label||'Politihendelse');
  const time=new Date(item.updated_at).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'});
- (area.approximate?L.circle([area.lat,area.lon],{pane:'policeNoticePane',radius:120,color,weight:2,dashArray:'5 5',fillOpacity:0.12}):L.circleMarker([area.lat,area.lon],{pane:'policeNoticePane',radius:7,color:'#fff',weight:2,fillColor:color,fillOpacity:1})).bindPopup('<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><small>Omtrentlig plassering, ikke eksakt hendelsessted.</small><div><a href="https://www.politiet.no/politiloggen" target="_blank" rel="noopener noreferrer">Politiloggen</a></div>').addTo(policeNoticeLayer);
+ L.circle([area.lat,area.lon],{pane:'policeNoticePane',radius:120,color,weight:2,dashArray:'5 5',fillOpacity:0.12}).bindPopup('<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><small>Omtrentlig plassering, ikke eksakt hendelsessted.</small><div><a href="https://www.politiet.no/politiloggen" target="_blank" rel="noopener noreferrer">Politiloggen</a></div>').addTo(policeNoticeLayer);
  }
 }
 function focusPoliceNotice(){
