@@ -280,7 +280,7 @@ window.loadSelectedVesselPhoto=async function(v,identity){
  if(!photo){
    const note=document.getElementById('vessel-photo-note');
    if(note)note.textContent=photoStatus(vesselPhotoKey(v))||
-     'Fant ikke et sikkert skipsfoto i Wikimedia Commons · viser illustrasjon';
+     'Fartøysillustrasjon';
    return;
  }
  const slot=document.getElementById('vessel-photo-slot'),fallback=document.getElementById('vessel-photo-fallback');
@@ -304,7 +304,7 @@ window.loadSelectedVesselPhoto=async function(v,identity){
  img.onerror=()=>{
    if(document.getElementById('type-info')?.dataset.photoIdentity!==identity)return;
    slot.replaceChildren();fallback.hidden=false;
-   if(note)note.textContent='Generell illustrasjon · foto kunne ikke lastes';
+   if(note)note.textContent='Fartøysillustrasjon';
  };
  img.src=photo.src;
 };
