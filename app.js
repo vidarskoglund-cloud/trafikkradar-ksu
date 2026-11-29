@@ -3178,7 +3178,7 @@ function vesselDimensionIllustration(v){
     length<5||length>500||width<2||width>120||width>length)return typeIllustration('vessel');
  const fmt=x=>Number.isInteger(x)?String(x):x.toFixed(1);
  const hullLength=400,hullWidth=hullLength*width/length;
- const x1=90,x2=x1+hullLength,y=100,half=hullWidth/2;
+ const half=hullWidth/2,y=Math.max(100,half+65),x1=90,x2=x1+hullLength,viewHeight=Math.ceil(y+half+25);
  const points=[
   [x1,y],[x1+16,y-half*.88],[x1+55,y-half],
   [x2-65,y-half],[x2-14,y-half*.67],[x2,y],
@@ -3186,20 +3186,20 @@ function vesselDimensionIllustration(v){
   [x1+55,y+half],[x1+16,y+half*.88]
  ].map(pair=>pair.map(n=>n.toFixed(2)).join(',')).join(' ');
  return '<div class="vessel-dimension-illustration" aria-label="Skjematisk skipsillustrasjon sett ovenfra, lengde '+fmt(length)+' meter, bredde '+fmt(width)+' meter">'+
- '<svg viewBox="0 0 580 205" role="img" aria-label="Omtrentlig grunnform, proporsjonert etter lengde og bredde">'+
+ '<svg viewBox="0 0 580 '+viewHeight+'" role="img" aria-label="Omtrentlig grunnform, proporsjonert etter lengde og bredde">'+
  '<path d="M90 43 V36 H490 V43 M90 36 V43 M490 36 V43" stroke="#8ba8bb" fill="none" stroke-width="1.6"/>'+
  '<text x="290" y="25" font-size="16" fill="#d9edf5" text-anchor="middle">'+fmt(length)+' m lengde</text>'+
  '<polygon points="'+points+'" fill="#5ba2c4" fill-opacity=".8" stroke="#a4d8ec" stroke-width="2"/>'+
- '<path d="M90 100 H490" stroke="#d3e9f3" stroke-dasharray="5 7" stroke-opacity=".5"/>'+
+ '<path d="M90 '+y+' H490" stroke="#d3e9f3" stroke-dasharray="5 7" stroke-opacity=".5"/>'+
  '<path d="M524 '+(y-half).toFixed(2)+' H538 V'+(y+half).toFixed(2)+' H524" fill="none" stroke="#8ba8bb" stroke-width="1.6"/>'+
- '<text x="545" y="100" font-size="12" fill="#d9edf5" text-anchor="middle" transform="rotate(90 545 100)">'+fmt(width)+' m</text>'+
+ '<text x="545" y="'+y+'" font-size="12" fill="#d9edf5" text-anchor="middle" transform="rotate(90 545 '+y+')">'+fmt(width)+' m</text>'+
  '</svg><small>Skjematisk ovenfra · lengde/bredde i riktig forhold · form ikke bekreftet</small></div>';
 }
 function vesselTypeCard(v){
  const title=v.name||('MMSI '+(v.mmsi||'ukjent'));
  const category=v?.category==='slepebat'?'Slepebåt':v?.category==='fiskefartoy'?'Fiskefartøy':v?.category==='lokalferge'?'Lokalferge':v?.category==='losbat'?'Losbåt':v?.ambulance?.name?'Ambulansebåt':v?.rescue?.rs?'Redningsskøyte '+v.rescue.rs:v.category==='hurtigrute'?'Hurtigruten/Havila':v.category==='hurtigbat'?'Hurtigbåt':v.category==='mulig_hurtigbat'?'Mulig hurtigbåt':vesselKind(v);
  const berth=sharedHarbourStay(v),stationary=compactHarbourVessel(v);
- const fields=[...(berth?[['Observert opphold',sharedHarbourStayLabel(berth)]]:[]),['MMSI',v.mmsi],['IMO',v.imo],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
+ const fields=[...(berth?[['Observert opphold',sharedHarbourStayLabel(berth)]]:[]),['MMSI',v.mmsi],['IMO',/^[1-9]\d{6}$/.test(String(v.imo))?v.imo:null],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
  const speed=v.speed!=null&&v.speed!==''&&Number.isFinite(Number(v.speed))?Number(v.speed).toFixed(1)+' knop':'–';
  const course=v.course!=null&&v.course!==''&&Number.isFinite(Number(v.course))?Math.round(Number(v.course))+'°':'–';
  const fieldHtml=fields.filter(([,value])=>value!==undefined&&value!==null&&value!=='')
@@ -3240,7 +3240,7 @@ function updateTypeCard(p){
    const aisNode=el.querySelector('[data-stationary-ais]');
    if(aisNode)aisNode.textContent='Siste AIS-posisjon: '+formatAisTime(vessel.msgtime);
    const berth=sharedHarbourStay(vessel);
-  const fields={'Observert opphold':berth?sharedHarbourStayLabel(berth):null,MMSI:vessel.mmsi,IMO:vessel.imo,'Oppgitt AIS-destinasjon':vessel.destination,Lengde:vessel.length&&vessel.length+' m',Bredde:vessel.width&&vessel.width+' m','Siste AIS-posisjon':formatAisTime(vessel.msgtime)};
+  const fields={'Observert opphold':berth?sharedHarbourStayLabel(berth):null,MMSI:vessel.mmsi,IMO:/^[1-9]\d{6}$/.test(String(vessel.imo))?vessel.imo:null,'Oppgitt AIS-destinasjon':vessel.destination,Lengde:vessel.length&&vessel.length+' m',Bredde:vessel.width&&vessel.width+' m','Siste AIS-posisjon':formatAisTime(vessel.msgtime)};
    let berthField=el.querySelector('[data-vessel-field="Observert opphold"]');
    if(berth&&!berthField){
      berthField=document.createElement('span');
@@ -3250,6 +3250,7 @@ function updateTypeCard(p){
    if(!berth&&berthField)berthField.remove();
    for(const field of el.querySelectorAll('[data-vessel-field]')){
      const key=field.dataset.vesselField,value=fields[key];
+     field.hidden=key==='IMO'&&!value;
      field.textContent=key+': '+(value??'–');
    }
    updateVesselContext(vessel);
