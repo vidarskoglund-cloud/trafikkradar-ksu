@@ -2895,6 +2895,7 @@ const HARBOUR_STAYS_URL='https://flyradar-ksu.vidar-skoglund.workers.dev/harbour
 // Approximate quay locations from published harbour maps; display only, no stay reset.
 const DISPLAY_QUAYS=[
  {name:'Storkaia',lat:63.108722,lon:7.731891,radiusM:180},
+ {name:'Storkaia',lat:63.11035,lon:7.7325,radiusM:125},
  {name:'Storkaia',lat:63.1078,lon:7.7305,radiusM:100},
  {name:'Devoldholmen',lat:63.114088,lon:7.737326,radiusM:130},
  {name:'Nordlandskaia',lat:63.106667,lon:7.74,radiusM:100}
@@ -2918,7 +2919,7 @@ function sharedHarbourStayLabel(item){
  const mins=Math.max(0,Math.floor((Date.now()-first)/60000));
  const duration=(mins>=1440?Math.floor(mins/1440)+' d ':'')+
    (mins>=60?Math.floor((mins%1440)/60)+' t ':'')+(mins%60)+' min';
- return 'Oppholdstid: '+duration+' · '+(item.kind==='quay'?'Ved '+item.area+' (AIS-estimat)':'Kristiansund havneområde');
+ return 'Oppholdstid: '+duration+(item.kind==='quay'?' · Ved '+item.area:'');
 }
 async function updateSharedHarbourStays(){
  try{
@@ -3198,7 +3199,7 @@ function vesselMovementContext(v){
  const record=vesselMotionHistory.get(vesselKey(v));
  const speed=Number(v.speed);
  if(distance<=VESSEL_HARBOR_CORE_NM)
-   return {title:'Fartøy i havneområdet',detail:Number.isFinite(speed)&&v.speed!=null&&v.speed!==''&&speed<=0.5?'Ligger stille i Kristiansund havneområde':'I Kristiansund havneområde'};
+   return {title:'Fartøy i havneområdet',detail:Number.isFinite(speed)&&v.speed!=null&&v.speed!==''&&speed<=0.5?(sharedHarbourStay(v)?.kind==='quay'?'Ligger stille ved '+sharedHarbourStay(v).area:'Ligger stille i Kristiansund havneområde'):'I Kristiansund havneområde'};
  if(record?.observed>=1 && Date.now()-record.at<=100000 &&
     Number.isFinite(speed)&&speed>=1.5){
    if(record.trend==='inn')
@@ -3260,7 +3261,7 @@ function vesselTypeCard(v){
  const title=v.name||('MMSI '+(v.mmsi||'ukjent'));
  const category=v?.category==='slepebat'?'Slepebåt':v?.category==='fiskefartoy'?'Fiskefartøy':v?.category==='lokalferge'?'Lokalferge':v?.category==='losbat'?'Losbåt':v?.ambulance?.name?'Ambulansebåt':v?.rescue?.rs?'Redningsskøyte '+v.rescue.rs:v.category==='hurtigrute'?'Hurtigruten/Havila':v.category==='hurtigbat'?'Hurtigbåt':v.category==='mulig_hurtigbat'?'Mulig hurtigbåt':vesselKind(v);
  const berth=sharedHarbourStay(v),stationary=compactHarbourVessel(v);
- const fields=[...(berth?[['Observert opphold',sharedHarbourStayLabel(berth)]]:[]),['MMSI',v.mmsi],['IMO',/^[1-9]\d{6}$/.test(String(v.imo))?v.imo:null],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
+ const fields=[...(berth?[['Observert opphold',sharedHarbourStayLabel(berth)+(berth.kind==='quay'?' (AIS-estimat)':'')]]:[]),['MMSI',v.mmsi],['IMO',/^[1-9]\d{6}$/.test(String(v.imo))?v.imo:null],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
  const speed=v.speed!=null&&v.speed!==''&&Number.isFinite(Number(v.speed))?Number(v.speed).toFixed(1)+' knop':'–';
  const course=v.course!=null&&v.course!==''&&Number.isFinite(Number(v.course))?Math.round(Number(v.course))+'°':'–';
  const fieldHtml=fields.filter(([,value])=>value!==undefined&&value!==null&&value!=='')
