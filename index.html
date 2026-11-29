@@ -1889,6 +1889,22 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body.radar-immersive.immersive-sheet-open .nearest-panel .route-end b{font-size:24px}
  body.radar-immersive.immersive-sheet-open .nearest-panel .route-end span{font-size:11px}
 }
+
+/* Mobile vessel details: same visual hierarchy as aircraft, without changing desktop. */
+@media(max-width:900px){
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-head{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-head strong{font-size:20px;line-height:1.2}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-head span{font-size:12px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-metrics>div{background:#0b1626;border:1px solid #1d3148;padding:7px 9px;gap:3px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-metrics small{font-size:10px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-metrics b{font-size:15px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-fields span{font-size:12px;line-height:1.4;background:#0b1626;border-radius:7px;padding:6px 8px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-fields span[data-vessel-field="Oppgitt AIS-destinasjon"],
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-fields span[data-vessel-field="Siste AIS-posisjon"],
+ body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-fields span[data-vessel-field="Observert opphold"]{grid-column:1/-1}
+}
 </style>
 </head>
 <body>
@@ -2008,7 +2024,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=280"></script>
+<script src="app.js?v=281"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=2"></script>
