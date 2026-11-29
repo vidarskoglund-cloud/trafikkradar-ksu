@@ -718,6 +718,8 @@ function airportByCode(code){
   if(c==='KSU')return {code:'KSU',name:'Kristiansund Kvernberget',lat:63.1118,lon:7.8245};
   return norwayAirports.find(a=>a.code===c)||null;
 }
+function confirmedGround(p){return String(p?.alt??'').toLowerCase()==='ground';}
+function remoteGround(p){return confirmedGround(p)&&ksuDistanceNm(p)>3.5;}
 function isGroundOrTaxi(p){
   const altRaw=p?.alt;
   const alt=Number(altRaw);
@@ -1027,7 +1029,7 @@ function planeIcon(p){
     '</svg>';
   return L.divIcon({
     className:'plane-wrap'+(airline?' airline-known '+airline.css:'')+(category?' heli-'+category.id:'')+(ambulance?' medical-aircraft':'')+(military?' '+military.id:''),
-    html:`<div class="plane-marker ${heli?'helicopter':''} ${localRelevant(p)?'local':''} ${p.signalLost&&p.ksuFlight?'ksu-stale':''}" style="transform:rotate(${tr}deg)" title="${airline?airline.name:(category?category.label:(ambulance?'Luftambulansefly':(military?military.label:'Fly')))}">
+    html:`<div class="plane-marker ${heli?'helicopter':''} ${localRelevant(p)?'local':''} ${p.signalLost&&p.ksuFlight?'ksu-stale':''}" style="transform:rotate(${tr}deg)${remoteGround(p)?' scale(.65)':''};${remoteGround(p)?'opacity:.7':''}" title="${airline?airline.name:(category?category.label:(ambulance?'Luftambulansefly':(military?military.label:'Fly')))}">
       ${heli&&['offshore','general'].includes(category?.id)?helicopterBadge:`<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">${shape}${medical}${beacons}${militaryMark}</svg>`}
     </div>${airline?'<span class="airline-marker-label" aria-hidden="true">'+airline.code+'</span>':''}`,
     iconSize:[34,34],iconAnchor:[17,17]
@@ -1209,6 +1211,7 @@ function movementDestination(p){
 }
 function ksuMovementStatus(p){
   if(!p)return {label:'Retning usikker',detail:''};
+  if(confirmedGround(p))return {label:'På bakken',detail:''};
   const distanceNm=nm(p.d);
   const alt=Number(p.alt);
   const vr=Number(p.vr);
@@ -1376,7 +1379,7 @@ function idleViewPlan(elapsedMs){
   return {phase:2,radius:45}; // Only six seconds of wider overview.
 }
 function hasMapTraffic(list){
-  return list.some(p=>!p.signalLost && (ksuDistanceNm(p)<=50 || confirmedKsuArrival(p)));
+  return list.some(p=>!p.signalLost && !remoteGround(p) && (ksuDistanceNm(p)<=50 || confirmedKsuArrival(p)));
 }
 function focusIdleCandidate(list,advance=false){
   if(cameraPopupOpen)return true;
@@ -1511,7 +1514,7 @@ function focusKsuApproach(p,ctx){
 
 function followNearest(list,s){
   if(focusIdleCandidate(list))return;
-  const sorted=list.filter(p=>(!p.signalLost&&ksuDistanceNm(p)<=50)||confirmedKsuArrival(p)).sort((a,b)=>a.d-b.d);
+  const sorted=list.filter(p=>!remoteGround(p)&&((!p.signalLost&&ksuDistanceNm(p)<=50)||confirmedKsuArrival(p))).sort((a,b)=>a.d-b.d);
   const priority=priorityKsuAircraft(sorted);
   const local25=sorted.filter(local25Traffic).sort((a,b)=>a.d-b.d)[0]||null;
   const priorityNm=priority?nm(priority.d):Infinity;
@@ -2619,7 +2622,7 @@ function isSundbatenAngvik(v){return String(v?.mmsi??'').trim()==='257982900';}
 // Scale a vessel's map symbol from its reported AIS length at close zoom.
 // Estimated visual footprint only: AIS gives length, not an exact hull outline.
 function vesselMapIconPixels(v,base,viewbox=32,shapeLength=26){
- if(map.getZoom()<10)return Math.max(12,Math.round(base*.55));
+ if(map.getZoom()<10)return Math.max(10,Math.round(base*.45));
  if(map.getZoom()<12)return Math.max(16,Math.round(base*.75));
  const length=Number(v?.length),lat=Number(v?.lat);
  if(map.getZoom()<16||!Number.isFinite(length)||length<5||length>400||
