@@ -223,8 +223,10 @@ async function resolvePoliceStreet(street){
  const south=Math.min(...pts.map(p=>p.lat))-.002,north=Math.max(...pts.map(p=>p.lat))+.002;
  const west=Math.min(...pts.map(p=>p.lon))-.004,east=Math.max(...pts.map(p=>p.lon))+.004;
  const query='[out:json][timeout:8];way["highway"]["name"='+JSON.stringify(street)+']('+[south,west,north,east].join(',')+');out geom;';
+ const fallback={name:street,lat:pts.reduce((n,p)=>n+p.lat,0)/pts.length,lon:pts.reduce((n,p)=>n+p.lon,0)/pts.length,approximate:true};
+ try{
  const road=await fetch('https://overpass-api.de/api/interpreter?'+new URLSearchParams({data:query}),{signal:AbortSignal.timeout(12000)});
- if(!road.ok)return null;
+ if(!road.ok)return fallback;
  const geometry=await road.json();
  const segments=[];
  for(const way of geometry.elements||[]){
@@ -238,8 +240,9 @@ async function resolvePoliceStreet(street){
  if(remaining<=length){const t=remaining/length;return {name:street,lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t};}
  remaining-=length;
  }
- return null;
- }catch(e){return null;}})();
+ return fallback;
+ }catch(_){return fallback;}
+}catch(e){return null;}})();
  policeStreetCache.set(street,task);
  const result=await task;if(!result)policeStreetCache.delete(street);return result;
 }
@@ -250,7 +253,7 @@ function renderPoliceAreaNotices(){
  const color=({brann:'#f59e0b',trafikk:'#ef4444',redning:'#64b5f6'})[item.category]||'#64b5f6';
  const label=safeTrafficText(item.label||'Politihendelse');
  const time=new Date(item.updated_at).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'});
- L.circleMarker([area.lat,area.lon],{pane:'policeNoticePane',radius:7,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).bindPopup('<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><small>Omtrentlig plassering, ikke eksakt hendelsessted.</small><div><a href="https://www.politiet.no/politiloggen" target="_blank" rel="noopener noreferrer">Politiloggen</a></div>').addTo(policeNoticeLayer);
+ (area.approximate?L.circle([area.lat,area.lon],{pane:'policeNoticePane',radius:120,color,weight:2,dashArray:'5 5',fillOpacity:0.12}):L.circleMarker([area.lat,area.lon],{pane:'policeNoticePane',radius:7,color:'#fff',weight:2,fillColor:color,fillOpacity:1})).bindPopup('<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><small>Omtrentlig plassering, ikke eksakt hendelsessted.</small><div><a href="https://www.politiet.no/politiloggen" target="_blank" rel="noopener noreferrer">Politiloggen</a></div>').addTo(policeNoticeLayer);
  }
 }
 function focusPoliceNotice(){
