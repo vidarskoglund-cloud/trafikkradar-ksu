@@ -1371,9 +1371,9 @@ function idleCandidates(list){
 let idleViewStartedAt=null, idleViewPhase=-1, manualMapUntil=0;
 function idleViewPlan(elapsedMs){
   const seconds=(elapsedMs/1000)%60;
-  if(seconds<32)return {phase:0,radius:35};
-  if(seconds<54)return {phase:1,radius:45};
-  return {phase:2,radius:60}; // Only six seconds of wider overview.
+  if(seconds<32)return {phase:0,radius:25};
+  if(seconds<54)return {phase:1,radius:35};
+  return {phase:2,radius:45}; // Only six seconds of wider overview.
 }
 function hasMapTraffic(list){
   return list.some(p=>!p.signalLost && (ksuDistanceNm(p)<=50 || confirmedKsuArrival(p)));
@@ -1778,7 +1778,7 @@ function idleInboundKsu(p){
  return fromOrigin>3&&Number.isFinite(ksu)&&ksu>25&&ksu<=350;
 }
 function idleAircraftGlimpse(list,now){
- const active=(list||[]).filter(p=>!p.signalLost&&
+ const active=(list||[]).filter(p=>!p.signalLost&&Number(p.gs)>30&&String(p.alt).toLowerCase()!=='ground'&&
    Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon))&&
    Number.isFinite(ksuDistanceNm(p))&&ksuDistanceNm(p)>25);
  const remote=active.filter(idleInboundKsu)
