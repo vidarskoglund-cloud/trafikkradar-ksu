@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const CACHE='kristiansund-vessel-photos-v13', pending=new Map();
+const CACHE='kristiansund-vessel-photos-v14', pending=new Map();
 const photoErrors=new Map();
 // Source-verified Commons file titles, bound to a specific AIS identity.
 // A title is only a lookup hint: each image still passes the license and identity checks.
@@ -103,7 +103,7 @@ function pick(v,pages){
   // "Tustna" is also a place name. A photo of a small local boat
   // must not be presented as the TUSTNA ferry just because it mentions the place.
   if(strictlyIdentifiedFerry(v)&&!sameImo&&!sameMmsi)continue;
-  if(!sameImo&&!sameMmsi&&!supportedName&&!knownAngvik)continue;
+  if(!knownAngvik&&(!(sameImo||sameMmsi)||!nameMatch||!maritime))continue;
   const lic=String(meta.LicenseUrl?.value||'');
   options.push({score:(knownAngvik?110:0)+(sameImo?100:0)+(sameMmsi?90:0)+(titleName?20:0)+(categoryName?16:0)+(descriptionName?8:0)+(maritime?5:0),photo:{
    src,source,license,confirmedId:sameImo||sameMmsi||knownAngvik,
@@ -117,7 +117,7 @@ async function search(v){
  // (MMSI 257433580) shows an interior. Suppress even cached copies.
  // Re-enable only with a specifically verified exterior file.
  if(String(v?.mmsi||'').trim()==='257433580')return null;
- if(isAngvik(v))return ANGVIK_PHOTO;
+ if(String(v?.mmsi||'').trim()==='257982900')return ANGVIK_PHOTO;
  const name=String(v.name||'').trim(),key=vesselPhotoKey(v);
  const cached=get(key);if(cached.hit)return cached.photo;
  if(pending.has(key))return pending.get(key);
