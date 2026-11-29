@@ -927,7 +927,8 @@ function normalize(a,s){
     operator:a.ownOp||a.operator||'',desc:a.desc||'',lat,lon,
     alt:Number.isFinite(Number(a.alt_baro??a.alt_geom))?Number(a.alt_baro??a.alt_geom):a.alt_baro??a.alt_geom,gs:Number.isFinite(Number(a.gs))?Number(a.gs):a.gs,track:Number.isFinite(Number(a.track??a.true_heading??a.mag_heading))?Number(a.track??a.true_heading??a.mag_heading):a.track??a.true_heading??a.mag_heading,
     vr:a.baro_rate??a.geom_rate,d:dist(s.lat,s.lon,lat,lon),route,routeData,routeDayKey,source:a._source||'Kombinerte data (Worker)',
-    positionAt:sameFix?previous.positionAt:Date.now()
+    positionAt:sameFix?previous.positionAt:Date.now(),
+    reportedPositionAt:a.seen_pos!=null&&Number.isFinite(Number(a.seen_pos))&&Number(a.seen_pos)>=0?Date.now()-Number(a.seen_pos)*1000:null
   }
 }
 function getTrackDeg(p){
@@ -3076,6 +3077,7 @@ function vesselDetail(v){
 }
 
 const AIRCRAFT_TYPE_INFO={
+ A319:['Airbus A319','Tomotors passasjerfly','jet'],
  A20N:['Airbus A320neo','Tomotors passasjerfly','jet'],
  A320:['Airbus A320','Tomotors passasjerfly','jet'],
  B738:['Boeing 737-800','Tomotors passasjerfly','jet'],
@@ -3133,6 +3135,13 @@ function typeIllustration(kind){
  const props=kind==='prop'?'<circle cx="90" cy="145" r="11" fill="#245769"/><circle cx="230" cy="145" r="11" fill="#245769"/>':'';
  return '<svg viewBox="0 0 320 240" class="type-illustration" role="img" aria-label="Forenklet fartøyillustrasjon" xmlns="http://www.w3.org/2000/svg"><rect width="320" height="240" fill="#0d2839"/><circle cx="270" cy="47" r="30" fill="#184454"/><path d="'+(paths[kind]||paths.jet)+'" fill="#79d2e6" stroke="#8cdeee" stroke-width="2"/>'+props+waves+'</svg>';
 }
+const AIRCRAFT_DIMENSIONS={A319:[33.84,34.1,2,'Jet'],A320:[37.57,34.1,2,'Jet'],A20N:[37.57,35.8,2,'Jet'],B738:[39.47,35.8,2,'Jet'],B38M:[39.52,35.9,2,'Jet'],DH8D:[32.84,28.42,2,'Turboprop'],DH8C:[25.68,27.43,2,'Turboprop'],DH8A:[22.25,25.89,2,'Turboprop'],E190:[36.24,28.72,2,'Jet'],E195:[38.65,28.72,2,'Jet'],E290:[36.24,33.7,2,'Jet']};
+function aircraftSpecs(code){
+ const d=AIRCRAFT_DIMENSIONS[code];if(!d)return '';
+ const fmt=n=>n.toLocaleString('nb-NO',{maximumFractionDigits:1});
+ const w=150*d[1]/d[0];
+ return '<details class="aircraft-specs"><summary>Tekniske data og dimensjoner</summary><div class="vessel-detail-fields"><span>Lengde: '+fmt(d[0])+' m</span><span>Vingespenn: '+fmt(d[1])+' m</span><span>Motorer: '+d[2]+' · '+d[3]+'</span></div><svg viewBox="0 0 320 220" role="img" aria-label="Skjematisk fly med omtrentlige dimensjoner" style="width:100%;max-height:150px"><path d="M160 25 Q168 25 168 42 L168 85 L'+(160+w/2)+' 112 L'+(160+w/2)+' 120 L168 108 L166 150 L188 165 L188 175 L160 168 L132 175 L132 165 L154 150 L152 108 L'+(160-w/2)+' 120 L'+(160-w/2)+' 112 L152 85 L152 42 Q152 25 160 25Z" fill="#79d2e6"/><path d="M'+(160-w/2)+' 15 H'+(160+w/2)+' M270 25 V175" stroke="#8ba8bb" fill="none"/><text x="160" y="12" text-anchor="middle" fill="#d9edf5" font-size="12">'+fmt(d[1])+' m</text><text x="282" y="100" fill="#d9edf5" font-size="12" transform="rotate(90 282 100)">'+fmt(d[0])+' m</text></svg><small>Typiske modellmål · variant kan avvike · skjematisk form</small></details>';
+}
 function aircraftTypeCard(p){
  const code=String(p.type||'').trim().toUpperCase();
  const info=AIRCRAFT_TYPE_INFO[code];
@@ -3142,7 +3151,7 @@ function aircraftTypeCard(p){
  return '<section class="type-info"><div class="type-heading">Om flytypen</div><div class="type-info-inner">'+
  '<div id="aircraft-photo-slot">'+aircraftPhotoMarkup(p,typeIllustration(info?.[2]||(heli?'heli':'jet')))+'</div><strong>'+escapeVesselText(name)+'</strong>'+
  '<span>'+escapeVesselText(label)+(code?' · '+escapeVesselText(code):'')+'</span>'+
- '<small id="aircraft-photo-note">'+(AIRCRAFT_REG_PHOTOS[String(p.reg||'').trim().toUpperCase()]?'Foto av registreringen '+escapeVesselText(p.reg):'Typebilde eller illustrasjon – ikke nødvendigvis samme fly')+'</small></div></section>';
+ '<small id="aircraft-photo-note">'+(AIRCRAFT_REG_PHOTOS[String(p.reg||'').trim().toUpperCase()]?'Foto av registreringen '+escapeVesselText(p.reg):'Typebilde eller illustrasjon – ikke nødvendigvis samme fly')+'</small>'+aircraftSpecs(code)+'</div></section>';
 }
 function vesselMovementContext(v){
  const lat=Number(v?.lat),lon=Number(v?.lon);
@@ -4460,11 +4469,13 @@ function render(autoFit=false){
         <div><span>VERT.</span><b>${f(shown.vr,' ft/min')}</b></div>
       </div>
       <div class="aircraft-foot">
-        <span>${shown.reg?('REG. '+shown.reg):''}</span>
+        <span>${shown.reg?('REG. '+escapeVesselText(shown.reg)):''}</span>
+        <span>${shown.hex?'ICAO HEX: '+escapeVesselText(shown.hex.toUpperCase()):''}</span>
       </div>
       <div class="movement-status ${shown.ksuFlight?'ksu':inferred?'inferred':''}">${shown.signalLost?signalStateText(shown):(shown.ksuFlight?ksuOperationalStatus(shown):(inferred?`Sannsynlig mot ${inferred.code}`:ksuOperationalStatus(shown)))}</div>
       ${visibilityHint(shown)?`<div class="movement-status">${visibilityHint(shown)}</div>`:''}
       <div class="movement hidden">${shown.signalLost?(signalStateText(shown).startsWith('Parkert')?'Siste kjente posisjon ved flyplass':signalStateText(shown).startsWith('Landet')?'Siste kjente posisjon etter landing':'Viser siste kjente posisjon'):movementText(shown)}</div>
+      <div class="vessel-detail-fields">${!shown.signalLost&&shown.alt!=null&&shown.alt!==''&&Number.isFinite(Number(shown.alt))?`<span>Høyde: ${Math.round(Number(shown.alt)*0.3048).toLocaleString('nb-NO')} m</span>`:''}${shown.gs!=null&&shown.gs!==''&&Number.isFinite(Number(shown.gs))?`<span>Bakkefart: ${Math.round(Number(shown.gs)*1.852)} km/t</span>`:''}${!shown.signalLost&&!confirmedGround(shown)&&shown.vr!=null&&shown.vr!==''&&Number.isFinite(Number(shown.vr))?`<span>Høydeendring: ${Number(shown.vr)>300?'Stiger':Number(shown.vr)<-300?'Synker':'Omtrent stabil'}</span>`:''}${Number.isFinite(shown.reportedPositionAt)?`<span>Posisjonsalder ved oppdatering: ${Math.max(0,Math.round((Date.now()-shown.reportedPositionAt)/1000))} sek</span>`:''}</div>
       <div class="source">${shown.source||''}</div>
     </div>`;
     select(shown,false);
