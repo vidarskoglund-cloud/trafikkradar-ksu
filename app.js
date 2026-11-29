@@ -2619,6 +2619,8 @@ function isSundbatenAngvik(v){return String(v?.mmsi??'').trim()==='257982900';}
 // Scale a vessel's map symbol from its reported AIS length at close zoom.
 // Estimated visual footprint only: AIS gives length, not an exact hull outline.
 function vesselMapIconPixels(v,base,viewbox=32,shapeLength=26){
+ if(map.getZoom()<10)return Math.max(12,Math.round(base*.55));
+ if(map.getZoom()<12)return Math.max(16,Math.round(base*.75));
  const length=Number(v?.length),lat=Number(v?.lat);
  if(map.getZoom()<16||!Number.isFinite(length)||length<5||length>400||
     !Number.isFinite(lat)||Math.abs(lat)>85)return base;
@@ -3534,9 +3536,17 @@ async function loadOffshore(){
         .bindPopup('<b>'+name+'</b><br>'+[kind,p.fclStatus].filter(Boolean).join(' · ')+'<br>'+dNm.toFixed(0)+' NM fra KSU')
         .addTo(offshoreLayer);
     });
+    updateOffshoreLabels();
     window.KsuOffshoreMap?.render(selected);
   }catch(e){}
 }
+function updateOffshoreLabels(){
+ offshoreLayer.eachLayer(marker=>{
+  if(!marker.getTooltip?.())return;
+  if(map.getZoom()>=10)marker.openTooltip();else marker.closeTooltip();
+ });
+}
+map.on('zoomend',updateOffshoreLabels);
 async function loadAvinor(){
   try{
     const bucket=Math.floor(Date.now()/600000);
