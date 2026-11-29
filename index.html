@@ -1879,6 +1879,16 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 
 .wide-map .vessel-wrap:not(.is-focused) :is(.fast-ferry-label,.sundbat-label,.coastal-ship-label,.vessel-priority-label,.vessel-secondary-label,.vessel-focus-label){display:none!important}
 .wide-map .vessel-wrap-featured:not(.is-focused) .vessel-marker svg{width:18px;height:18px}
+
+/* Mobile detail hierarchy: readable flight metrics without changing map layout. */
+@media(max-width:900px){
+ body.radar-immersive.immersive-sheet-open .nearest-panel .aircraft-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .aircraft-metrics>div{padding:7px 9px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .aircraft-metrics span{font-size:10px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .aircraft-metrics b{font-size:15px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .route-end b{font-size:24px}
+ body.radar-immersive.immersive-sheet-open .nearest-panel .route-end span{font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -1998,7 +2008,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=279"></script>
+<script src="app.js?v=280"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=2"></script>
@@ -2040,12 +2050,12 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
    sheetName.textContent=vessel.textContent||'Fartøy';
    const speed=document.querySelector('[data-vessel-speed]')?.textContent||'–';
    const course=document.querySelector('[data-vessel-course]')?.textContent||'–';
-   sheetFacts.textContent=speed+' · '+course;
+   sheetFacts.textContent=document.querySelector('.vessel-detail-stationary')?'Ligger stille':speed+' · '+course;
   }else{
    const title=cards?.querySelector('.aircraft-title .call')?.textContent;
    sheetName.textContent=title||'Fly og fartøy';
    const metrics=[...cards?.querySelectorAll('.aircraft-metrics b')||[]];
-   sheetFacts.textContent=metrics.length>=3?metrics[1].textContent+' · '+metrics[2].textContent:'Trykk for detaljer';
+   sheetFacts.textContent=metrics.length>=3?metrics[0].textContent+' · '+metrics[1].textContent:'Trykk for detaljer';
   }
  }
 
