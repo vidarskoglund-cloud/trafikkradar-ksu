@@ -148,6 +148,11 @@ async function refresh(){
   const calls=await fetchBoard();
   lastCalls=calls;
   lastUpdated=Date.now();
+  for(const call of calls){
+   const code=text(call?.serviceJourney?.line?.publicCode),planned=Date.parse(call.aimedDepartureTime||'');
+   if(call.cancellation!==true||call.forBoarding===false||!['800','805'].includes(code)||!Number.isFinite(planned)||planned<Date.now()-300000||planned>Date.now()+24*3600000)continue;
+   window.KsuNews?.publish({id:'boat:'+code+'|'+planned+'|'+text(call.destinationDisplay?.frontText),priority:2,category:'sjo',source:'ENTUR',title:'Hurtigbåt '+code+' innstilt',area:text(call.destinationDisplay?.frontText)+' · planlagt '+clock(planned),updated_at:new Date().toISOString()});
+  }
   render();
  }catch(err){
   console.warn('Hurtigbåtruter fra Entur er ikke tilgjengelige:',err);
