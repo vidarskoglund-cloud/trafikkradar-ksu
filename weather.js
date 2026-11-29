@@ -80,6 +80,20 @@ async function update(){
   paint(null);
  }
 }
+async function updateAlerts(){
+ try{
+ const response=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/weather-alerts',{signal:AbortSignal.timeout(20000)});
+ if(!response.ok)return;
+ const data=await response.json();
+ if(!data.ok||!Array.isArray(data.alerts))return;
+ for(const a of data.alerts){
+ if(!['red','orange'].includes(a.level)||!a.id||!(Date.parse(a.end)>Date.now()))continue;
+ window.KsuNews?.publish({id:'met:'+a.id,priority:a.level==='red'?0:1,category:a.level==='red'?'trafikk':'brann',source:'MET NORWAY',title:(a.level==='red'?'Rødt':'Oransje')+' farevarsel: '+a.title,area:a.area+' · fra '+timeLabel(a.start),updated_at:new Date().toISOString()});
+ }
+ }catch(e){console.warn('Farevarsler utilgjengelige',e);}
+}
+setTimeout(updateAlerts,1500);
+setInterval(updateAlerts,POLL_MS);
 window.KsuWeather={paint,observedFresh,update};
 update();
 setInterval(update,POLL_MS);
