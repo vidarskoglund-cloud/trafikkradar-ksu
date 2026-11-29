@@ -1869,7 +1869,7 @@ window.KsuEnsureSelectedVisible=queueImmersiveTargetVisibility;
 function fitMap(list,s){
   if(cameraPopupOpen)return;
   const now=Date.now();
-  if(now<manualMapUntil)return;
+  if(manualGestureActive||now<manualMapUntil)return;
   // A confirmed KSU arrival, SAR/emergency/military flight or other higher
   // priority operation may interrupt the temporary long-distance route view.
   if(now<overflightIntroUntil){
@@ -2001,35 +2001,35 @@ map.on('zoomstart',()=>{
  if(!autoMapTransition)holdManualMapControl();
 });
 const gestureSurface=map.getContainer();
-let touchOrigin=null,lastTouchHoldAt=0;
+let touchOrigin=null,lastTouchHoldAt=0,manualGestureActive=false;
+function beginManualGesture(){
+ manualGestureActive=true;
+ holdManualMapControl();
+ if(autoMapTransition){map.stop();autoMapTransition=false;}
+}
+function finishManualGesture(){
+ if(manualGestureActive)holdManualMapControl();
+ manualGestureActive=false;touchOrigin=null;
+}
 gestureSurface.addEventListener('touchstart',event=>{
- const touches=event.touches;
- if(touches.length>=2){
-  touchOrigin=null;
-  holdManualMapControl();
-  lastTouchHoldAt=Date.now();
-  if(autoMapTransition)map.stop();
- }else if(touches.length===1){
-  touchOrigin={x:touches[0].clientX,y:touches[0].clientY};
- }
-},{passive:true});
+ const t=event.touches;
+ if(t.length>=2){beginManualGesture();lastTouchHoldAt=Date.now();}
+ else if(t.length===1)touchOrigin={x:t[0].clientX,y:t[0].clientY};
+},{passive:true,capture:true});
 gestureSurface.addEventListener('touchmove',event=>{
- const touches=event.touches;
- const multi=touches.length>=2;
- const singleMoved=touches.length===1&&touchOrigin&&
-  Math.hypot(touches[0].clientX-touchOrigin.x,touches[0].clientY-touchOrigin.y)>=7;
- if(!multi&&!singleMoved)return;
- if(autoMapTransition)map.stop();
- const now=Date.now();
- if(now-lastTouchHoldAt>=500){
-  holdManualMapControl();
-  lastTouchHoldAt=now;
- }
-},{passive:true});
-gestureSurface.addEventListener('touchend',event=>{
- if(event.touches.length===0)touchOrigin=null;
-},{passive:true});
-gestureSurface.addEventListener('touchcancel',()=>{touchOrigin=null;},{passive:true});
+ const t=event.touches;
+ if(t.length<2&&!(t.length===1&&touchOrigin&&Math.hypot(t[0].clientX-touchOrigin.x,t[0].clientY-touchOrigin.y)>=7))return;
+ if(!manualGestureActive)beginManualGesture();
+ if(Date.now()-lastTouchHoldAt>=250){holdManualMapControl();lastTouchHoldAt=Date.now();}
+},{passive:true,capture:true});
+gestureSurface.addEventListener('touchend',event=>{if(!event.touches.length)finishManualGesture();},{passive:true,capture:true});
+gestureSurface.addEventListener('touchcancel',finishManualGesture,{passive:true,capture:true});
+gestureSurface.addEventListener('click',event=>{
+ if(event.target.closest?.('.leaflet-control-zoom-in,.leaflet-control-zoom-out')){holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}}
+},true);
+gestureSurface.addEventListener('wheel',()=>{holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}},{passive:true,capture:true});
+map.on('dragend',holdManualMapControl);
+map.on('zoomend',()=>{if(manualGestureActive)holdManualMapControl();});
 function airportLabel(a){
   if(!a)return'';
   const code=a.iata||a.icao||a.code||'';
