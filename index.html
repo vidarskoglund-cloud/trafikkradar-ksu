@@ -2069,8 +2069,39 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
   // Let Leaflet finish layout before moving the selected target out of the panel.
   requestAnimationFrame(()=>window.KsuEnsureSelectedVisible?.());
  }
+ let wakeLock=null,wakePending=false;
+ const wakeStatus=document.createElement('span');
+ wakeStatus.setAttribute('role','status');
+ wakeStatus.style.cssText='display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 54px);right:12px;z-index:10031;background:#102638e8;color:#b9d0df;border-radius:6px;padding:4px 7px;font:11px system-ui,sans-serif;pointer-events:none';
+ document.body.append(wakeStatus);
+ function showWakeStatus(message){wakeStatus.textContent=message;wakeStatus.style.display=state()||document.fullscreenElement?'block':'none';}
+ const wantsWake=()=>state()||!!document.fullscreenElement;
+ async function syncWake(){
+  if(!wantsWake()){
+   const old=wakeLock;wakeLock=null;showWakeStatus('');
+   if(old)try{await old.release();}catch(_){}
+   return;
+  }
+  if(document.visibilityState!=='visible')return;
+  if(!navigator.wakeLock?.request){showWakeStatus('Skjermlås: ikke støttet');return;}
+  if(wakeLock&&!wakeLock.released){showWakeStatus('Skjerm holdes aktiv');return;}
+  if(wakePending)return;
+  wakePending=true;
+  try{
+   const lock=await navigator.wakeLock.request('screen');
+   if(!wantsWake()||document.visibilityState!=='visible'){await lock.release();return;}
+   wakeLock=lock;showWakeStatus('Skjerm holdes aktiv');
+   lock.addEventListener('release',()=>{if(wakeLock===lock){wakeLock=null;showWakeStatus('Skjermlås: avventer');}});
+  }catch(_){showWakeStatus('Skjermlås: utilgjengelig');}
+  finally{wakePending=false;}
+ }
+ document.addEventListener('visibilitychange',syncWake);
+ document.addEventListener('fullscreenchange',syncWake);
+ window.addEventListener('pageshow',syncWake);
+ setInterval(()=>{if(wantsWake()&&document.visibilityState==='visible'&&!wakeLock)syncWake();},30000);
  function apply(enabled){
   document.body.classList.toggle('radar-immersive',enabled);
+  syncWake();
   if(!enabled){document.body.classList.remove('immersive-sheet-open','immersive-sheet-compact');const h=document.getElementById('immersive-sheet-handle');h?.setAttribute('aria-expanded','false');}
   button.textContent=enabled?'Lukk kart':'Fullskjerm';
   button.setAttribute('aria-pressed',String(enabled));
