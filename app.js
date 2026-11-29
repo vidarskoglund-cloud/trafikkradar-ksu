@@ -3149,7 +3149,7 @@ function aircraftTypeCard(p){
  const name=info?.[0]||p.desc||(heli?'Helikopter':'Flytype ukjent');
  const label=info?.[1]||(heli?'Helikopter':'Fly');
  return '<section class="type-info"><div class="type-heading">Om flytypen</div><div class="type-info-inner">'+
- '<div id="aircraft-photo-slot">'+aircraftPhotoMarkup(p,typeIllustration(info?.[2]||(heli?'heli':'jet')))+'</div><strong>'+escapeVesselText(name)+'</strong>'+
+ '<div id="aircraft-photo-slot">'+aircraftPhotoMarkup(p,'<div class="aircraft-no-photo">'+escapeVesselText(name)+' · Foto ikke tilgjengelig</div>')+'</div><strong>'+escapeVesselText(name)+'</strong>'+
  '<span>'+escapeVesselText(label)+(code?' · '+escapeVesselText(code):'')+'</span>'+
  '<small id="aircraft-photo-note">'+(AIRCRAFT_REG_PHOTOS[String(p.reg||'').trim().toUpperCase()]?'Foto av registreringen '+escapeVesselText(p.reg):'Typebilde eller illustrasjon – ikke nødvendigvis samme fly')+'</small>'+aircraftSpecs(code)+'</div></section>';
 }
@@ -4454,7 +4454,7 @@ function render(autoFit=false){
              ${shown.ksuFlight?.flight_id && compactFlightId(shown.ksuFlight.flight_id)!==compactFlightId(shown.flight)?`<span class="type-pill">${shown.ksuFlight.flight_id}</span>`:''}
             ${shown.type?`<span class="type-pill">${shown.type}</span>`:''}
           </div>
-          <div class="operator">${shown.operator||service||shown.desc||''}</div>
+          <div class="operator">${escapeVesselText(shown.operator||aircraftAirlineIcon(shown)?.name||service||shown.desc||'')}</div>
           ${specialFlightCategory(shown)?`<div class="special-flight-tag" data-special-role="${specialFlightCategory(shown).id}">${specialFlightCategory(shown).label}</div>`:''}
         </div>
         <div class="dist">${shown.signalLost?'Siste kjente avstand · ':''}${liveDistanceText(shown)}</div>
@@ -4463,8 +4463,8 @@ function render(autoFit=false){
       ${routeBlock}
       ${pilot25LookupStatus(shown)?`<div class="route-pilot-note">${pilot25LookupStatus(shown)}</div>`:''}
       <div class="aircraft-metrics">
-        <div><span>HØYDE</span><b>${f(shown.alt,' ft')}</b></div>
-        <div><span>FART</span><b>${f(shown.gs,' kt')}</b></div>
+        <div><span>HØYDE</span><b>${f(shown.alt,' ft')}</b>${shown.alt!=null&&shown.alt!==''&&Number.isFinite(Number(shown.alt))?`<small>${Math.round(Number(shown.alt)*0.3048).toLocaleString('nb-NO')} m</small>`:''}</div>
+        <div><span>FART</span><b>${f(shown.gs,' kt')}</b>${shown.gs!=null&&shown.gs!==''&&Number.isFinite(Number(shown.gs))?`<small>${Math.round(Number(shown.gs)*1.852)} km/t</small>`:''}</div>
         <div><span>KURS</span><b>${f(shown.track,'°')}</b></div>
         <div><span>VERT.</span><b>${f(shown.vr,' ft/min')}</b></div>
       </div>
@@ -4475,7 +4475,7 @@ function render(autoFit=false){
       <div class="movement-status ${shown.ksuFlight?'ksu':inferred?'inferred':''}">${shown.signalLost?signalStateText(shown):(shown.ksuFlight?ksuOperationalStatus(shown):(inferred?`Sannsynlig mot ${inferred.code}`:ksuOperationalStatus(shown)))}</div>
       ${visibilityHint(shown)?`<div class="movement-status">${visibilityHint(shown)}</div>`:''}
       <div class="movement hidden">${shown.signalLost?(signalStateText(shown).startsWith('Parkert')?'Siste kjente posisjon ved flyplass':signalStateText(shown).startsWith('Landet')?'Siste kjente posisjon etter landing':'Viser siste kjente posisjon'):movementText(shown)}</div>
-      <div class="vessel-detail-fields">${!shown.signalLost&&shown.alt!=null&&shown.alt!==''&&Number.isFinite(Number(shown.alt))?`<span>Høyde: ${Math.round(Number(shown.alt)*0.3048).toLocaleString('nb-NO')} m</span>`:''}${shown.gs!=null&&shown.gs!==''&&Number.isFinite(Number(shown.gs))?`<span>Bakkefart: ${Math.round(Number(shown.gs)*1.852)} km/t</span>`:''}${!shown.signalLost&&!confirmedGround(shown)&&shown.vr!=null&&shown.vr!==''&&Number.isFinite(Number(shown.vr))?`<span>Høydeendring: ${Number(shown.vr)>300?'Stiger':Number(shown.vr)<-300?'Synker':'Omtrent stabil'}</span>`:''}${Number.isFinite(shown.reportedPositionAt)?`<span>Posisjonsalder ved oppdatering: ${Math.max(0,Math.round((Date.now()-shown.reportedPositionAt)/1000))} sek</span>`:''}</div>
+      <div class="vessel-detail-fields">${!shown.signalLost&&!confirmedGround(shown)&&shown.vr!=null&&shown.vr!==''&&Number.isFinite(Number(shown.vr))?`<span>Høydeendring: ${Number(shown.vr)>300?'Stiger':Number(shown.vr)<-300?'Synker':'Omtrent stabil'}</span>`:''}${Number.isFinite(shown.reportedPositionAt)?`<span>Posisjonsalder: ${Math.max(0,Math.round((Date.now()-shown.reportedPositionAt)/1000))} sek</span>`:''}</div>
       <div class="source">${shown.source||''}</div>
     </div>`;
     select(shown,false);
