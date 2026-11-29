@@ -218,8 +218,27 @@ async function resolvePoliceStreet(street){
  const data=await response.json();
  const matches=(data.adresser||[]).filter(x=>String(x.adressenavn||'').toLowerCase()===street.toLowerCase()&&String(x.kommunenummer)==='1505'&&Number.isFinite(x.representasjonspunkt?.lat)&&Number.isFinite(x.representasjonspunkt?.lon));
  if(!matches.length)return null;
- const p=matches[Math.floor(matches.length/2)].representasjonspunkt;
- return {name:street,lat:p.lat,lon:p.lon};
+ // Use the address points only to bound a public road geometry lookup.
+ const pts=matches.map(x=>x.representasjonspunkt);
+ const south=Math.min(...pts.map(p=>p.lat))-.002,north=Math.max(...pts.map(p=>p.lat))+.002;
+ const west=Math.min(...pts.map(p=>p.lon))-.004,east=Math.max(...pts.map(p=>p.lon))+.004;
+ const query='[out:json][timeout:8];way["highway"]["name"='+JSON.stringify(street)+']('+[south,west,north,east].join(',')+');out geom;';
+ const road=await fetch('https://overpass-api.de/api/interpreter?'+new URLSearchParams({data:query}),{signal:AbortSignal.timeout(12000)});
+ if(!road.ok)return null;
+ const geometry=await road.json();
+ const segments=[];
+ for(const way of geometry.elements||[]){
+ const g=way.geometry||[];
+ for(let i=1;i<g.length;i++){
+ const a=g[i-1],b=g[i],length=Math.hypot((b.lon-a.lon)*Math.cos(a.lat*Math.PI/180),b.lat-a.lat);
+ if(length>0)segments.push({a,b,length});
+ }}
+ let remaining=segments.reduce((sum,x)=>sum+x.length,0)/2;
+ for(const {a,b,length} of segments){
+ if(remaining<=length){const t=remaining/length;return {name:street,lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t};}
+ remaining-=length;
+ }
+ return null;
  }catch(e){return null;}})();
  policeStreetCache.set(street,task);
  const result=await task;if(!result)policeStreetCache.delete(street);return result;
