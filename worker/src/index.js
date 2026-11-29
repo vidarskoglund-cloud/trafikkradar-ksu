@@ -1303,6 +1303,25 @@ export default {
       });
     }
 
+    if(url.pathname==='/weather-alerts'){
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/weather-alerts');
+      const hit=await caches.default.match(key);if(hit)return hit;
+      try{
+        const response=await fetch('https://api.met.no/weatherapi/metalerts/2.0/current.json?lat=63.1115&lon=7.7600&lang=no&geographicDomain=land',{headers:{'User-Agent':'KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)'},signal:AbortSignal.timeout(15000)});
+        if(!response.ok)throw Error('MET HTTP '+response.status);
+        const data=await response.json();
+        if(!Array.isArray(data.features))throw Error('Invalid alerts');
+        const alerts=data.features.flatMap(f=>{
+          const p=f.properties||{},level=String(p.riskMatrixColor||'').toLowerCase();
+          const interval=f.when?.interval||[];
+          if(p.status!=='Actual'||!['orange','red'].includes(level)||!['Alert','Update'].includes(p.type)||!p.id||!(Date.parse(interval[1])>Date.now()))return [];
+          return [{id:p.id,level,title:String(p.eventAwarenessName||p.event||'Farevarsel'),area:String(p.area||'Kristiansund'),start:interval[0],end:interval[1]}];
+        });
+        const out=new Response(JSON.stringify({ok:true,alerts}),{headers:{...corsHeaders(),'Cache-Control':'public, max-age=600, s-maxage=600'}});
+        try{await caches.default.put(key,out.clone());}catch(_){}
+        return out;
+      }catch(e){return new Response(JSON.stringify({ok:false}),{status:503,headers:{...corsHeaders(),'Cache-Control':'no-store'}});}
+    }
     if(url.pathname==='/weather'){
       // A bounded shared edge cache prevents each website visitor from
       // issuing separate requests to weather providers.
