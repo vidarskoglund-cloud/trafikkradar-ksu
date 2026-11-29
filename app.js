@@ -1092,7 +1092,7 @@ function updateTrackHistory(list){
     const arr=trackHistory.get(key)||[];
     const last=arr[arr.length-1];
     if(!last || dist(last.lat,last.lon,p.lat,p.lon)>0.05 || now-last.t>15000){
-      arr.push({lat:p.lat,lon:p.lon,t:now});
+      arr.push({lat:p.lat,lon:p.lon,t:now,ground:confirmedGround(p),flight:String(p.flight||"").trim().toUpperCase()});
     }
     const fresh=arr.filter(x=>now-x.t<=keepMs);
     trackHistory.set(key,fresh.slice(-TRACK_MAX_POINTS));
@@ -2189,6 +2189,18 @@ function inferredAirportCandidate(p){
   const second=candidates[1];
   if(second && best.score-second.score<12)return null;
   return best;
+}
+function observedDepartureLabel(p){
+  if(!p||p.signalLost||confirmedGround(p)||!p.flight||!Number.isFinite(Number(p.alt))||Number(p.alt)<1000)return '';
+  const now=Date.now(), call=String(p.flight).trim().toUpperCase();
+  const hist=trackHistory.get(planeKey(p))||[];
+  const ground=[...hist].reverse().find(x=>x.ground===true&&x.flight===call&&now-x.t<=30*60*1000);
+  if(!ground)return '';
+  const near=nearestKnownAirport(ground,1.5);
+  if(!near)return '';
+  const current=nm(dist(p.lat,p.lon,near.airport.lat,near.airport.lon));
+  if(current<2||current>100)return '';
+  return 'Observert avgangsområde: '+near.airport.code+' · '+near.airport.name;
 }
 function inferredRouteLabel(p){
   const best=inferredAirportCandidate(p);
@@ -4405,6 +4417,7 @@ function render(autoFit=false){
     const ksuInfo=ksuFlightInfo(shown);
     const hasConfirmedRoute=Boolean(ksuInfo||rp);
     const inferred=hasConfirmedRoute?null:inferredRouteLabel(shown);
+    const observedDeparture=hasConfirmedRoute?'':observedDepartureLabel(shown);
     const ksuAirport=String(shown.ksuFlight?.airport||'').trim().toUpperCase();
     const uncertainKsuRoute=Boolean(ksuInfo && (!ksuAirport || ksuAirport==='KSU' || ksuAirport==='ENKB'));
     const routeBlock=uncertainKsuRoute
@@ -4422,8 +4435,8 @@ function render(autoFit=false){
             <div class="route-end"><b>${rp.toCode}</b><span>${rp.toPlace}</span></div>
           </div>`
         : inferred
-          ? `<div class="flight-route fallback inferred"><div class="route-loading">${inferred.label} · ${inferred.name}</div></div>`
-          : `<div class="flight-route fallback"><div class="route-loading">${routeLookupLabel(shown)||'Avgang og destinasjon ikke bekreftet'}</div></div>`;
+          ? `<div class="flight-route fallback inferred"><div class="route-loading">${observedDeparture?observedDeparture+' · ':''}Sannsynlig destinasjon: ${inferred.code} · ${inferred.name}</div></div>`
+          : `<div class="flight-route fallback"><div class="route-loading">${observedDeparture?observedDeparture+' · Destinasjon ikke bekreftet':(routeLookupLabel(shown)||'Avgang og destinasjon ikke bekreftet')}</div></div>`;
     $('cards').innerHTML=`<div class="card aircraft-card ${localRelevant(shown)?'local-card':''}">
       <div class="aircraft-head">
         <div>
