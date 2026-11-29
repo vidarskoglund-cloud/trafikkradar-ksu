@@ -207,31 +207,55 @@ const KNOWN_POLICE_AREAS=[
  {name:'Vedkaia',lat:63.116005,lon:7.731658,radius:450,pattern:/^vedkaia$/i},
  {name:'Vågakaia',lat:63.112747,lon:7.7326984,radius:450,pattern:/^vågakaia$/i}
 ];
+const policeStreetCache=new Map(),policeFocused=new Set();
+let policeFocusUntil=0;
+async function resolvePoliceStreet(street){
+ if(policeStreetCache.has(street))return policeStreetCache.get(street);
+ const task=(async()=>{try{
+ const q=new URLSearchParams({sok:street,kommunenummer:'1505',treffPerSide:'100'});
+ const response=await fetch('https://ws.geonorge.no/adresser/v1/sok?'+q,{signal:AbortSignal.timeout(8000)});
+ if(!response.ok)return null;
+ const data=await response.json();
+ const matches=(data.adresser||[]).filter(x=>String(x.adressenavn||'').toLowerCase()===street.toLowerCase()&&String(x.kommunenummer)==='1505'&&Number.isFinite(x.representasjonspunkt?.lat)&&Number.isFinite(x.representasjonspunkt?.lon));
+ if(!matches.length)return null;
+ const p=matches[Math.floor(matches.length/2)].representasjonspunkt;
+ return {name:street,lat:p.lat,lon:p.lon};
+ }catch(e){return null;}})();
+ policeStreetCache.set(street,task);
+ const result=await task;if(!result)policeStreetCache.delete(street);return result;
+}
+let policeResolved=[],policeGeneration=0;
 function renderPoliceAreaNotices(){
  policeNoticeLayer.clearLayers();
- if(map.getZoom()<11)return;
- const colors={brann:'#f59e0b',trafikk:'#ef6767',redning:'#64b5f6'};
- for(const item of policeAreaIncidents){
-  const area=KNOWN_POLICE_AREAS.find(x=>x.pattern.test(String(item.area||'').trim()));
-  if(!area)continue;
-  const color=colors[item.category]||'#64b5f6';
-  const label=item.category==='brann'?'Brannmelding':
-    item.category==='trafikk'?'Trafikkhendelse':'Redningsmelding';
-  const popup='<strong>'+safeTrafficText(label)+'</strong>'+
-   '<div>'+safeTrafficText(area.name)+' (omtrentlig område)</div>'+
-   '<small>Politiloggen oppgir ikke nøyaktig hendelsesposisjon.</small>'+
-   '<div><a href="https://www.politiet.no/politiloggen" target="_blank" rel="noopener noreferrer">Politiloggen – Politiet</a></div>';
-  L.circle([area.lat,area.lon],{pane:'policeNoticePane',radius:area.radius,
-   color,weight:2,dashArray:'5 5',fillColor:color,fillOpacity:0.08,
-   interactive:true}).bindPopup(popup).addTo(policeNoticeLayer);
+ for(const {item,area} of policeResolved){
+ const color=({brann:'#f59e0b',trafikk:'#ef4444',redning:'#64b5f6'})[item.category]||'#64b5f6';
+ const label=safeTrafficText(item.label||'Politihendelse');
+ const time=new Date(item.updated_at).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'});
+ L.circleMarker([area.lat,area.lon],{pane:'policeNoticePane',radius:7,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).bindPopup('<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><small>Omtrentlig plassering, ikke eksakt hendelsessted.</small><div><a href="https://www.politiet.no/politiloggen" target="_blank" rel="noopener noreferrer">Politiloggen</a></div>').addTo(policeNoticeLayer);
  }
 }
-window.KsuPoliceMap={
- update(items){
-  policeAreaIncidents=Array.isArray(items)?items.slice(0,8):[];
-  renderPoliceAreaNotices();
- }
-};
+function focusPoliceNotice(){
+ const now=Date.now();
+ if(cameraPopupOpen||manualGestureActive||now<manualMapUntil)return false;
+ if(now<policeFocusUntil)return true;
+ const entry=policeResolved.find(({item})=>item.active&&now-Date.parse(item.updated_at)<30*60000&&!policeFocused.has(item.id));
+ if(!entry)return false;
+ policeFocused.add(entry.item.id);policeFocusUntil=now+30000;
+ autoMapTransition=true;map.once('moveend',()=>{autoMapTransition=false;});
+ map.flyTo([entry.area.lat,entry.area.lon],14,{duration:1.5});
+ return true;
+}
+window.KsuPoliceMap={async update(items){
+ const generation=++policeGeneration;
+ const eligible=(Array.isArray(items)?items:[]).filter(i=>!/kontroll/i.test(i.label||'')&&['trafikk','brann','redning'].includes(i.category)&&Date.now()-Date.parse(i.updated_at)<(i.active?6:3)*3600000).slice(0,8);
+ const resolved=await Promise.all(eligible.map(async item=>{
+ const area=(item.street?await resolvePoliceStreet(item.street):null)||KNOWN_POLICE_AREAS.find(x=>x.pattern.test(String(item.area||'').trim()));
+ return area?{item,area}:null;
+ }));
+ if(generation!==policeGeneration)return;
+ policeResolved=resolved.filter(Boolean);renderPoliceAreaNotices();
+ if(!policeResolved.length)policeFocusUntil=0;
+ }};
 map.on('zoomend',renderPoliceAreaNotices);
 
 
@@ -1870,6 +1894,7 @@ function fitMap(list,s){
   if(cameraPopupOpen)return;
   const now=Date.now();
   if(manualGestureActive||now<manualMapUntil)return;
+  if(focusPoliceNotice())return;
   // A confirmed KSU arrival, SAR/emergency/military flight or other higher
   // priority operation may interrupt the temporary long-distance route view.
   if(now<overflightIntroUntil){
