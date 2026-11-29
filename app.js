@@ -1328,9 +1328,9 @@ function updateRangeRings(s){
     const isLookup=n===25;
     L.circle([s.lat,s.lon],{
       radius:n*1852,
-      color:'#ff5c5c',
-      weight:isAlert?2.2:1.6,
-      opacity:isAlert?0.82:0.72,
+      color:isAlert?'#8caebc':'#8298aa',
+      weight:isAlert?1.5:1,
+      opacity:isAlert?0.58:0.38,
       fill:false,
       dashArray:isAlert?'7 8':'4 7',
       interactive:false,
@@ -1341,7 +1341,7 @@ function updateRangeRings(s){
     const label=n+' NM';
     L.marker(pos,{interactive:false,pane:'rangePane',icon:L.divIcon({
       className:'range-label-wrap',
-      html:`<div class="range-label alert-zone">${label}</div>`,
+      html:`<div class="range-label">${label}</div>`,
       iconSize:[54,17],iconAnchor:[27,8]
     })}).addTo(rangeLayer);
   });
