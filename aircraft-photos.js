@@ -79,7 +79,7 @@ function showLocalAircraftGallery(plane,identity){
 
 // Extra image lookups only for the aircraft shown in the detail panel.
 // Do not infer that a type photo depicts the specific registered aircraft.
-const CACHE='kristiansund-aircraft-photos-v5',pending=new Map();
+const CACHE='kristiansund-aircraft-photos-v6',pending=new Map();
 function cacheRead(key){
  try{
   const x=JSON.parse(localStorage.getItem(CACHE)||'{}')[key];
@@ -264,11 +264,11 @@ window.loadSelectedAircraftPhoto=async function(plane,identity){
  const slot=document.getElementById('aircraft-photo-slot');
  if(!slot)return;
  const img=document.createElement('img');
- img.className='type-photo';img.loading='lazy';img.decoding='async';
+ img.className='type-photo';img.loading='eager';img.decoding='async';
  img.style.cssText='display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain';
  img.alt=photo.exact?'Foto av fly '+reg:'Eksempelbilde av flytypen '+code;
  const wrap=document.createElement('div');wrap.className='type-photo-wrap';
- wrap.style.cssText='height:92px;max-height:92px;min-height:0;overflow:hidden;contain:layout paint';
+ wrap.style.cssText='height:160px;max-height:160px;min-height:0;overflow:hidden;contain:layout paint';
  wrap.append(img);
  const credit=document.createElement('small');credit.className='type-credit';
  const by=document.createElement('a');by.href=photo.source;by.target='_blank';by.rel='noopener noreferrer';by.textContent=photo.credit||'Fotograf';
