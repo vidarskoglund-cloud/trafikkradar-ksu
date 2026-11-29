@@ -1905,6 +1905,11 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-fields span[data-vessel-field="Siste AIS-posisjon"],
  body.radar-immersive.immersive-sheet-open .nearest-panel .vessel-detail-fields span[data-vessel-field="Observert opphold"]{grid-column:1/-1}
 }
+@media(max-width:900px){
+ #type-info #vessel-photo-fallback .vessel-dimension-illustration svg{height:auto!important;max-height:none!important;aspect-ratio:auto!important}
+ #type-info .vessel-detail-fields [data-vessel-field="Siste AIS-posisjon"],#type-info .vessel-detail-fields [data-vessel-field="Oppgitt AIS-destinasjon"]{grid-column:1/-1}
+}
+.vessel-detail-fields [hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -2010,7 +2015,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>window.addEventListener('error',e=>{const s=document.getElementById('status');if(s){s.textContent='JS-feil: '+e.message;s.className='err'}});</script>
 <script src="aircraft-photos.js?v=10"></script>
-<script src="vessel-photos.js?v=15"></script>
+<script src="vessel-photos.js?v=16"></script>
 <script src="speedboat-schedule.js?v=5"></script>
 <script src="road-status.js?v=15"></script>
 <script src="weather.js?v=1"></script>
@@ -2024,7 +2029,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=281"></script>
+<script src="app.js?v=282"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=2"></script>
