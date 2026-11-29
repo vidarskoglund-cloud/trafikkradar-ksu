@@ -2892,11 +2892,24 @@ let sharedHarbourStays={};
 let sharedHarbourHistory=[];
 let sharedHarbourCheckedAt=0;
 const HARBOUR_STAYS_URL='https://flyradar-ksu.vidar-skoglund.workers.dev/harbour-stays';
+// Approximate quay locations from published harbour maps; display only, no stay reset.
+const DISPLAY_QUAYS=[
+ {name:'Storkaia',lat:63.108722,lon:7.731891,radiusM:180},
+ {name:'Storkaia',lat:63.1078,lon:7.7305,radiusM:100},
+ {name:'Devoldholmen',lat:63.114088,lon:7.737326,radiusM:130},
+ {name:'Nordlandskaia',lat:63.106667,lon:7.74,radiusM:100}
+];
+function estimatedQuay(v){
+ const lat=Number(v?.lat),lon=Number(v?.lon);
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||v.speed==null||v.speed===''||Number(v.speed)>0.5)return null;
+ return DISPLAY_QUAYS.map(q=>({...q,d:Math.hypot((lat-q.lat)*111195,(lon-q.lon)*111195*Math.cos(lat*Math.PI/180))})).filter(q=>q.d<=q.radiusM).sort((a,b)=>a.d-b.d)[0]?.name||null;
+}
 function sharedHarbourStay(v){
  const id=String(v?.mmsi||'').trim();
  const item=sharedHarbourStays[id];
  if(!item||Date.now()-sharedHarbourCheckedAt>5*60000)return null;
- return item;
+ const quay=item.kind==='harbor'?estimatedQuay(v):null;
+ return quay?{...item,area:quay,kind:'quay'}:item;
 }
 function sharedHarbourStayLabel(item){
  if(!item)return '';
