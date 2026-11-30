@@ -1794,8 +1794,9 @@ function passingFocus(p,d,heading,bearing){
  else if(now>=row.until&&row.stage===2&&outbound&&d>=22){row.stage=3;row.until=now+15000;}
  return now<row.until;
 }
+function mapTrafficLayerEnabled(key){return document.getElementById('map-layer-'+key)?.checked!==false;}
 function smartMapCandidate(list){
-  const active=(list||[]).filter(p=>!p.signalLost &&
+  const active=(mapTrafficLayerEnabled('aircraft')?list||[]:[]).filter(p=>!p.signalLost &&
     Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon)));
   const choices=[];
   for(const p of active){
@@ -1855,7 +1856,7 @@ function smartMapCandidate(list){
     });
   }
   // Fokus på AIS-bevegelse i havnen og inn-/utseiling, men aktive fly prioriteres.
-  for(const v of vessels){
+  for(const v of (mapTrafficLayerEnabled('vessels')?vessels:[])){
     const m=movingHarborVessel(v);
     if(!m)continue;
     choices.push({
@@ -1945,7 +1946,7 @@ function ensureImmersiveTargetVisible(){
  const mapElement=map.getContainer();
  if(!panel||!mapElement)return;
  const vessel=selectedVesselTypeKey?vessels.find(v=>vesselKey(v)===selectedVesselTypeKey):null;
- const target=vessel||selected;
+ const target=vessel?(mapTrafficLayerEnabled('vessels')?vessel:null):(mapTrafficLayerEnabled('aircraft')?selected:null);
  if(!target||target.signalLost||target.lat==null||target.lon==null)return;
  const lat=Number(target.lat),lon=Number(target.lon);
  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
@@ -1991,7 +1992,7 @@ function fitMap(list,s){
   const candidates=smartMapCandidate(list);
   // Short automatic close-up for confirmed harbour movement, below urgent aircraft.
   const event=harbourMovementEvent;
-  if(event&&now<event.focusUntil&&
+  if(mapTrafficLayerEnabled('vessels')&&event&&now<event.focusUntil&&
      !candidates.some(x=>x.key.startsWith('fly:')&&!x.passing&&x.rank>=3.5)){
    const v=vessels.find(v=>vesselKey(v)===event.key);
    if(v&&Number.isFinite(Number(v.lat))&&Number.isFinite(Number(v.lon))){
@@ -2012,7 +2013,7 @@ function fitMap(list,s){
   const current=candidates.find(x=>x.key===smartMapTarget?.key)||null;
   // Ikke kast bort det lokale kartutsnittet ved kortvarig tap av fly/AIS.
   if(best)smartMapLastTrafficAt=now;
-  const focusedOffscreen=selected&&!selectedVesselTypeKey&&!selected.signalLost&&ksuDistanceNm(selected)<=100&&
+  const focusedOffscreen=mapTrafficLayerEnabled('aircraft')&&selected&&!selectedVesselTypeKey&&!selected.signalLost&&ksuDistanceNm(selected)<=100&&
     Number.isFinite(Number(selected.lat))&&Number.isFinite(Number(selected.lon))&&
     !map.getBounds().pad(-0.06).contains([Number(selected.lat),Number(selected.lon)]);
   if(!best&&!glimpse&&!focusedOffscreen&&smartMapTarget?.key!=='normal'&&
@@ -2068,7 +2069,7 @@ function fitMap(list,s){
   // Keep the aircraft shown in the detail panel visible too. If it is outside
   // the current focus bounds, zoom OUT to include both it and the local view.
   // Never override the two-minute pause after manual map interactions.
-  const focused=selectedVesselTypeKey||now<overflightLocalReturnUntil?'':selected&&ksuDistanceNm(selected)<=100&&list.find(p=>
+  const focused=!mapTrafficLayerEnabled('aircraft')||selectedVesselTypeKey||now<overflightLocalReturnUntil?'':selected&&ksuDistanceNm(selected)<=100&&list.find(p=>
     planeKey(p)===planeKey(selected)&&!p.signalLost&&
     Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon)));
   const glimpseTarget=Boolean(target?.key?.startsWith('glimt:'));
@@ -2451,6 +2452,7 @@ async function overflightRoutePoint(airport){
   return point?{point,approximate:true,label:city}:null;
 }
 async function showOverflightRouteIntro(p){
+  if(!mapTrafficLayerEnabled('aircraft'))return;
   if(ksuDistanceNm(p)>25||!passingFocusHistory.get(smartPlaneIdentity(p))||Date.now()>=passingFocusHistory.get(smartPlaneIdentity(p)).until)return;
   const key=flightRouteKey(p);
   if(!key||overflightShown.has(key)||overflightIntroPending.has(key)||
@@ -2464,7 +2466,7 @@ async function showOverflightRouteIntro(p){
     const [fromResult,toResult]=await Promise.all([
       overflightRoutePoint(airports[0]),overflightRoutePoint(airports[airports.length-1])
     ]);
-    if(!fromResult||!toResult)return;
+    if(!fromResult||!toResult||!mapTrafficLayerEnabled('aircraft'))return;
     if(cameraPopupOpen||Date.now()<manualMapUntil||!selected||planeKey(selected)!==planeKey(p)||
        !isHighOverflight(p)||higherPriorityOverflightTraffic(planes))return;
     overflightShown.add(key);
@@ -4877,4 +4879,4 @@ window.KsuPhotoCandidates=function(){
  return {at:Date.now(),items};
 };
 
-;(()=>{const layers={photos:localPhotoLayer,cameras:harborCameraLayer,aquaculture:aquacultureLayer,traffic:trafficNoticeLayer,police:policeNoticeLayer};for(const [key,layer] of Object.entries(layers)){const input=document.getElementById('map-layer-'+key);if(!input)continue;try{input.checked=localStorage.getItem('ksu-map-layer-'+key)!=='off';}catch(e){}function apply(){if(input.checked){if(!map.hasLayer(layer))layer.addTo(map);}else if(map.hasLayer(layer))map.removeLayer(layer);}input.addEventListener('change',()=>{apply();try{localStorage.setItem('ksu-map-layer-'+key,input.checked?'on':'off');}catch(e){}});apply();}})();
+;(()=>{const layers={aircraft:[layer,routeLayer,trackLayer],vessels:[vesselLayer,vesselGuideLayer],photos:[localPhotoLayer],cameras:[harborCameraLayer],aquaculture:[aquacultureLayer],traffic:[trafficNoticeLayer],police:[policeNoticeLayer]};for(const [key,groups] of Object.entries(layers)){const input=document.getElementById('map-layer-'+key);if(!input)continue;try{input.checked=localStorage.getItem('ksu-map-layer-'+key)!=='off';}catch(e){}function apply(){for(const group of groups){if(input.checked){if(!map.hasLayer(group))group.addTo(map);}else if(map.hasLayer(group))map.removeLayer(group);}}input.addEventListener('change',()=>{apply();try{localStorage.setItem('ksu-map-layer-'+key,input.checked?'on':'off');}catch(e){}if(key==='aircraft'||key==='vessels'){if(autoMapTransition){map.stop();autoMapTransition=false;}overflightIntroUntil=0;smartMapTarget={key:'normal',rank:0};smartMapLastTrafficAt=0;smartMapLastMoveAt=0;fitMap(planes,settings());}});apply();}})();
