@@ -216,6 +216,11 @@ export class TrackStore extends DurableObject {
       return new Response(JSON.stringify(publicHarbourStays(state)),{headers:{"Content-Type":"application/json"}});
     }
 
+    if(request.method==="GET"&&url.pathname==="/coverage-status"){
+      const entries=await this.ctx.storage.list({prefix:"coverage-v1:",reverse:true,limit:24});
+      const rows=[...entries.values()];
+      return Response.json({ok:true,hours:rows.length,polls:rows.reduce((n,r)=>n+r.polls,0),failures:rows.reduce((n,r)=>n+r.failures,0),cooldowns:rows.reduce((n,r)=>n+r.cooldowns,0),samples:rows.reduce((n,r)=>n+Object.values(r.cells).reduce((m,c)=>m+c.reduce((a,b)=>a+b,0),0),0),latest:[...entries.keys()][0]||null});
+    }
     if (request.method === "GET" && url.pathname === "/aircraft-shared") {
       const now = Date.now();
       const cached = (await this.ctx.storage.get("aircraftSharedSnapshot")) || null;
@@ -275,6 +280,30 @@ export class TrackStore extends DurableObject {
           if (snapshot.ok) {
             await this.ctx.storage.put("aircraftSharedSnapshot", snapshot);
           }
+          // Coverage measures provider snapshots, not interpolated browser positions.
+          try {
+            const day=new Date(snapshot.generated_at_ms).toISOString().slice(0,10);
+            const storageKey="coverage-v1:"+new Date(snapshot.generated_at_ms).toISOString().slice(0,13);
+            const stats=await this.ctx.storage.get(storageKey)||{day,source:"adsb.fi",polls:0,failures:0,cooldowns:0,cells:{}};
+            if(!adsbfi.ok){if(adsbfi.waiting)stats.cooldowns++;else stats.failures++;}
+            else {
+              stats.polls++;
+              for(const a of adsbfi.ac){
+                if(a.lat==null||a.lon==null||a.seen_pos==null)continue;
+                const lat=Number(a.lat),lon=Number(a.lon),age=Number(a.seen_pos);
+                if(!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(age)||age<0||age>300||distanceNm(KSU.lat,KSU.lon,lat,lon)>25)continue;
+                const raw=a.alt_baro??a.alt_geom;
+                const alt=raw==null?NaN:Number(raw);
+                const band=raw==="ground"?"ground":!Number.isFinite(alt)?"unknown":alt<500?"0-499":alt<1500?"500-1499":alt<3000?"1500-2999":alt<10000?"3000-9999":"10000+";
+                const cell=Math.floor((lat-KSU.lat)*60)+":"+Math.floor((lon-KSU.lon)*60*Math.cos(KSU.lat*Math.PI/180))+":"+band;
+                const c=stats.cells[cell]||[0,0,0,0,0];
+                c[age<=3?0:age<=10?1:age<=20?2:age<=60?3:4]++;
+                stats.cells[cell]=c;
+              }
+            }
+            await this.ctx.storage.put(storageKey,stats);
+          }catch(error){console.warn("Coverage storage failed",String(error?.message||error));}
+
           return snapshot;
         })().finally(() => {
           this.aircraftFetchPromise = null;
@@ -770,6 +799,11 @@ export default {
       );
     }
 
+    if(url.pathname==="/coverage-status"&&env.TRACK_STORE){
+      const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
+      const response=await stub.fetch("https://track-store/coverage-status");
+      return new Response(response.body,{status:response.status,headers:corsHeaders()});
+    }
     if (url.pathname === "/police") {
       // Free official public police feed. Keep private incident details out
       // of the public radar: only category, general area and publication time.
@@ -1910,7 +1944,15 @@ export default {
         }catch(error){console.warn("Scheduled harbour check failed",String(error?.message||error));}
       })());
     }
-    return; // Keep older scheduled ADS-B polling and push checks disabled.
+    // Reuse the same shared snapshot and cooldown as browser requests.
+    if(env.TRACK_STORE&&ctx?.waitUntil)ctx.waitUntil((async()=>{
+      try{
+        const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
+        const response=await stub.fetch("https://track-store/aircraft-shared");
+        if(!response.ok)console.warn("Scheduled coverage source unavailable",response.status);
+      }catch(error){console.warn("Scheduled coverage check failed",String(error?.message||error));}
+    })());
+    return; // Older scheduled push checks remain disabled.
 
     ctx.waitUntil((async () => {
       const sharedId = env.TRACK_STORE.idFromName("ksu");
