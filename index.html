@@ -1910,6 +1910,8 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  #type-info .vessel-detail-fields [data-vessel-field="Siste AIS-posisjon"],#type-info .vessel-detail-fields [data-vessel-field="Oppgitt AIS-destinasjon"]{grid-column:1/-1}
 }
 .vessel-detail-fields [hidden]{display:none!important}
+
+.map-layer-settings{min-width:0;margin:10px 0 0;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12px}.map-layer-settings legend{font-size:11px;color:var(--m);padding:0 4px}.map-layer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px}.map-layer-grid label{display:flex;align-items:center;gap:6px;font-size:12px!important;line-height:1.3;min-height:28px;cursor:pointer}.map-layer-grid input[type=checkbox]{appearance:auto;width:14px!important;height:14px!important;min-height:0!important;flex:0 0 14px;margin:0;padding:0}.map-layer-settings small{display:block;font-size:10px;color:var(--m);margin-top:4px}@media(max-width:350px){.map-layer-grid{grid-template-columns:1fr}}
 </style>
 <style>
 #aircraft-photo-slot .aircraft-no-photo{padding:12px;color:#a0bfd0;font-size:12px;text-align:center;background:#102637;border-radius:8px}
@@ -1999,7 +2001,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <button id="notify">Nettleservarsler</button>
 <button id="proximity-sound" aria-pressed="true">Nærhetslyd: på</button>
 <small id="sound-note" style="grid-column:1/-1;color:var(--m)">Lyd er på som standard. Nettleseren kan kreve ett trykk før lyd spilles.</small>
-</div><fieldset style="margin:12px 0 0;border:1px solid var(--m);border-radius:8px;padding:10px"><legend>Kartlag</legend><div class="settings-grid"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="map-layer-photos" checked> Lokale fotografier</label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="map-layer-police" checked> Politihendelser</label></div><small>Påvirker kun visningen på kartet.</small></fieldset></details>
+</div><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-photos" checked> Lokale bilder</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label></div><small>Påvirker kun visningen på kartet.</small></fieldset></details>
 </main>
 <footer aria-label="Datakilder og nyttige lenker">
   <div class="footer-line">Fly:
