@@ -1750,7 +1750,7 @@ function smartMapCandidate(list){
     const finalApproach=d<=5&&Number.isFinite(low)&&low<=3500&&
       !groundLike&&(arrival||inboundByMotion);
     const rank=rankAircraftMapFocus({groundLike,stationary,finalApproach,arrival,approach,departure,inboundByMotion,d,towardKsu,role:specialFlightCategory(p)});
-    if(!rank)continue;
+    if(!rank||d>50||(!arrival&&!departure&&!groundLike&&!inboundByMotion&&d>15))continue;
     // Nar luftfartoyet er pa bakken skal kartet folge posisjonen,
     // ikke presse hele flyplassomradet inn i samme bilde.
     const closeGround=groundLike&&d<=2;
@@ -1772,10 +1772,10 @@ function smartMapCandidate(list){
     const m=movingHarborVessel(v);
     if(!m)continue;
     choices.push({
-      key:'bat:'+m.key,rank:m.rank,d:m.d,
+      key:'bat:'+m.key,rank:m.rank+(m.inHarbor?2:1.3),d:m.d,
       // Show Kristiansund harbour and the moving vessel, not the KSU runway.
       points:[[VESSEL_HARBOR_CENTER[0],VESSEL_HARBOR_CENTER[1]],[m.lat,m.lon]],
-      maxZoom:m.inHarbor?13:m.d<=3.5?12:11
+      maxZoom:m.inHarbor?15:m.d<=3.5?13:12
     });
   }
   choices.sort((a,b)=>b.rank-a.rank||a.d-b.d);
@@ -1919,7 +1919,7 @@ function fitMap(list,s){
   // ordinary boat traffic, allow a brief distant-aircraft glimpse occasionally.
   const routineBoatFocus=Boolean(best?.key?.startsWith('bat:')&&best.rank<=2.8);
   const localAircraft=candidates.some(x=>x.key.startsWith('fly:')&&x.d<=25);
-  const allowGlimpse=!best||(routineBoatFocus&&!localAircraft);
+  const allowGlimpse=false;
   if(!allowGlimpse)idleGlimpseSince=null;
   const glimpse=allowGlimpse?idleAircraftGlimpse(list,now):null;
   const current=candidates.find(x=>x.key===smartMapTarget?.key)||null;
@@ -1950,7 +1950,7 @@ function fitMap(list,s){
   }
   const bounds=target
     ?L.latLngBounds(target.points)
-    :areaBounds(mapAreas.city.lat,mapAreas.city.lon,22);
+    :areaBounds(63.112,7.737,3);
   // During the last 3 NM of a confirmed KSU arrival, focus on the aircraft
   // and runway. Forcing the entire city into view otherwise prevents a close
   // final-approach zoom, even when maxZoom permits it.
@@ -1972,7 +1972,7 @@ function fitMap(list,s){
       }
     }
   }
-  const maxZoom=target?target.maxZoom:10;
+  const maxZoom=target?target.maxZoom:14;
   // Taxiing arrivals need a close-up of the aircraft rather than generous
   // framing around the entire airport; keep ordinary margins elsewhere.
   const groundKsuTarget=Boolean(target?.key?.startsWith('fly:')&&target.d<=2&&
@@ -1985,7 +1985,7 @@ function fitMap(list,s){
     planeKey(p)===planeKey(selected)&&!p.signalLost&&
     Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon)));
   const glimpseTarget=Boolean(target?.key?.startsWith('glimt:'));
-  const focusedPoint=focused&&(!glimpseTarget||smartPlaneIdentity(focused)===target.key.slice(6))
+  const focusedPoint=focused&&target?.key===smartPlaneIdentity(focused)&&ksuDistanceNm(focused)<=50
     ?[Number(focused.lat),Number(focused.lon)]:null;
   // A displayed aircraft up to 100 NM away must remain in view with KSU.
   // Include KSU explicitly even when a secondary automatic target is active.
@@ -3056,7 +3056,7 @@ function routineLocalFerry(v){
  return mmsi==='257087420'||imo==='9855393'||name==='TUSTNA';
 }
 function movingHarborVessel(v){
-  if(routineLocalFerry(v))return null;
+  if(routineLocalFerry(v)&&Number(v.speed)<2)return null;
   const key=vesselKey(v),row=vesselMotionHistory.get(key);
   const lat=Number(v.lat),lon=Number(v.lon),speed=Number(v.speed);
   if(!key||!row||!Number.isFinite(lat)||!Number.isFinite(lon)||
