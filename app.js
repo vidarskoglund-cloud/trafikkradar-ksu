@@ -41,6 +41,45 @@ const HARBOR_CAMERAS=Object.freeze([
 map.createPane('harborCameraPane');
 map.getPane('harborCameraPane').style.zIndex='660';
 const harborCameraLayer=L.layerGroup().addTo(map);
+const aquacultureLayer=L.layerGroup().addTo(map);
+let aquacultureRows=[],aquacultureLoadedAt=0,aquaculturePending=false;
+const aquacultureSource="https://gis.fiskeridir.no/server/rest/services/FiskeridirWFS/MapServer/0/query";
+function drawAquaculture(){
+ aquacultureLayer.clearLayers();
+ if(map.getZoom()<12)return;
+ for(const f of aquacultureRows){
+  const p=f.attributes||{},lat=Number(f.geometry?.y),lon=Number(f.geometry?.x);
+  if(!map.getBounds().pad(0.2).contains([lat,lon]))continue;
+  const popup=document.createElement("div");
+  for(const [label,value] of [["Registrert oppdrettslokalitet",p.navn],["Lokalitetsnummer",p.loknr],["Status",p.status_lokalitet],["Innehaver",p.til_innehavere],["Arter",p.til_arter],["Kapasitet",p.kapasitet_lok==null?null:p.kapasitet_lok+" "+(p.kapasitet_unittype||"")],["Kilde","Fiskeridirektoratet – Akvakulturregisteret"],["Merknad","Registrert lokalitet; aktiv produksjon ikke bekreftet"]]){
+   if(value==null||value==="")continue;
+   const line=document.createElement("div");line.textContent=label+": "+value;popup.appendChild(line);
+  }
+  L.circleMarker([lat,lon],{radius:6,color:"#176b65",weight:2,fillColor:"#52c7ac",fillOpacity:0.65}).bindPopup(popup).addTo(aquacultureLayer);
+ }
+}
+async function refreshAquaculture(){
+ if(map.getZoom()<12||aquaculturePending||Date.now()-aquacultureLoadedAt<86400000)return;
+ aquaculturePending=true;
+ try{
+  const q=new URLSearchParams({f:"json",where:"1=1",geometry:"6.80,62.69,8.68,63.54",geometryType:"esriGeometryEnvelope",inSR:"4326",outSR:"4326",spatialRel:"esriSpatialRelIntersects",returnGeometry:"true",outFields:"loknr,navn,status_lokalitet,til_innehavere,til_arter,kapasitet_lok,kapasitet_unittype,vannmiljo,plassering"});
+  const response=await fetch(aquacultureSource+"?"+q,{signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error("HTTP "+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data.features)||data.exceededTransferLimit)throw Error("Incomplete register response");
+  aquacultureRows=data.features.filter(f=>{
+   const lat=f.geometry?.y,lon=f.geometry?.x;
+   if(!Number.isFinite(lat)||!Number.isFinite(lon))return false;
+   const dy=(lat-63.112)*60,dx=(lon-7.737)*60*Math.cos(63.112*Math.PI/180);
+   return Math.hypot(dx,dy)<=25&&!/ferskvann|landbasert/i.test((f.attributes?.vannmiljo||"")+" "+(f.attributes?.plassering||""));
+  });
+  aquacultureLoadedAt=Date.now();drawAquaculture();
+ }catch(e){console.warn("Akvakulturregister:",e);}
+ finally{aquaculturePending=false;}
+}
+map.on("zoomend moveend",()=>{drawAquaculture();refreshAquaculture();});
+setInterval(refreshAquaculture,3600000);
+
 let cameraPopupOpen=false, harborCamerasRendered=false;
 function holdCameraView(){
  cameraPopupOpen=true;
