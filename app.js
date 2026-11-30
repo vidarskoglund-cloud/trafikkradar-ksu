@@ -41,6 +41,30 @@ const HARBOR_CAMERAS=Object.freeze([
 map.createPane('harborCameraPane');
 map.getPane('harborCameraPane').style.zIndex='660';
 const harborCameraLayer=L.layerGroup().addTo(map);
+const localPhotoLayer=L.layerGroup();
+L.control.layers(null,{'Lokale bilder':localPhotoLayer},{position:'bottomleft'}).addTo(map);
+localPhotoLayer.addTo(map);
+let localPhotoRecords=[];
+function drawLocalPhotos(){
+ localPhotoLayer.clearLayers();
+ if(map.getZoom()<12)return;
+ for(const photo of localPhotoRecords){
+  if(photo.until && Date.now()>Date.parse(photo.until))continue;
+  if(!Number.isFinite(photo.lat)||!Number.isFinite(photo.lon))continue;
+  const popup=document.createElement('div');
+  const title=document.createElement('strong');title.textContent=photo.title;
+  const link=document.createElement('a');link.href=photo.image;link.target='_blank';link.rel='noopener';
+  const img=document.createElement('img');img.src=photo.image;img.alt=photo.title;img.style.cssText='display:block;width:100%;max-height:300px;object-fit:contain;margin:8px 0';
+  link.append(img);
+  const credit=document.createElement('small');credit.textContent='Foto: '+photo.photographer+' · '+photo.date;
+  popup.append(title,link,credit);
+  const marker=L.marker([photo.lat,photo.lon],{icon:L.divIcon({className:'local-photo-marker',html:'<span style="display:block;background:#fff;border:1px solid #666;border-radius:50%;text-align:center;font-size:18px;line-height:30px">📷</span>',iconSize:[32,32],iconAnchor:[16,16]})});
+  marker.bindPopup(popup,{maxWidth:300,autoPan:false}).addTo(localPhotoLayer);
+ }
+}
+map.on('zoomend',drawLocalPhotos);
+fetch('place-photos.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).then(records=>{if(Array.isArray(records)){localPhotoRecords=records;drawLocalPhotos();}}).catch(()=>{});
+
 const aquacultureLayer=L.layerGroup().addTo(map);
 let aquacultureRows=[],aquacultureLoadedAt=0,aquaculturePending=false;
 const aquacultureSource="https://gis.fiskeridir.no/server/rest/services/FiskeridirWFS/MapServer/0/query";
