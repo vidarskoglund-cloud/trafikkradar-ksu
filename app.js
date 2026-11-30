@@ -1774,8 +1774,8 @@ function smartMapCandidate(list){
     choices.push({
       key:'bat:'+m.key,rank:m.rank+(m.inHarbor?2:1.3),d:m.d,
       // Show Kristiansund harbour and the moving vessel, not the KSU runway.
-      points:[[VESSEL_HARBOR_CENTER[0],VESSEL_HARBOR_CENTER[1]],[m.lat,m.lon]],
-      maxZoom:m.inHarbor?15:m.d<=3.5?13:12
+      points:m.inHarbor?[[m.lat-0.0012,m.lon-0.0024],[m.lat+0.0012,m.lon+0.0024]]:[[VESSEL_HARBOR_CENTER[0],VESSEL_HARBOR_CENTER[1]],[m.lat,m.lon]],
+      maxZoom:m.inHarbor?17:m.d<=3.5?13:12,closeHarbour:m.inHarbor
     });
   }
   choices.sort((a,b)=>b.rank-a.rank||a.d-b.d);
@@ -1911,7 +1911,7 @@ function fitMap(list,s){
     const lat=Number(v.lat),lon=Number(v.lon);
     candidates.unshift({key:'bat:'+event.key,rank:3.4,d:0,
       points:[[lat-0.002,lon-0.004],[lat+0.002,lon+0.004]],
-      maxZoom:15,harbourDeparture:true});
+      maxZoom:17,harbourDeparture:true,closeHarbour:true});
    }
   }
   const best=candidates[0]||null;
@@ -1957,7 +1957,7 @@ function fitMap(list,s){
   const finalKsuArrival=Boolean(target?.key?.startsWith('fly:')&&target.d<=3&&
     list.some(p=>smartPlaneIdentity(p)===target.key&&confirmedKsuArrival(p)));
   // Outside short final, preserve Kristiansund and bias the object toward center.
-  if(target&&Array.isArray(target.points)&&target.points.length&&!finalKsuArrival){
+  if(target&&Array.isArray(target.points)&&target.points.length&&!finalKsuArrival&&!target.closeHarbour){
     const city=kristiansundPoint();
     const object=target.points[target.points.length-1];
     if(Number.isFinite(Number(object[0]))&&Number.isFinite(Number(object[1]))){
@@ -1977,7 +1977,7 @@ function fitMap(list,s){
   // framing around the entire airport; keep ordinary margins elsewhere.
   const groundKsuTarget=Boolean(target?.key?.startsWith('fly:')&&target.d<=2&&
     list.some(p=>smartPlaneIdentity(p)===target.key&&isGroundOrTaxi(p)));
-  const padding=groundKsuTarget?[28,28]:target?[65,65]:[28,28];
+  const padding=groundKsuTarget||target?.closeHarbour?[28,28]:target?[65,65]:[28,28];
   // Keep the aircraft shown in the detail panel visible too. If it is outside
   // the current focus bounds, zoom OUT to include both it and the local view.
   // Never override the two-minute pause after manual map interactions.
