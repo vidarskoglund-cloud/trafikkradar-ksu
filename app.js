@@ -42,7 +42,7 @@ map.createPane('harborCameraPane');
 map.getPane('harborCameraPane').style.zIndex='660';
 const harborCameraLayer=L.layerGroup().addTo(map);
 const localPhotoLayer=L.layerGroup();
-L.control.layers(null,{'Lokale bilder':localPhotoLayer},{position:'bottomleft'}).addTo(map);
+
 localPhotoLayer.addTo(map);
 let localPhotoRecords=[];
 function drawLocalPhotos(){
@@ -4876,3 +4876,5 @@ window.KsuPhotoCandidates=function(){
  }
  return {at:Date.now(),items};
 };
+
+;(()=>{const layers={photos:localPhotoLayer,cameras:harborCameraLayer,aquaculture:aquacultureLayer,traffic:trafficNoticeLayer,police:policeNoticeLayer};for(const [key,layer] of Object.entries(layers)){const input=document.getElementById('map-layer-'+key);if(!input)continue;try{input.checked=localStorage.getItem('ksu-map-layer-'+key)!=='off';}catch(e){}function apply(){if(input.checked){if(!map.hasLayer(layer))layer.addTo(map);}else if(map.hasLayer(layer))map.removeLayer(layer);}input.addEventListener('change',()=>{apply();try{localStorage.setItem('ksu-map-layer-'+key,input.checked?'on':'off');}catch(e){}});apply();}})();
