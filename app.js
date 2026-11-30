@@ -1837,8 +1837,8 @@ function smartMapCandidate(list){
     choices.push({
       key:'bat:'+m.key,rank:m.rank+(m.inHarbor?2:1.3),d:m.d,
       // Show Kristiansund harbour and the moving vessel, not the KSU runway.
-      points:m.inHarbor?[[m.lat-0.0012,m.lon-0.0024],[m.lat+0.0012,m.lon+0.0024]]:[[VESSEL_HARBOR_CENTER[0],VESSEL_HARBOR_CENTER[1]],[m.lat,m.lon]],
-      maxZoom:m.inHarbor?17:m.d<=3.5?13:12,closeHarbour:m.inHarbor
+      points:m.inHarbor?[[m.lat-0.0017,m.lon-0.0034],[m.lat+0.0017,m.lon+0.0034]]:[[VESSEL_HARBOR_CENTER[0],VESSEL_HARBOR_CENTER[1]],[m.lat,m.lon]],
+      maxZoom:m.inHarbor?16:m.d<=3.5?13:12,closeHarbour:m.inHarbor
     });
   }
   choices.sort((a,b)=>b.rank-a.rank||a.d-b.d);
@@ -1974,7 +1974,7 @@ function fitMap(list,s){
     const lat=Number(v.lat),lon=Number(v.lon);
     candidates.unshift({key:'bat:'+event.key,rank:3.4,d:0,
       points:[[lat-0.002,lon-0.004],[lat+0.002,lon+0.004]],
-      maxZoom:17,harbourDeparture:true,closeHarbour:true});
+      maxZoom:16,harbourDeparture:true,closeHarbour:true});
    }
   }
   const best=candidates[0]||null;
