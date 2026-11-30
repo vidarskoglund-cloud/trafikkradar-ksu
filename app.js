@@ -2662,8 +2662,8 @@ function mergeAircraft(primary,secondary,primaryName='adsb.fi',secondaryName='ad
 let fiRescueLastAttempt=0,fiRescueLastSuccess=0,fiRescueAircraft=[];
 let fiRescueRetryAfter=0,fiRescueError='',fiRescueDirectOk=false,fiRescueServer='';
 const fiServers=[
-  {name:'Kontor-PC',url:'https://desktop-vtqabk8.tail5aa693.ts.net/aircraft',retry:0},
-  {name:'Hjemme-PC',url:'https://desktop-h4q75hk.tail5aa693.ts.net/aircraft',retry:0}
+  {name:'Flydataserver 1',url:'https://desktop-vtqabk8.tail5aa693.ts.net/aircraft',retry:0},
+  {name:'Flydataserver 2',url:'https://desktop-h4q75hk.tail5aa693.ts.net/aircraft',retry:0}
 ];
 async function rescueAdsbFi(s){
   const now=Date.now();
