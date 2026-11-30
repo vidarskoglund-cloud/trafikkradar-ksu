@@ -1712,6 +1712,20 @@ const SMART_MAP_MANUAL_MS=120000;
 function smartPlaneIdentity(p){
   return 'fly:'+(planeKey(p)||p.hex||p.flight||p.reg||'ukjent');
 }
+const passingFocusHistory=new Map();
+function passingFocus(p,d,heading,bearing){
+ const key=smartPlaneIdentity(p),now=Date.now();
+ let row=passingFocusHistory.get(key);
+ if(d>27){passingFocusHistory.delete(key);return false;}
+ if(d>25)return false;
+ if(!row||now-row.seen>600000){row={min:d,stage:0,until:0,seen:now};passingFocusHistory.set(key,row);}
+ row.seen=now;row.min=Math.min(row.min,d);
+ const outbound=heading!==null&&angleDiff(heading,bearing)>100;
+ if(row.stage===0){row.stage=1;row.until=now+15000;}
+ else if(now>=row.until&&row.stage===1&&outbound&&d>row.min+0.3){row.stage=2;row.until=now+15000;}
+ else if(now>=row.until&&row.stage===2&&outbound&&d>=22){row.stage=3;row.until=now+15000;}
+ return now<row.until;
+}
 function smartMapCandidate(list){
   const active=(list||[]).filter(p=>!p.signalLost &&
     Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon)));
@@ -1749,13 +1763,18 @@ function smartMapCandidate(list){
       Date.now()-smartGroundStillSince.get(key).since>=2*60*1000;
     const finalApproach=d<=5&&Number.isFinite(low)&&low<=3500&&
       !groundLike&&(arrival||inboundByMotion);
-    const rank=rankAircraftMapFocus({groundLike,stationary,finalApproach,arrival,approach,departure,inboundByMotion,d,towardKsu,role:specialFlightCategory(p)});
-    if(!rank||d>50||(!arrival&&!departure&&!groundLike&&!inboundByMotion&&d>15))continue;
+    let rank=rankAircraftMapFocus({groundLike,stationary,finalApproach,arrival,approach,departure,inboundByMotion,d,towardKsu,role:specialFlightCategory(p)});
+    const passing=!arrival&&!departure&&!groundLike&&!finalApproach&&Number(p.alt)>3500;
+    if(passing){
+      if(!passingFocus(p,d,heading,bearing))continue;
+      rank=5.2;
+    }
+    if(!rank||d>50||(!passing&&!arrival&&!departure&&!groundLike&&!inboundByMotion&&d>15))continue;
     // Nar luftfartoyet er pa bakken skal kartet folge posisjonen,
     // ikke presse hele flyplassomradet inn i samme bilde.
     const closeGround=groundLike&&d<=2;
     choices.push({
-      key,rank,d,
+      key,rank,d,passing,
       points:closeGround
         ?[[p.lat-0.0008,p.lon-0.0015],[p.lat+0.0008,p.lon+0.0015]]
         :[[63.1118,7.8245],[p.lat,p.lon]],
@@ -1905,7 +1924,7 @@ function fitMap(list,s){
   // Short automatic close-up for confirmed harbour movement, below urgent aircraft.
   const event=harbourMovementEvent;
   if(event&&now<event.focusUntil&&
-     !candidates.some(x=>x.key.startsWith('fly:')&&x.rank>=3.5)){
+     !candidates.some(x=>x.key.startsWith('fly:')&&!x.passing&&x.rank>=3.5)){
    const v=vessels.find(v=>vesselKey(v)===event.key);
    if(v&&Number.isFinite(Number(v.lat))&&Number.isFinite(Number(v.lon))){
     const lat=Number(v.lat),lon=Number(v.lon);
@@ -1930,9 +1949,9 @@ function fitMap(list,s){
     !map.getBounds().pad(-0.06).contains([Number(selected.lat),Number(selected.lon)]);
   if(!best&&!glimpse&&!focusedOffscreen&&smartMapTarget?.key!=='normal'&&
      !String(smartMapTarget?.key).startsWith('glimt:')&&
-     now-smartMapLastTrafficAt<SMART_MAP_RETURN_DELAY_MS)return;
+     now-smartMapLastTrafficAt<SMART_MAP_RETURN_DELAY_MS&&!passingFocusHistory.has(smartMapTarget?.key))return;
   const target=chooseMapFocusTarget({best,glimpse,current,routineBoatFocus,now,
-    changedAt:smartMapChangedAt,holdMs:SMART_MAP_HOLD_MS});
+    changedAt:smartMapChangedAt,holdMs:best?.passing||passingFocusHistory.has(smartMapTarget?.key)?0:SMART_MAP_HOLD_MS});
   const targetChanged=smartMapTarget?.key!==(target?.key||'normal');
   if(!target){
     if(smartMapTarget?.key!=='normal'){
@@ -2364,6 +2383,7 @@ async function overflightRoutePoint(airport){
   return point?{point,approximate:true,label:city}:null;
 }
 async function showOverflightRouteIntro(p){
+  if(ksuDistanceNm(p)>25||!passingFocusHistory.get(smartPlaneIdentity(p))||Date.now()>=passingFocusHistory.get(smartPlaneIdentity(p)).until)return;
   const key=flightRouteKey(p);
   if(!key||overflightShown.has(key)||overflightIntroPending.has(key)||
      !isHighOverflight(p)||routeText(p.routeData)==='Rute ikke tilgjengelig'||
