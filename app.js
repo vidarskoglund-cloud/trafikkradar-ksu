@@ -46,9 +46,9 @@ let aquacultureRows=[],aquacultureLoadedAt=0,aquaculturePending=false;
 const aquacultureSource="https://gis.fiskeridir.no/server/rest/services/FiskeridirWFS/MapServer/0/query";
 function drawAquaculture(){
  aquacultureLayer.clearLayers();
- if(map.getZoom()<12)return;
+ if(map.getZoom()<10)return;
  for(const f of aquacultureRows){
-  const p=f.attributes||{},lat=Number(f.geometry?.y),lon=Number(f.geometry?.x);
+  const p=f.attributes||{},lat=Number(p.lat??f.geometry?.y),lon=Number(p.lon??f.geometry?.x);
   if(!map.getBounds().pad(0.2).contains([lat,lon]))continue;
   const popup=document.createElement("div");
   for(const [label,value] of [["Registrert oppdrettslokalitet",p.navn],["Lokalitetsnummer",p.loknr],["Status",p.status_lokalitet],["Innehaver",p.til_innehavere],["Arter",p.til_arter],["Kapasitet",p.kapasitet_lok==null?null:p.kapasitet_lok+" "+(p.kapasitet_unittype||"")],["Kilde","Fiskeridirektoratet – Akvakulturregisteret"],["Merknad","Registrert lokalitet; aktiv produksjon ikke bekreftet"]]){
@@ -59,16 +59,21 @@ function drawAquaculture(){
  }
 }
 async function refreshAquaculture(){
- if(map.getZoom()<12||aquaculturePending||Date.now()-aquacultureLoadedAt<86400000)return;
+ if(map.getZoom()<10||aquaculturePending||Date.now()-aquacultureLoadedAt<86400000)return;
  aquaculturePending=true;
  try{
-  const q=new URLSearchParams({f:"json",where:"1=1",geometry:"6.80,62.69,8.68,63.54",geometryType:"esriGeometryEnvelope",inSR:"4326",outSR:"4326",spatialRel:"esriSpatialRelIntersects",returnGeometry:"true",outFields:"loknr,navn,status_lokalitet,til_innehavere,til_arter,kapasitet_lok,kapasitet_unittype,vannmiljo,plassering"});
-  const response=await fetch(aquacultureSource+"?"+q,{signal:AbortSignal.timeout(15000)});
-  if(!response.ok)throw Error("HTTP "+response.status);
-  const data=await response.json();
+  const q=new URLSearchParams({f:"json",where:"lat >= 62.69 AND lat <= 63.54 AND lon >= 6.80 AND lon <= 8.68",returnGeometry:"false",outFields:"lat,lon,loknr,navn,status_lokalitet,til_innehavere,til_arter,kapasitet_lok,kapasitet_unittype,vannmiljo,plassering"});
+  let data;
+  for(const source of [aquacultureSource,"https://gis.fiskeridir.no/server/rest/services/eksterne_tjenester/FiskeridirAPI_akva_feature/FeatureServer/0/query","https://portal.fiskeridir.no/server/rest/services/FiskeridirWFS/MapServer/0/query"]){
+   try{const response=await fetch(source+"?"+q,{signal:AbortSignal.timeout(10000)});
+   if(!response.ok)continue;
+   const candidate=await response.json();
+   if(Array.isArray(candidate.features)&&!candidate.exceededTransferLimit){data=candidate;break;}}catch(e){console.warn("Aquaculture source failed",e);}
+  }
+  if(!data)throw Error("No valid register response");
   if(!Array.isArray(data.features)||data.exceededTransferLimit)throw Error("Incomplete register response");
   aquacultureRows=data.features.filter(f=>{
-   const lat=f.geometry?.y,lon=f.geometry?.x;
+   const lat=Number(f.attributes?.lat??f.geometry?.y),lon=Number(f.attributes?.lon??f.geometry?.x);
    if(!Number.isFinite(lat)||!Number.isFinite(lon))return false;
    const dy=(lat-63.112)*60,dx=(lon-7.737)*60*Math.cos(63.112*Math.PI/180);
    return Math.hypot(dx,dy)<=25&&!/ferskvann|landbasert/i.test((f.attributes?.vannmiljo||"")+" "+(f.attributes?.plassering||""));
