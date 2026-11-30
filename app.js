@@ -2660,41 +2660,43 @@ function mergeAircraft(primary,secondary,primaryName='adsb.fi',secondaryName='ad
 }
 // Browser-side rescue for adsb.fi when the Cloudflare Worker is blocked.
 let fiRescueLastAttempt=0,fiRescueLastSuccess=0,fiRescueAircraft=[];
-let fiRescueRetryAfter=0,fiRescueError='',fiRescueDirectOk=false;
+let fiRescueRetryAfter=0,fiRescueError='',fiRescueDirectOk=false,fiRescueServer='';
+const fiServers=[
+  {name:'Kontor-PC',url:'https://desktop-vtqabk8.tail5aa693.ts.net/aircraft',retry:0},
+  {name:'Hjemme-PC',url:'https://desktop-h4q75hk.tail5aa693.ts.net/aircraft',retry:0}
+];
 async function rescueAdsbFi(s){
   const now=Date.now();
-  // Share one recent successful snapshot; never label an old snapshot as live.
-  if(now<fiRescueRetryAfter || now-fiRescueLastAttempt<5000){
-    return now-fiRescueLastSuccess<5000?fiRescueAircraft:null;
-  }
+  if(now-fiRescueLastAttempt<5000)return now-fiRescueLastSuccess<5000?fiRescueAircraft:null;
   fiRescueLastAttempt=now;
   fiRescueDirectOk=false;
-  try{
-    const url='https://desktop-h4q75hk.tail5aa693.ts.net/aircraft';
-    const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
-    if(!response.ok){
-      // Stop retrying on access denials and rate limits.
-      if([400,401,403,404,429].includes(response.status)){
-        fiRescueRetryAfter=Date.now()+(response.status===429?10:5)*60*1000;
-      }
-      throw new Error('HTTP '+response.status);
+  const errors=[];
+  for(const server of fiServers){
+    if(Date.now()<server.retry){errors.push(server.name+': venter');continue;}
+    try{
+      const response=await fetch(server.url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
+      if(!response.ok){server.retry=Date.now()+([400,401,403,404,429].includes(response.status)?(response.status===429?600000:300000):120000);throw new Error('HTTP '+response.status);}
+      const data=await response.json();
+      const aircraft=data.ac||data.aircraft;
+      const age=Date.now()-Date.parse(data.updated);
+      if(data.ok!==true||!Array.isArray(aircraft)||!Number.isFinite(age)||age>180000||age< -30000)throw new Error('Ugyldige eller gamle flydata');
+      fiRescueAircraft=aircraft;
+      fiRescueLastSuccess=Date.now();
+      fiRescueServer=server.name;
+      fiRescueError='';
+      fiRescueRetryAfter=0;
+      fiRescueDirectOk=true;
+      server.retry=0;
+      return aircraft;
+    }catch(error){
+      if(server.retry<=Date.now())server.retry=Date.now()+120000;
+      errors.push(server.name+': '+String(error?.message||error));
     }
-    const data=await response.json();
-    if(data.ok!==true)throw new Error('Flydataserveren er ikke klar');
-const aircraft=data.ac||data.aircraft;
-    if(!Array.isArray(aircraft))throw new Error('invalid aircraft payload');
-    fiRescueAircraft=aircraft;
-    fiRescueLastSuccess=Date.now();
-    fiRescueError='';
-    fiRescueDirectOk=true;
-    return aircraft;
-  }catch(error){
-    fiRescueError=error?.name==='AbortError'||error?.name==='TimeoutError'?'Tidsavbrudd (8 sek)':error instanceof TypeError?'Nettverksfeil / mulig CORS-blokkering':String(error?.message||error);
-    // Network/CORS errors also need backoff to avoid hammering the endpoint.
-    if(!fiRescueRetryAfter || fiRescueRetryAfter<Date.now())fiRescueRetryAfter=Date.now()+120000;
-    console.warn('adsb.fi direct request unavailable:',fiRescueError);
-    return null;
   }
+  fiRescueServer='';
+  fiRescueError=errors.join(' / ');
+  fiRescueRetryAfter=Math.min(...fiServers.map(x=>x.retry));
+  return null;
 }
 async function fetchJson(url){
   try{
@@ -4262,7 +4264,7 @@ function updateAdsbSourceLabel(mode){
   const active=names.filter(([key])=>sourceState[key]==='OK').map(([,name])=>name);
   const unavailable=names.filter(([key])=>sourceState[key]==='feil').map(([,name])=>name);
   const diagnostic=fiRescueError?(' · '+fiRescueError+(fiRescueRetryAfter>Date.now()?' · nytt forsøk '+new Date(fiRescueRetryAfter).toLocaleTimeString('no-NO',{hour:'2-digit',minute:'2-digit'}):'')):'';
-  el.textContent='Flydata: '+(active.join(' + ')||'ingen kilde bekreftet')+(mode==='worker'?' (via Worker)':mode==='combined'?' (Worker + direkte)':' (direkte)')+(unavailable.length?' · Feil: '+unavailable.join(', '):'')+diagnostic;
+  el.textContent='Flydata: '+(active.join(' + ')||'ingen kilde bekreftet')+(mode==='worker'?' (via Worker)':mode==='combined'?' (Worker + direkte)':' ('+(fiRescueServer||'direkte')+')')+(unavailable.length?' · Feil: '+unavailable.join(', '):'')+diagnostic;
   el.title='Aktive datakilder. Dette viser ikke hvilken mottaker som observerte hvert fly.'+(fiRescueError?' Direkte adsb.fi: '+fiRescueError+'. Neste forsøk tidligst '+new Date(fiRescueRetryAfter).toLocaleTimeString('no-NO'):'');
 }
 const ADSB_PAUSE_UNTIL_MS = 0; // Tracking enabled
@@ -4285,7 +4287,7 @@ async function refresh(){
     // Browser-only diagnostic: do not request aircraft from Cloudflare or other providers.
     const direct=await rescueAdsbFi(s);
     if(!Array.isArray(direct))throw new Error('Direkte adsb.fi v3 feilet: '+(fiRescueError||'venter på nytt forsøk'));
-    const merged=direct.map(a=>({...a,_source:'adsb.fi v3 (direkte)'}));
+    const merged=direct.map(a=>({...a,_source:'adsb.fi v3 ('+fiRescueServer+')'}));
     const sharedTracks=await readSharedTracks();
     sourceState.adsb='ikke brukt';
     sourceState.apl='ikke brukt';
@@ -4294,7 +4296,7 @@ async function refresh(){
     recordAdminStatus('flydata', {
       worker:'deaktivert',adsbLol:'ikke brukt',adsbFi:'OK',
       airplanesLive:'ikke brukt',fiDirectError:null,fiRetryAt:null,
-      aircraft:merged.length,source:'adsb.fi v3 direkte'
+      aircraft:merged.length,source:'adsb.fi v3 '+fiRescueServer
     });
     recordAdsbDiagnostics(merged,'direct');
     localPlanes=merged
