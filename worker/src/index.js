@@ -1341,7 +1341,7 @@ export default {
     // Public municipal notices: article links only, no inferred active outage status.
     // Diagnostic only: inspect the public integration, not private grid data.
     if(url.pathname==='/power-source-check'){
-      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/power-source-check?v=1');
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/power-source-check?v=2');
       const cached=await caches.default.match(key);if(cached)return cached;
       const ua='KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)';
       const headers={'User-Agent':ua};
@@ -1368,8 +1368,31 @@ export default {
                 if(u.origin==='https://quantinsight.net'&&/\.js$/i.test(u.pathname))scripts.add(u.origin+u.pathname);
               }catch(_){}
             }
+            const script_diagnostics=await Promise.all([...scripts].slice(0,2).map(async script=>{
+              try{
+                const jsResponse=await get(script);
+                if(!jsResponse.ok)return {script,http_status:jsResponse.status};
+                const js=await jsResponse.text();
+                if(js.length>5000000)return {script,http_status:jsResponse.status,error:'bundle_too_large'};
+                const candidates=new Set();
+                // Report public URL origins and literal route paths, never query
+                // values, credentials, authorization headers or bundle contents.
+                for(const m of js.matchAll(/https?:\/\/[a-zA-Z0-9.-]+(?::\d+)?(?:\/[a-zA-Z0-9_./-]*)?/g)){
+                  try{
+                    const u=new URL(m[0]);
+                    if(!/quant|outage|announcement|api|azurewebsites|firebase|supabase/i.test(u.hostname+u.pathname))continue;
+                    if(/token|secret|password|credential|auth|login|internal|admin/i.test(u.pathname))continue;
+                    candidates.add(u.origin+u.pathname);
+                  }catch(_){}
+                }
+                for(const m of js.matchAll(/["'](\/(?:api|outage|outages|announcement|announcements|public|config)(?:\/[a-zA-Z0-9_.-]+)*)["']/gi)){
+                  if(!/token|secret|password|credential|auth|login|internal|admin/i.test(m[1]))candidates.add(m[1]);
+                }
+                return {script,http_status:jsResponse.status,script_length:js.length,candidate_paths:[...candidates].slice(0,35)};
+              }catch(_){return {script,error:'bundle_fetch_failed'};}
+            }));
             return {path,query_keys,http_status:response.status,html_length:raw.length,
-              script_paths:[...scripts].slice(0,10),requires_javascript:/without JavaScript enabled/i.test(raw)};
+              script_paths:[...scripts].slice(0,10),requires_javascript:/without JavaScript enabled/i.test(raw),script_diagnostics};
           }catch(_){return {path,query_keys,error:'public_page_unavailable'};}
         }));
         const out=new Response(JSON.stringify({ok:true,source:'Mellom',integrations,checked_at:new Date().toISOString(),note:'Public page discovery only; no outage observations or reuse permission verified.'}),{
