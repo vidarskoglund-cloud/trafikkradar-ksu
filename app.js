@@ -1911,7 +1911,7 @@ function passingFocus(p,d,heading,bearing){
 }
 function mapTrafficLayerEnabled(key){return document.getElementById('map-layer-'+key)?.checked!==false;}
 function smartMapCandidate(list){
-  const active=(mapTrafficLayerEnabled('aircraft')?list||[]:[]).filter(p=>!p.signalLost &&
+  const active=(mapTrafficLayerEnabled('aircraft')?list||[]:[]).filter(p=>p&&!p.signalLost &&
     Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon)));
   const choices=[];
   for(const p of active){
@@ -2459,6 +2459,7 @@ function displayRoute(p){
   return 'Rute ikke tilgjengelig';
 }
 function isHighOverflight(p){
+  if(!p)return false;
   const d=ksuDistanceNm(p),alt=Number(p?.alt),speed=Number(p?.gs);
   return Boolean(p?.flight&&!p.ksuFlight&&!p.signalLost&&
     Number.isFinite(d)&&d<=50&&Number.isFinite(alt)&&alt>=25000&&
@@ -2490,7 +2491,7 @@ const autoOverflightLookups=new Set();
 let lastOverflightLookupAt=0;
 function queueOverflightRouteLookup(now=Date.now()){
   const p=selected;
-  if(!isHighOverflight(p)||p.routeData||!canLookupRoute(p,now)||
+  if(!p||!isHighOverflight(p)||p.routeData||!canLookupRoute(p,now)||
      now-lastOverflightLookupAt<20000)return;
   const key=flightRouteKey(p);
   if(!key||autoOverflightLookups.has(key))return;
@@ -4303,7 +4304,10 @@ async function unlockProximityAudio(){
   }catch(e){}
   renderProximitySoundButton();
 }
-function ksuDistanceNm(p){return nm(dist(63.1118,7.8245,Number(p.lat),Number(p.lon)))}
+function ksuDistanceNm(p){
+  if(!p||p.lat==null||p.lon==null||p.lat===''||p.lon===''||!Number.isFinite(Number(p.lat))||!Number.isFinite(Number(p.lon)))return NaN;
+  return nm(dist(63.1118,7.8245,Number(p.lat),Number(p.lon)));
+}
 function proximityCrossings(list){
   const events=[];
   for(const p of list){
@@ -4374,7 +4378,7 @@ function recordAdsbDiagnostics(rawAircraft, sourceName){
     const key='flyradar-ksu-source-diagnostics-v1';
     const rows=JSON.parse(localStorage.getItem(key)||'[]');
     const now=Date.now();
-    const valid=(rawAircraft||[]).filter(a=>Number.isFinite(Number(a.lat))&&Number.isFinite(Number(a.lon)));
+    const valid=(rawAircraft||[]).filter(a=>a&&a.lat!=null&&a.lon!=null&&Number.isFinite(Number(a.lat))&&Number.isFinite(Number(a.lon)));
     const ksu=mapAreas.airport;
     const near=valid.filter(a=>dist(ksu.lat,ksu.lon,Number(a.lat),Number(a.lon))<=50*1.852);
     const ages=near.map(a=>Number(a.seen_pos??a.seen)).filter(v=>Number.isFinite(v)&&v>=0);
@@ -4437,7 +4441,7 @@ async function refresh(){
     });
     recordAdsbDiagnostics(merged,'direct');
     localPlanes=merged
-      .filter(a=>a.lat!=null&&a.lon!=null)
+      .filter(a=>a&&a.lat!=null&&a.lon!=null&&a.lat!==''&&a.lon!==''&&Number.isFinite(Number(a.lat))&&Number.isFinite(Number(a.lon)))
       .map(a=>normalize(a,s))
       .filter(p=>nm(p.d)<=150)
       .sort((a,b)=>a.d-b.d);
