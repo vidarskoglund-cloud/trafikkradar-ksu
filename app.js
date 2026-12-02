@@ -125,6 +125,52 @@ function thunderCandidate(now){
 setTimeout(refreshThunder,3000);
 setInterval(refreshThunder,60000);
 
+// Municipal notices: only exact street-name matches from the public address register.
+const waterNoticeLayer=L.layerGroup().addTo(map);
+let waterMapRows=[],waterMapPending=false,waterMapCheckedAt=0,waterFocusUntil=0;
+const waterFocused=new Set();
+async function refreshWaterMap(){
+ if(waterMapPending)return;waterMapPending=true;
+ try{
+  const response=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices',{signal:AbortSignal.timeout(20000)});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const data=await response.json();
+  if(!data.ok||!Array.isArray(data.notices))throw Error('Invalid feed');
+  const rows=await Promise.all(data.notices.filter(n=>n.incident_status==='boil_advisory_reported').map(async n=>{
+   // Start with explicitly named streets; do not infer a precise outage boundary.
+   const match=String(n.title||'').match(/\bi\s+([\p{Lu}][\p{L} .'-]{1,65}?(?:gate|gata|veien|vegen))(?=\s|$|[,.–-])/u);
+   if(!match)return null;
+   const area=await resolvePoliceStreet(match[1].trim());
+   return area?{n,area}:null;
+  }));
+  waterMapRows=rows.filter(Boolean);waterMapCheckedAt=Date.now();
+  waterNoticeLayer.clearLayers();
+  for(const {n,area} of waterMapRows){
+   const popup=document.createElement('div');
+   const heading=document.createElement('strong');heading.textContent=area.name+' – kokeanbefaling';
+   const note=document.createElement('div');note.textContent='Sist meldt av kommunen. Omtrentlig gateplassering, ikke avgrensning av berørt område.';
+   const link=document.createElement('a');link.href=n.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Les kommunens originalmelding';
+   popup.append(heading,note,link);
+   const icon=L.divIcon({className:'water-notice-marker',html:'<span style="display:block;background:#1268a5;border:2px solid white;border-radius:50%;width:30px;height:30px;line-height:26px;text-align:center;color:white;font-size:18px">💧</span>',iconSize:[30,30],iconAnchor:[15,15]});
+   L.marker([area.lat,area.lon],{icon}).bindPopup(popup).addTo(waterNoticeLayer);
+  }
+ }catch(_){waterMapRows=[];waterNoticeLayer.clearLayers();waterFocusUntil=0;}
+ finally{waterMapPending=false;}
+}
+function waterNoticeCandidate(now){
+ if(!mapTrafficLayerEnabled('water')||now-waterMapCheckedAt>600000||!waterMapRows.length){waterFocusUntil=0;return null;}
+ let row=waterMapRows.find(({n})=>!waterFocused.has(String(n.id)));
+ if(now>=waterFocusUntil){
+  if(!row)return null;
+  waterFocused.add(String(row.n.id));waterFocusUntil=now+30000;
+ }
+ row=row||waterMapRows.find(({n})=>waterFocused.has(String(n.id)));
+ if(!row)return null;
+ return {key:'water:'+row.n.id,rank:3.1,d:0,points:[[row.area.lat,row.area.lon],kristiansundPoint()],maxZoom:14};
+}
+setTimeout(refreshWaterMap,5000);
+setInterval(refreshWaterMap,300000);
+
 const aquacultureLayer=L.layerGroup().addTo(map);
 let aquacultureRows=[],aquacultureLoadedAt=0,aquaculturePending=false;
 const aquacultureSource="https://gis.fiskeridir.no/server/rest/services/FiskeridirWFS/MapServer/0/query";
@@ -1797,6 +1843,7 @@ function mapFocusStatusText(now=Date.now()){
   if(now<manualMapUntil)return 'Kartvisning valgt manuelt';
   const key=String(smartMapTarget?.key||'');
   if(key.startsWith('thunder:'))return 'Viser lyn og torden ved Kristiansund';
+  if(key.startsWith('water:'))return 'Viser kommunal vannmelding';
   if(key.startsWith('bat:')){
     const id=key.slice(4);
     const vessel=vessels.find(v=>vesselKey(v)===id);
@@ -2067,6 +2114,10 @@ function fitMap(list,s){
   if(!candidates.some(x=>x.rank>=3.5)){
     const thunder=thunderCandidate(now);
     if(thunder)candidates.unshift(thunder);
+  }
+  if(!candidates.some(x=>x.rank>=3.2)){
+    const water=waterNoticeCandidate(now);
+    if(water)candidates.unshift(water);
   }
   const best=candidates[0]||null;
   // Local aircraft and important vessel operations take priority. During
@@ -4959,4 +5010,4 @@ window.KsuPhotoCandidates=function(){
  return {at:Date.now(),items};
 };
 
-;(()=>{const layers={aircraft:[layer,routeLayer,trackLayer],vessels:[vesselLayer,vesselGuideLayer],thunder:[thunderLayer],cameras:[harborCameraLayer],aquaculture:[aquacultureLayer],traffic:[trafficNoticeLayer],police:[policeNoticeLayer]};for(const [key,groups] of Object.entries(layers)){const input=document.getElementById('map-layer-'+key);if(!input)continue;try{input.checked=localStorage.getItem('ksu-map-layer-'+key)!=='off';}catch(e){}function apply(){for(const group of groups){if(input.checked){if(!map.hasLayer(group))group.addTo(map);}else if(map.hasLayer(group))map.removeLayer(group);}}input.addEventListener('change',()=>{apply();try{localStorage.setItem('ksu-map-layer-'+key,input.checked?'on':'off');}catch(e){}if(key==='aircraft'||key==='vessels'){if(autoMapTransition){map.stop();autoMapTransition=false;}overflightIntroUntil=0;smartMapTarget={key:'normal',rank:0};smartMapLastTrafficAt=0;smartMapLastMoveAt=0;fitMap(planes,settings());}});apply();}})();
+;(()=>{const layers={aircraft:[layer,routeLayer,trackLayer],vessels:[vesselLayer,vesselGuideLayer],thunder:[thunderLayer],water:[waterNoticeLayer],cameras:[harborCameraLayer],aquaculture:[aquacultureLayer],traffic:[trafficNoticeLayer],police:[policeNoticeLayer]};for(const [key,groups] of Object.entries(layers)){const input=document.getElementById('map-layer-'+key);if(!input)continue;try{input.checked=localStorage.getItem('ksu-map-layer-'+key)!=='off';}catch(e){}function apply(){for(const group of groups){if(input.checked){if(!map.hasLayer(group))group.addTo(map);}else if(map.hasLayer(group))map.removeLayer(group);}}input.addEventListener('change',()=>{apply();try{localStorage.setItem('ksu-map-layer-'+key,input.checked?'on':'off');}catch(e){}if(key==='aircraft'||key==='vessels'){if(autoMapTransition){map.stop();autoMapTransition=false;}overflightIntroUntil=0;smartMapTarget={key:'normal',rank:0};smartMapLastTrafficAt=0;smartMapLastMoveAt=0;fitMap(planes,settings());}});apply();}})();
