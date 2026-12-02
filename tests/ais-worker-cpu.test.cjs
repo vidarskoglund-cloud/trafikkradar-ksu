@@ -17,10 +17,15 @@ function makeHarness(data,{upstreamStatus=200,failCachePut=false}={}){
    async put(key,response){counts.cacheWrite++;if(failCachePut)throw Error('cache backend unavailable');memory.set(key.url,response.clone())}};
  const sandbox={Date,Number,String,Object,Array,Math,JSON,Boolean,Request,Response,AbortSignal,URL,Map,
   caches:{default:cache},setTimeout,Promise,console:{warn:()=>{}},
-  KSU:{lat:63.1118,lon:7.8245},
+  KSU:{lat:63.1118,lon:7.8245},env:{},
   corsHeaders:()=>({'Content-Type':'application/json; charset=utf-8'}),
   fetch:async()=>{counts.fetch++;return new Response(JSON.stringify(data),{status:upstreamStatus})}};
  vm.createContext(sandbox);
+ // Match production imports, rather than substituting permissive test stubs.
+ for(const file of ['redningsselskapet-registry.js','ambulance-vessels.js']){
+  const source=fs.readFileSync(path.join(__dirname,'../worker/src',file),'utf8');
+  vm.runInContext(source.replace(/^export\s+(?=const |function )/gm,''),sandbox,{filename:file});
+ }
  vm.runInContext(prefix,sandbox);
  const fn=vm.runInContext('(async function(url,ctx){'+handler+'return new Response("unexpected",{status:500});})',sandbox);
  const tasks=[];
@@ -41,7 +46,8 @@ const fixtures={type:'FeatureCollection',features:[
  rawVessel('SPEEDBOAT','000000002',63.15,7.79,15,40),
  rawVessel('DISTANT','000000003',60.01,8.00,12,40),
  {type:'Feature',geometry:{type:'Point',coordinates:[null,null]},properties:{name:'BAD'}},
- rawVessel('VINGTOR','257151900',63.10,7.76,0,40,{msgtime:fresh})
+ // A planned ferry outside the inner harbour must not get the quay exception.
+ rawVessel('VINGTOR','257151900',63.25,7.90,0,40,{msgtime:fresh})
 ]};
 test('one pass retains known quay ferries and excludes unknown idle vessels',async()=>{
  const h=makeHarness(fixtures),r=await h.run();
@@ -50,6 +56,16 @@ test('one pass retains known quay ferries and excludes unknown idle vessels',asy
  assert.deepEqual(r.json.vessels.map(v=>v.mmsi).sort(),['000000002','258416000','259604000'].sort());
  assert.equal(r.json.diagnostic.upstream_rows,7);
  assert.equal(r.json.count,3);
+ assert.equal(h.counts.fetch,1);
+});
+test('fresh stationary vessels inside the inner harbour are retained but stale ones are excluded',async()=>{
+ const data={type:'FeatureCollection',features:[
+  rawVessel('FRESH','000000010',63.1115,7.7600,0,30,{msgtime:fresh}),
+  rawVessel('STALE','000000011',63.1115,7.7600,0,30,{msgtime:new Date(Date.now()-60*60000).toISOString()})
+ ]};
+ const h=makeHarness(data),r=await h.run();
+ assert.equal(r.status,200,JSON.stringify(r.json));
+ assert.deepEqual(r.json.vessels.map(v=>v.mmsi),['000000010']);
  assert.equal(h.counts.fetch,1);
 });
 test('successful AIS response is reused between visits to same edge',async()=>{
