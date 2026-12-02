@@ -1,11 +1,11 @@
 {
-  "name": "Kristiansund Trafikkradar",
-  "short_name": "Trafikkradar KSU",
+  "name": "Kristiansund Live",
+  "short_name": "Kristiansund Live",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#08111f",
   "theme_color": "#08111f",
-  "description": "Fly, skip, rutetider og trafikk i Kristiansund og på Nordmøre",
+  "description": "Trafikk, vær og hendelser i Kristiansund og omegn",
   "id": "./",
   "icons": [
     {
