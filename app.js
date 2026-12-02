@@ -4905,7 +4905,21 @@ window.KsuHeadlineData=()=>{
   ?[{level:2,category:'BÅTTRAFIKK',
       message:event.name+' har begynt å bevege seg i havnen',
       detail:'AIS: bekreftet bevegelse etter minst 5 minutter i ro'}]:[];
- return [...aircraft,...harbourNews,...pilotEncounterHeadlines(),...ship];
+ const now=Date.now();
+ const nearbyThunder=mapTrafficLayerEnabled('thunder')&&now-thunderLoadedAt<180000
+   ?thunderStrikes.filter(r=>thunderAge(r,now)>=-1&&thunderAge(r,now)<=60&&thunderDistance(r.lat,r.lon)<=75)
+     .sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)):[];
+ const recentThunder=nearbyThunder.filter(r=>thunderAge(r,now)<=15);
+ const nearestThunder=nearbyThunder.reduce((best,r)=>Math.min(best,thunderDistance(r.lat,r.lon)),Infinity);
+ const thunderNews=nearbyThunder.length?[{
+   level:recentThunder.length&&nearestThunder<=25?1:3,
+   category:'LYN OG TORDEN',
+   message:recentThunder.length?'Lyn registrert '+Math.round(thunderDistance(nearbyThunder[0].lat,nearbyThunder[0].lon))+' km fra Kristiansund':
+     'Lynaktivitet siste time: '+nearbyThunder.length+' registreringer',
+   detail:'MET Frost · siste kl. '+new Date(nearbyThunder[0].time).toLocaleTimeString('no-NO',{hour:'2-digit',minute:'2-digit'})+
+     ' · nærmeste '+Math.round(nearestThunder)+' km · '+recentThunder.length+' siste 15 min'
+ }]:[];
+ return [...thunderNews,...aircraft,...harbourNews,...pilotEncounterHeadlines(),...ship];
 };
 document.addEventListener('fullscreenchange',()=>{
   setTimeout(()=>{
