@@ -1337,6 +1337,90 @@ export default {
       });
     }
 
+    // Independent thunder feed: official warning polygons and Frost observations.
+    if(url.pathname==='/thunder'){
+      const origin='https://flyradar-ksu.vidar-skoglund.workers.dev';
+      const ua='KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)';
+      const now=Date.now(), center=[63.1103,7.7279], radius=150;
+      const distance=(lat,lon)=>{
+        const rad=Math.PI/180, a=Math.sin((lat-center[0])*rad/2)**2+
+          Math.cos(lat*rad)*Math.cos(center[0]*rad)*Math.sin((lon-center[1])*rad/2)**2;
+        return 6371*2*Math.asin(Math.sqrt(Math.min(1,a)));
+      };
+      async function cachedPart(name,seconds,load){
+        const key=new Request(origin+'/internal-cache/thunder-'+name);
+        const cached=await caches.default.match(key);
+        if(cached)return cached.json();
+        const value=await load();
+        if(value.state==='ok'){
+          try{await caches.default.put(key,new Response(JSON.stringify(value),{
+            headers:{'Content-Type':'application/json','Cache-Control':'public, max-age='+seconds}
+          }));}catch(_){}
+        }
+        return value;
+      }
+      const [warnings,lightning]=await Promise.all([
+        cachedPart('warnings',600,async()=>{
+          try{
+            const response=await fetch('https://api.met.no/weatherapi/metalerts/2.0/current.json?event=lightning&lang=no&geographicDomain=land',{
+              headers:{'User-Agent':ua},signal:AbortSignal.timeout(15000)});
+            if(!response.ok)throw Error('MET HTTP '+response.status);
+            const data=await response.json();
+            if(!Array.isArray(data.features))throw Error('Invalid warnings');
+            const features=data.features.flatMap(f=>{
+              const p=f.properties||{},interval=f.when?.interval||[];
+              const level=String(p.riskMatrixColor||'').toLowerCase();
+              if(p.status!=='Actual'||!['Alert','Update'].includes(p.type)||
+                !['yellow','orange','red'].includes(level)||!p.id||
+                !Number.isFinite(Date.parse(interval[0]))||!(Date.parse(interval[1])>now)||
+                !['Polygon','MultiPolygon'].includes(f.geometry?.type))return [];
+              // Preserve official geometry; restrict to the regional bounding box.
+              const coords=f.geometry.coordinates.flat(f.geometry.type==='Polygon'?1:2)
+                .filter(c=>Array.isArray(c)&&Number.isFinite(c[0])&&Number.isFinite(c[1]));
+              if(!coords.length)return [];
+              const local=coords.reduce((b,c)=>[Math.min(b[0],c[0]),Math.min(b[1],c[1]),Math.max(b[2],c[0]),Math.max(b[3],c[1])],[180,90,-180,-90]);
+              if(local[2]<4.6||local[0]>10.9||local[3]<61.75||local[1]>64.47)return [];
+              return [{type:'Feature',geometry:f.geometry,properties:{id:String(p.id),level,
+                title:String(p.eventAwarenessName||'Tordenvær'),area:String(p.area||''),
+                start:interval[0],end:interval[1]}}];
+            });
+            return {state:'ok',features};
+          }catch(_){return {state:'unavailable',features:[]};}
+        }),
+        cachedPart('observations',60,async()=>{
+          if(!env.FROST_CLIENT_ID)return {state:'not_configured',strikes:[]};
+          try{
+            const url=new URL('https://frost.met.no/lightning/v0.ualf');
+            url.searchParams.set('referencetime',new Date(now-3600000).toISOString()+'/'+new Date(now).toISOString());
+            url.searchParams.set('geometry','POLYGON((4.6 61.75,10.9 61.75,10.9 64.47,4.6 64.47,4.6 61.75))');
+            const response=await fetch(url,{headers:{Authorization:'Basic '+btoa(env.FROST_CLIENT_ID+':'),'User-Agent':ua},signal:AbortSignal.timeout(15000)});
+            if(response.status===404)return {state:'ok',strikes:[]};
+            if(!response.ok)throw Error('Frost HTTP '+response.status);
+            const body=await response.text(), strikes=[], seen=new Set();
+            for(const line of body.split(/\r?\n/)){
+              const fields=line.trim().split(/\s+/);
+              if(!line.trim())continue;
+              const a=/^\d{4}$/.test(fields[0])?fields:fields.slice(1);
+              if(a.length<10||!a.slice(0,10).every(x=>x!==''&&Number.isFinite(Number(x))))continue;
+              const [y,m,d,h,min,sec,ns,lat,lon,ka]=a.slice(0,10).map(Number);
+              if(y<2000||m<1||m>12||d<1||d>31||h<0||h>23||min<0||min>59||sec<0||sec>60||ns<0||ns>=1e9||Math.abs(lat)>90||Math.abs(lon)>180)continue;
+              const t=Date.UTC(y,m-1,d,h,min,sec,Math.floor(ns/1e6));
+              if(t<now-3600000||t>now+60000||distance(lat,lon)>radius)continue;
+              const id=[t,ns,lat,lon].join(':');
+              if(seen.has(id))continue;seen.add(id);
+              strikes.push({id,lat,lon,time:new Date(t).toISOString(),ka});
+            }
+            if(body.trim()&&!/^\s*\d/.test(body))throw Error('Invalid UALF response');
+            strikes.sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
+            return {state:'ok',strikes:strikes.slice(0,2000)};
+          }catch(_){return {state:'unavailable',strikes:[]};}
+        })
+      ]);
+      return new Response(JSON.stringify({ok:true,warnings,lightning,generated_at:new Date().toISOString()}),{
+        headers:{...corsHeaders(),'Cache-Control':'public, max-age=60'}
+      });
+    }
+
     if(url.pathname==='/weather-alerts'){
       const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/weather-alerts');
       const hit=await caches.default.match(key);if(hit)return hit;
