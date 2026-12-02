@@ -1338,6 +1338,34 @@ export default {
     }
 
     // Independent thunder feed: official warning polygons and Frost observations.
+    // Public municipal notices: article links only, no inferred active outage status.
+    if(url.pathname==='/water-notices'){
+      const origin='https://www.kristiansund.kommune.no';
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices');
+      const cached=await caches.default.match(key);if(cached)return cached;
+      try{
+        const response=await fetch(origin+'/aktuelt/',{headers:{'User-Agent':'KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)'},signal:AbortSignal.timeout(15000)});
+        if(!response.ok)throw Error('municipal HTTP '+response.status);
+        const html=await response.text(), links=new Map();
+        const decode=s=>s.replace(/<[^>]*>/g,' ').replace(/&(?:nbsp|#160);/gi,' ').replace(/&amp;/gi,'&').replace(/&aring;/gi,'å').replace(/&oslash;/gi,'ø').replace(/&aelig;/gi,'æ').replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(Number(n))).replace(/\s+/g,' ').trim();
+        for(const match of html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
+          let url;try{url=new URL(match[1],origin);}catch(_){continue;}
+          if(url.origin!==origin||!/^\/aktuelt\/[^/]+\.\d+\.aspx$/i.test(url.pathname))continue;
+          const title=decode(match[2]);
+          if(!title||!/vannlekkasje|kokevarsel|vannavsteng|vannet stenges|vannforsyning|drikkevann|vannet tilbake|vannet åpnes|koking av vann/i.test(title))continue;
+          if(/beredskapsøvelse|øvelse|årsrapport/i.test(title))continue;
+          const id=url.pathname.match(/\.(\d+)\.aspx$/)[1];
+          links.set(id,{id,title:title.slice(0,180),url:url.origin+url.pathname});
+        }
+        // Only publish source headlines. An article listing does not establish
+        // whether an outage or boil-water advisory is currently active.
+        const notices=[...links.values()].slice(0,8);
+        const out=new Response(JSON.stringify({ok:true,notices,checked_at:new Date().toISOString(),source:'Kristiansund kommune',status_verified:false}),{headers:{...corsHeaders(),'Cache-Control':'public, max-age=300, s-maxage=300'}});
+        try{await caches.default.put(key,out.clone());}catch(_){}
+        return out;
+      }catch(_){return new Response(JSON.stringify({ok:false,notices:[],error:'municipal_source_unavailable'}),{status:503,headers:{...corsHeaders(),'Cache-Control':'no-store'}});}
+    }
+
     if(url.pathname==='/thunder'){
       const origin='https://flyradar-ksu.vidar-skoglund.workers.dev';
       const ua='KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)';
