@@ -54,6 +54,10 @@ let thunderFocusUntil=0,thunderLastFocus=0,thunderFocusPoints=[];
 const thunderUrl='https://flyradar-ksu.vidar-skoglund.workers.dev/thunder';
 function thunderAge(row,now=Date.now()){return (now-Date.parse(row.time))/60000;}
 function thunderDistance(lat,lon){return map.distance(kristiansundPoint(),[lat,lon])/1000;}
+// Automatic viewport policy only: data coverage and manual controls are unchanged.
+const LOCAL_FOCUS_NM=25, MAX_AIRCRAFT_FOCUS_NM=50;
+function cityFocusDistanceNm(lat,lon){return thunderDistance(lat,lon)/1.852;}
+function localFocusRank(rank,d){return rank+(d<=LOCAL_FOCUS_NM?10:0);}
 function thunderNotice(text){
  const el=document.getElementById('thunder-feed-status');if(el)el.textContent=text;
 }
@@ -99,7 +103,7 @@ async function refreshThunder(){
 }
 function thunderCandidate(now){
  if(!mapTrafficLayerEnabled('thunder')||now-thunderLoadedAt>15*60000){thunderFocusUntil=0;return null;}
- const nearby=thunderStrikes.filter(r=>thunderAge(r,now)>=-1&&thunderAge(r,now)<=15&&thunderDistance(r.lat,r.lon)<=75);
+ const nearby=thunderStrikes.filter(r=>thunderAge(r,now)>=-1&&thunderAge(r,now)<=15&&cityFocusDistanceNm(r.lat,r.lon)<=LOCAL_FOCUS_NM);
  const points=nearby.map(r=>[r.lat,r.lon]);
  // An official active warning is an area, never represented as a strike.
  if(!points.length){
@@ -109,9 +113,9 @@ function thunderCandidate(now){
     const bounds=L.geoJSON(f).getBounds();
     if(!bounds.isValid())continue;
     const city=kristiansundPoint(),nearest=[Math.max(bounds.getSouth(),Math.min(city[0],bounds.getNorth())),Math.max(bounds.getWest(),Math.min(city[1],bounds.getEast()))];
-    if(thunderDistance(...nearest)>75)continue;
-    // Frame only the nearby part of very large warning areas.
-    points.push([Math.max(bounds.getSouth(),city[0]-.67),Math.max(bounds.getWest(),city[1]-1.48)],[Math.min(bounds.getNorth(),city[0]+.67),Math.min(bounds.getEast(),city[1]+1.48)]);
+    if(cityFocusDistanceNm(...nearest)>LOCAL_FOCUS_NM)continue;
+     // Only the nearest bounding-box point affects framing; the warning polygon stays on its layer.
+     points.push(nearest);
    }catch(_){}
   }
  }
@@ -120,7 +124,9 @@ function thunderCandidate(now){
   if(now-thunderLastFocus<120000)return null;
   thunderLastFocus=now;thunderFocusUntil=now+30000;thunderFocusPoints=points;
  }
- return {key:'thunder:local',rank:3.4,d:0,points:[...thunderFocusPoints,kristiansundPoint()],maxZoom:12};
+ const localPoints=thunderFocusPoints.filter(p=>cityFocusDistanceNm(...p)<=LOCAL_FOCUS_NM);
+ if(!localPoints.length)return null;
+ return {key:'thunder:local',rank:3.4,d:Math.min(...localPoints.map(p=>cityFocusDistanceNm(...p))),points:[...localPoints,kristiansundPoint()],maxZoom:12};
 }
 setTimeout(refreshThunder,3000);
 setInterval(refreshThunder,60000);
@@ -128,7 +134,7 @@ setInterval(refreshThunder,60000);
 // Municipal notices: only exact street-name matches from the public address register.
 const waterNoticeLayer=L.layerGroup().addTo(map);
 let waterMapRows=[],waterMapPending=false,waterMapCheckedAt=0,waterFocusUntil=0;
-const waterFocused=new Set();
+const waterFocused=new Set();let waterFocusId='';
 async function refreshWaterMap(){
  if(waterMapPending)return;waterMapPending=true;
  try{
@@ -159,14 +165,15 @@ async function refreshWaterMap(){
 }
 function waterNoticeCandidate(now){
  if(!mapTrafficLayerEnabled('water')||now-waterMapCheckedAt>600000||!waterMapRows.length){waterFocusUntil=0;return null;}
- let row=waterMapRows.find(({n})=>!waterFocused.has(String(n.id)));
+ const localRows=waterMapRows.filter(({area})=>cityFocusDistanceNm(area.lat,area.lon)<=LOCAL_FOCUS_NM);
+ let row=localRows.find(({n})=>!waterFocused.has(String(n.id)));
  if(now>=waterFocusUntil){
   if(!row)return null;
-  waterFocused.add(String(row.n.id));waterFocusUntil=now+30000;
+  waterFocusId=String(row.n.id);waterFocused.add(waterFocusId);waterFocusUntil=now+30000;
  }
- row=row||waterMapRows.find(({n})=>waterFocused.has(String(n.id)));
+ row=localRows.find(({n})=>String(n.id)===waterFocusId);
  if(!row)return null;
- return {key:'water:'+row.n.id,rank:3.1,d:0,points:[[row.area.lat,row.area.lon],kristiansundPoint()],maxZoom:14};
+ return {key:'water:'+row.n.id,rank:3.1,d:cityFocusDistanceNm(row.area.lat,row.area.lon),points:[[row.area.lat,row.area.lon],kristiansundPoint()],maxZoom:14};
 }
 setTimeout(refreshWaterMap,5000);
 setInterval(refreshWaterMap,300000);
@@ -410,13 +417,13 @@ function renderPoliceAreaNotices(){
 }
 function focusPoliceNotice(){
  const now=Date.now();
- if(cameraPopupOpen||manualGestureActive||now<manualMapUntil)return false;
+ if(cameraPopupOpen||manualGestureActive||now<manualMapUntil||!mapTrafficLayerEnabled('police'))return false;
  if(now<policeFocusUntil)return true;
- const entry=policeResolved.find(({item})=>item.active&&now-Date.parse(item.updated_at)<30*60000&&!policeFocused.has(item.id));
+ const entry=policeResolved.find(({item,area})=>item.active&&now-Date.parse(item.updated_at)<30*60000&&!policeFocused.has(item.id)&&cityFocusDistanceNm(area.lat,area.lon)<=LOCAL_FOCUS_NM);
  if(!entry)return false;
  policeFocused.add(entry.item.id);policeFocusUntil=now+30000;
  autoMapTransition=true;map.once('moveend',()=>{autoMapTransition=false;});
- map.flyTo([entry.area.lat,entry.area.lon],14,{duration:1.5});
+ map.flyToBounds(L.latLngBounds([[entry.area.lat,entry.area.lon],kristiansundPoint()]),{padding:[45,45],maxZoom:14,duration:1.5});
  return true;
 }
 window.KsuPoliceMap={async update(items){
@@ -1909,7 +1916,8 @@ function smartMapCandidate(list){
   const choices=[];
   for(const p of active){
     const d=ksuDistanceNm(p);
-    if(!Number.isFinite(d))continue;
+    const cityD=cityFocusDistanceNm(Number(p.lat),Number(p.lon));
+    if(!Number.isFinite(d)||!Number.isFinite(cityD)||d>MAX_AIRCRAFT_FOCUS_NM||cityD>MAX_AIRCRAFT_FOCUS_NM)continue;
     const info=ksuFlightInfo(p);
     const arrival=confirmedKsuArrival(p)&&info?.status!=='Innstilt';
     const departure=info?.direction==='Avgang KSU'&&info.status!=='Innstilt';
@@ -1951,7 +1959,7 @@ function smartMapCandidate(list){
     // ikke presse hele flyplassomradet inn i samme bilde.
     const closeGround=groundLike&&d<=2;
     choices.push({
-      key,rank,d,passing,
+      key,rank,d,cityD,passing,
       points:closeGround
         ?[[p.lat-0.0008,p.lon-0.0015],[p.lat+0.0008,p.lon+0.0015]]
         :[[63.1118,7.8245],[p.lat,p.lon]],
@@ -1967,8 +1975,9 @@ function smartMapCandidate(list){
   for(const v of (mapTrafficLayerEnabled('vessels')?vessels:[])){
     const m=movingHarborVessel(v);
     if(!m)continue;
+    const cityD=cityFocusDistanceNm(m.lat,m.lon);if(cityD>LOCAL_FOCUS_NM)continue;
     choices.push({
-      key:'bat:'+m.key,rank:m.rank+(m.inHarbor?2:1.3),d:m.d,
+      key:'bat:'+m.key,rank:m.rank+(m.inHarbor?2:1.3),d:m.d,cityD,
       // Show Kristiansund harbour and the moving vessel, not the KSU runway.
       points:m.inHarbor?[[m.lat-0.0017,m.lon-0.0034],[m.lat+0.0017,m.lon+0.0034]]:[[VESSEL_HARBOR_CENTER[0],VESSEL_HARBOR_CENTER[1]],[m.lat,m.lon]],
       maxZoom:m.inHarbor?16:m.d<=3.5?13:12,closeHarbour:m.inHarbor
@@ -2056,6 +2065,9 @@ function ensureImmersiveTargetVisible(){
  const vessel=selectedVesselTypeKey?vessels.find(v=>vesselKey(v)===selectedVesselTypeKey):null;
  const target=vessel?(mapTrafficLayerEnabled('vessels')?vessel:null):(mapTrafficLayerEnabled('aircraft')?selected:null);
  if(!target||target.signalLost||target.lat==null||target.lon==null)return;
+  // The detail panel must not pull the automatic map toward a remote target.
+  if(Date.now()>=manualMapUntil&&smartMapTarget?.key!==(vessel?'bat:'+vesselKey(vessel):smartPlaneIdentity(target)))return;
+  if(!vessel&&ksuDistanceNm(target)>MAX_AIRCRAFT_FOCUS_NM)return;
  const lat=Number(target.lat),lon=Number(target.lon);
  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
  const rect=mapElement.getBoundingClientRect(),cover=panel.getBoundingClientRect();
@@ -2075,7 +2087,9 @@ function ensureImmersiveTargetVisible(){
  const destY=Math.max(top,Math.min(bottom,point.y));
  const dx=point.x-destX,dy=point.y-destY;
  if(Math.abs(dx)<3&&Math.abs(dy)<3)return;
- map.panBy([dx,dy],{animate:false});
+ const city=map.latLngToContainerPoint(kristiansundPoint());
+  if(Date.now()>=manualMapUntil&&(city.x-dx<left||city.x-dx>right||city.y-dy<top||city.y-dy>bottom))return;
+  map.panBy([dx,dy],{animate:false});
 }
 function queueImmersiveTargetVisibility(){
  if(immersiveVisibilityPending)return;
@@ -2091,34 +2105,33 @@ function fitMap(list,s){
   const now=Date.now();
   if(manualGestureActive||now<manualMapUntil)return;
   if(focusPoliceNotice())return;
-  // A confirmed KSU arrival, SAR/emergency/military flight or other higher
-  // priority operation may interrupt the temporary long-distance route view.
-  if(now<overflightIntroUntil){
-    if(!smartMapCandidate(list).some(x=>x.rank>=3.5))return;
-    overflightIntroUntil=0;
-  }
+  // Route-wide overviews no longer interrupt the local automatic view.
+  overflightIntroUntil=0;
   const candidates=smartMapCandidate(list);
   // Short automatic close-up for confirmed harbour movement, below urgent aircraft.
   const event=harbourMovementEvent;
   if(mapTrafficLayerEnabled('vessels')&&event&&now<event.focusUntil&&
-     !candidates.some(x=>x.key.startsWith('fly:')&&!x.passing&&x.rank>=3.5)){
+     !candidates.some(x=>x.key.startsWith('fly:')&&!x.passing&&x.rank>=3.5&&(x.cityD??x.d)<=LOCAL_FOCUS_NM)){
    const v=vessels.find(v=>vesselKey(v)===event.key);
    if(v&&Number.isFinite(Number(v.lat))&&Number.isFinite(Number(v.lon))){
     const lat=Number(v.lat),lon=Number(v.lon);
     candidates.unshift({key:'bat:'+event.key,rank:3.4,d:0,
       points:[[lat-0.002,lon-0.004],[lat+0.002,lon+0.004]],
-      maxZoom:16,harbourDeparture:true,closeHarbour:true});
+      maxZoom:16,cityD:cityFocusDistanceNm(lat,lon),harbourDeparture:true,closeHarbour:true});
    }
   }
   // Preserve higher-priority aircraft and police focus; give local thunder a short turn.
-  if(!candidates.some(x=>x.rank>=3.5)){
+  if(!candidates.some(x=>x.rank>=3.5&&(x.cityD??x.d)<=LOCAL_FOCUS_NM)){
     const thunder=thunderCandidate(now);
     if(thunder)candidates.unshift(thunder);
   }
-  if(!candidates.some(x=>x.rank>=3.2)){
+  if(!candidates.some(x=>x.rank>=3.2&&(x.cityD??x.d)<=LOCAL_FOCUS_NM)){
     const water=waterNoticeCandidate(now);
     if(water)candidates.unshift(water);
   }
+  // Local candidates outrank all secondary aircraft between 25 and 50 NM.
+  for(const candidate of candidates)candidate.rank=localFocusRank(candidate.rank,candidate.cityD??candidate.d);
+  candidates.sort((a,b)=>b.rank-a.rank||(a.cityD??a.d)-(b.cityD??b.d));
   const best=candidates[0]||null;
   // Local aircraft and important vessel operations take priority. During
   // ordinary boat traffic, allow a brief distant-aircraft glimpse occasionally.
@@ -2130,7 +2143,7 @@ function fitMap(list,s){
   const current=candidates.find(x=>x.key===smartMapTarget?.key)||null;
   // Ikke kast bort det lokale kartutsnittet ved kortvarig tap av fly/AIS.
   if(best)smartMapLastTrafficAt=now;
-  const focusedOffscreen=mapTrafficLayerEnabled('aircraft')&&selected&&!selectedVesselTypeKey&&!selected.signalLost&&ksuDistanceNm(selected)<=100&&
+  const focusedOffscreen=mapTrafficLayerEnabled('aircraft')&&selected&&!selectedVesselTypeKey&&!selected.signalLost&&ksuDistanceNm(selected)<=MAX_AIRCRAFT_FOCUS_NM&&
     Number.isFinite(Number(selected.lat))&&Number.isFinite(Number(selected.lon))&&
     !map.getBounds().pad(-0.06).contains([Number(selected.lat),Number(selected.lon)]);
   if(!best&&!glimpse&&!focusedOffscreen&&smartMapTarget?.key!=='normal'&&
@@ -2156,44 +2169,22 @@ function fitMap(list,s){
   const bounds=target
     ?L.latLngBounds(target.points)
     :areaBounds(63.112,7.737,3);
-  // During the last 3 NM of a confirmed KSU arrival, focus on the aircraft
-  // and runway. Forcing the entire city into view otherwise prevents a close
-  // final-approach zoom, even when maxZoom permits it.
-  const finalKsuArrival=Boolean(target?.key?.startsWith('fly:')&&target.d<=3&&
-    list.some(p=>smartPlaneIdentity(p)===target.key&&confirmedKsuArrival(p)));
-  // Outside short final, preserve Kristiansund and bias the object toward center.
-  if(target&&Array.isArray(target.points)&&target.points.length&&!finalKsuArrival&&!target.closeHarbour){
-    const city=kristiansundPoint();
-    const object=target.points[target.points.length-1];
-    if(Number.isFinite(Number(object[0]))&&Number.isFinite(Number(object[1]))){
-      bounds.extend(city);
-      const closeKsuArrival=target.key?.startsWith('fly:')&&
-        target.d<=15&&list.some(p=>smartPlaneIdentity(p)===target.key&&confirmedKsuArrival(p));
-      if(!closeKsuArrival){
-        bounds.extend([
-          Number(object[0])+0.45*(Number(object[0])-city[0]),
-          Number(object[1])+0.45*(Number(object[1])-city[1])
-        ]);
-      }
-    }
-  }
+  // Always retain Kristiansund in automatic framing, including harbour and final approach.
+  if(target)bounds.extend(kristiansundPoint());
   const maxZoom=target?target.maxZoom:14;
   // Taxiing arrivals need a close-up of the aircraft rather than generous
   // framing around the entire airport; keep ordinary margins elsewhere.
   const groundKsuTarget=Boolean(target?.key?.startsWith('fly:')&&target.d<=2&&
     list.some(p=>smartPlaneIdentity(p)===target.key&&isGroundOrTaxi(p)));
   const padding=groundKsuTarget||target?.closeHarbour?[28,28]:target?[65,65]:[28,28];
-  // Keep the aircraft shown in the detail panel visible too. If it is outside
-  // the current focus bounds, zoom OUT to include both it and the local view.
-  // Never override the two-minute pause after manual map interactions.
-  const focused=!mapTrafficLayerEnabled('aircraft')||selectedVesselTypeKey||now<overflightLocalReturnUntil?'':selected&&ksuDistanceNm(selected)<=100&&list.find(p=>
+  // Only the aircraft owning automatic focus can extend the bounds.
+  const focused=!mapTrafficLayerEnabled('aircraft')||selectedVesselTypeKey||now<overflightLocalReturnUntil?'':selected&&ksuDistanceNm(selected)<=MAX_AIRCRAFT_FOCUS_NM&&list.find(p=>
     planeKey(p)===planeKey(selected)&&!p.signalLost&&
     Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon)));
   const glimpseTarget=Boolean(target?.key?.startsWith('glimt:'));
   const focusedPoint=focused&&target?.key===smartPlaneIdentity(focused)&&ksuDistanceNm(focused)<=50
     ?[Number(focused.lat),Number(focused.lon)]:null;
-  // A displayed aircraft up to 100 NM away must remain in view with KSU.
-  // Include KSU explicitly even when a secondary automatic target is active.
+  // Keep KSU and the actual automatic target visible within the 50 NM limit.
   if(focusedPoint){
     if(!bounds.contains([63.1118,7.8245]))bounds.extend([63.1118,7.8245]);
     if(!bounds.contains(focusedPoint))bounds.extend(focusedPoint);
@@ -2659,7 +2650,7 @@ async function enrichRoute(p){
     p.route=routeText(r);
     if(selected&&selected.hex===p.hex){
       select(p,false);
-      if(r)showOverflightRouteIntro(p);
+      // Route details remain available without route-wide automatic zoom.
     }
   }catch(e){
     p.routeData=null;
@@ -4729,7 +4720,7 @@ function render(autoFit=false){
     updateTypeCard(shown);
     // Confirmed routes are already available in the detail card; do not
     // require another paid lookup merely to show their map overview.
-    if(isHighOverflight(shown)&&shown.routeData)void showOverflightRouteIntro(shown);
+    // Keep local automatic framing; routes remain on the route layer.
   }else{
     selected=null;
     if($('aircraft-panel-title'))$('aircraft-panel-title').textContent='Fly i området';
