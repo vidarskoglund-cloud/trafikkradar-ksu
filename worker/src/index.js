@@ -1341,7 +1341,7 @@ export default {
     // Public municipal notices: article links only, no inferred active outage status.
     if(url.pathname==='/water-notices'){
       const origin='https://www.kristiansund.kommune.no';
-      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices');
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=2');
       const cached=await caches.default.match(key);if(cached)return cached;
       try{
         const response=await fetch(origin+'/aktuelt/',{headers:{'User-Agent':'KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)'},signal:AbortSignal.timeout(15000)});
@@ -1359,7 +1359,18 @@ export default {
         }
         // Only publish source headlines. An article listing does not establish
         // whether an outage or boil-water advisory is currently active.
-        const notices=[...links.values()].slice(0,8);
+        const notices=await Promise.all([...links.values()].slice(0,4).map(async notice=>{
+          try{
+            const article=await fetch(notice.url,{headers:{'User-Agent':'KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)'},signal:AbortSignal.timeout(10000)});
+            const info={http_status:article.status,content_type:article.headers.get('content-type')||''};
+            if(!article.ok)return {...notice,article_diagnostic:info};
+            const raw=await article.text();
+            const main=raw.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1]||raw.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]||'';
+            const cleaned=decode(main.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi,' '));
+            const evidence=cleaned.match(/.{0,65}(?:kokevarsel|kok(?:e|es) vann|vannlekkasje|vannet er tilbake|vannet er åpnet|vannforsyningen|lekkasjen er reparert|opphevet).{0,100}/gi)||[];
+            return {...notice,article_diagnostic:{...info,html_length:raw.length,article_text_length:cleaned.length,cookie_banner_detected:/cookiebot|cookieconsent|cookie-consent|informasjonskapsler/i.test(raw),water_content_detected:evidence.length>0,evidence:evidence.slice(0,6)}};
+          }catch(e){return {...notice,article_diagnostic:{error:['TimeoutError','AbortError'].includes(e?.name)?'timeout':'fetch_or_parse_error'}};}
+        }));
         const out=new Response(JSON.stringify({ok:true,notices,checked_at:new Date().toISOString(),source:'Kristiansund kommune',status_verified:false}),{headers:{...corsHeaders(),'Cache-Control':'public, max-age=300, s-maxage=300'}});
         try{await caches.default.put(key,out.clone());}catch(_){}
         return out;
