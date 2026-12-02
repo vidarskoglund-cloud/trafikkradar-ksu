@@ -116,3 +116,23 @@ test('obsolete map button remains removed',()=>{
  assert.doesNotMatch(src,/updateShowAircraftOnMapButton/);
  assert.doesNotMatch(html,/show-aircraft-on-map/);
 });
+
+test('empty selection and invalid coordinates cannot trigger an overflight lookup',()=>{
+ const context=vm.createContext({selected:null,Date,Number,nm:km=>km/1.852,dist:()=>18.52});
+ const begin=src.indexOf('function ksuDistanceNm(p){');
+ const end=src.indexOf('\n}',begin)+2;
+ assert.ok(begin>=0&&end>begin);
+ vm.runInContext(src.slice(begin,end),context);
+ const overflightStart=src.indexOf('function isHighOverflight(p){');
+ const overflightEnd=src.indexOf('function routeLookupScope',overflightStart);
+ vm.runInContext(src.slice(overflightStart,overflightEnd),context);
+ const queueStart=src.indexOf('function queueOverflightRouteLookup(');
+ const queueEnd=src.indexOf('// At most one automatic paid-eligible',queueStart);
+ vm.runInContext(src.slice(queueStart,queueEnd),context);
+ for(const p of [null,undefined,{}, {lat:null,lon:7.8},{lat:63.1,lon:''}]){
+  assert.equal(Number.isNaN(context.ksuDistanceNm(p)),true);
+ }
+ assert.equal(context.ksuDistanceNm({lat:63.1,lon:7.8}),10);
+ assert.equal(context.isHighOverflight(null),false);
+ assert.doesNotThrow(()=>context.queueOverflightRouteLookup());
+});
