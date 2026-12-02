@@ -1391,12 +1391,14 @@ export default {
           if(!env.FROST_CLIENT_ID)return {state:'not_configured',strikes:[]};
           try{
             const url=new URL('https://frost.met.no/lightning/v0.ualf');
-            url.searchParams.set('referencetime',new Date(now-3600000).toISOString()+'/'+new Date(now).toISOString());
+            url.searchParams.set('referencetime','latest');
+            url.searchParams.set('maxage','PT1H');
             url.searchParams.set('geometry','POLYGON((4.6 61.75,10.9 61.75,10.9 64.47,4.6 64.47,4.6 61.75))');
-            const response=await fetch(url,{headers:{Authorization:'Basic '+btoa(env.FROST_CLIENT_ID+':'),'User-Agent':ua},signal:AbortSignal.timeout(15000)});
+            const response=await fetch(url,{headers:{Authorization:'Basic '+btoa(String(env.FROST_CLIENT_ID).trim()+':'),'User-Agent':ua},signal:AbortSignal.timeout(20000)});
             if(response.status===404)return {state:'ok',strikes:[]};
-            if(!response.ok)throw Error('Frost HTTP '+response.status);
+            if(!response.ok)return {state:'unavailable',strikes:[],upstream_status:response.status,error:({400:'invalid_request',401:'unauthorized',403:'forbidden',429:'rate_limited',503:'service_unavailable'})[response.status]||'upstream_error'};
             const body=await response.text(), strikes=[], seen=new Set();
+            let parsedRows=0;
             for(const line of body.split(/\r?\n/)){
               const fields=line.trim().split(/\s+/);
               if(!line.trim())continue;
@@ -1404,16 +1406,17 @@ export default {
               if(a.length<10||!a.slice(0,10).every(x=>x!==''&&Number.isFinite(Number(x))))continue;
               const [y,m,d,h,min,sec,ns,lat,lon,ka]=a.slice(0,10).map(Number);
               if(y<2000||m<1||m>12||d<1||d>31||h<0||h>23||min<0||min>59||sec<0||sec>60||ns<0||ns>=1e9||Math.abs(lat)>90||Math.abs(lon)>180)continue;
+              parsedRows++;
               const t=Date.UTC(y,m-1,d,h,min,sec,Math.floor(ns/1e6));
               if(t<now-3600000||t>now+60000||distance(lat,lon)>radius)continue;
               const id=[t,ns,lat,lon].join(':');
               if(seen.has(id))continue;seen.add(id);
               strikes.push({id,lat,lon,time:new Date(t).toISOString(),ka});
             }
-            if(body.trim()&&!/^\s*\d/.test(body))throw Error('Invalid UALF response');
+            if(body.trim()&&!parsedRows)return {state:'unavailable',strikes:[],upstream_status:200,error:'unrecognized_ualf_format'};
             strikes.sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
-            return {state:'ok',strikes:strikes.slice(0,2000)};
-          }catch(_){return {state:'unavailable',strikes:[]};}
+            return {state:'ok',strikes:strikes.slice(0,2000),upstream_status:200};
+          }catch(e){return {state:'unavailable',strikes:[],error:['TimeoutError','AbortError'].includes(e?.name)?'timeout':'connection_or_processing_error'};}
         })
       ]);
       return new Response(JSON.stringify({ok:true,warnings,lightning,generated_at:new Date().toISOString()}),{
