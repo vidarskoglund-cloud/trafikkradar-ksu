@@ -45,7 +45,7 @@ async function refreshWaterNotices(){
 }
 function waterHeadlines(){
  if(Date.now()-waterCheckedAt>600000)return [];
- return waterNotices.map(n=>({level:4,category:'VANN OG AVLØP',message:n.title,detail:'Kristiansund kommune · les originalmelding for gjeldende status',url:n.url}));
+ return waterNotices.map(n=>({level:n.incident_status==='boil_advisory_reported'?2:4,category:'VANN OG AVLØP',message:typeof n.display_title==='string'&&n.display_title.trim()?n.display_title:n.title,detail:'Kristiansund kommune · sist meldte status · les originalmelding',url:n.url}));
 }
 refreshWaterNotices();
 setInterval(refreshWaterNotices,300000);
