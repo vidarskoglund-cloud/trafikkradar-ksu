@@ -1341,7 +1341,7 @@ export default {
     // Public municipal notices: article links only, no inferred active outage status.
     // Diagnostic only: inspect the public integration, not private grid data.
     if(url.pathname==='/power-source-check'){
-      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/power-source-check?v=2');
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/power-source-check?v=3');
       const cached=await caches.default.match(key);if(cached)return cached;
       const ua='KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)';
       const headers={'User-Agent':ua};
@@ -1395,7 +1395,36 @@ export default {
               script_paths:[...scripts].slice(0,10),requires_javascript:/without JavaScript enabled/i.test(raw),script_diagnostics};
           }catch(_){return {path,query_keys,error:'public_page_unavailable'};}
         }));
-        const out=new Response(JSON.stringify({ok:true,source:'Mellom',integrations,checked_at:new Date().toISOString(),note:'Public page discovery only; no outage observations or reuse permission verified.'}),{
+        // Read only the public configuration referenced by the public outage app.
+        // Expose no credential values, identifiers, tokens, or private grid data.
+        let config_diagnostic;
+        try{
+          const config=await get('https://quantinsight.net/outage/properties.json');
+          const type=config.headers.get('content-type')||'';
+          config_diagnostic={http_status:config.status,content_type:type};
+          if(config.ok&&/json/i.test(type)){
+            const raw=await config.text();
+            if(raw.length<=100000){
+              const data=JSON.parse(raw),paths=new Set(),keys=new Set();
+              function inspect(value,depth){
+                if(depth>5||!value||typeof value!=='object')return;
+                for(const [k,v] of Object.entries(value).slice(0,100)){
+                  if(/token|secret|password|credential|auth|login|internal|admin|key|tenant|customer|company|subscription|identifier|id$/i.test(k))continue;
+                  if(/^[a-zA-Z][a-zA-Z0-9_.-]{0,50}$/.test(k))keys.add(k);
+                  if(typeof v==='string'&&/url|endpoint|base|api|host|path/i.test(k)){
+                    try{
+                      const u=new URL(v,'https://quantinsight.net');
+                      if(u.protocol==='https:'&&!u.username&&!u.password&&!/token|secret|password|credential|auth|login|internal|admin|\/[0-9a-f-]{24,}/i.test(u.pathname))paths.add(u.origin+u.pathname);
+                    }catch(_){}
+                  }else if(typeof v==='object')inspect(v,depth+1);
+                }
+              }
+              inspect(data,0);
+              config_diagnostic={...config_diagnostic,config_length:raw.length,public_config_keys:[...keys].slice(0,50),candidate_paths:[...paths].slice(0,25)};
+            }else config_diagnostic.error='config_too_large';
+          }
+        }catch(_){config_diagnostic={error:'public_config_unavailable'};}
+        const out=new Response(JSON.stringify({ok:true,source:'Mellom',integrations,config_diagnostic,checked_at:new Date().toISOString(),note:'Public page discovery only; no outage observations or reuse permission verified.'}),{
           headers:{...corsHeaders(),'Cache-Control':'public, max-age=300, s-maxage=300'}
         });
         try{await caches.default.put(key,out.clone());}catch(_){}
