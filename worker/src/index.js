@@ -1339,6 +1339,47 @@ export default {
 
     // Independent thunder feed: official warning polygons and Frost observations.
     // Public municipal notices: article links only, no inferred active outage status.
+    // Diagnostic only: inspect the public integration, not private grid data.
+    if(url.pathname==='/power-source-check'){
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/power-source-check?v=1');
+      const cached=await caches.default.match(key);if(cached)return cached;
+      const ua='KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)';
+      const headers={'User-Agent':ua};
+      const get=async(address)=>fetch(address,{headers,signal:AbortSignal.timeout(10000)});
+      try{
+        const page=await get('https://mellom.no/driftsmeldinger/');
+        if(!page.ok)throw Error('Mellom HTTP '+page.status);
+        const html=await page.text();
+        const frames=new Map();
+        for(const m of html.matchAll(/<iframe\b[^>]*?\b(?:src|data-src)\s*=\s*["']([^"']+)["'][^>]*>/gi)){
+          try{
+            const u=new URL(m[1].replace(/&amp;/gi,'&'),'https://mellom.no/');
+            if(u.origin==='https://quantinsight.net'&&/^\/(?:outage|announcement)\/index\.html$/i.test(u.pathname))
+              frames.set(u.pathname,u.href);
+          }catch(_){}
+        }
+        const integrations=await Promise.all([...frames.entries()].slice(0,2).map(async([path,address])=>{
+          const query_keys=[...new URL(address).searchParams.keys()];
+          try{
+            const response=await get(address),raw=await response.text(),scripts=new Set();
+            for(const m of raw.matchAll(/<script\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/gi)){
+              try{
+                const u=new URL(m[1],address);
+                if(u.origin==='https://quantinsight.net'&&/\.js$/i.test(u.pathname))scripts.add(u.origin+u.pathname);
+              }catch(_){}
+            }
+            return {path,query_keys,http_status:response.status,html_length:raw.length,
+              script_paths:[...scripts].slice(0,10),requires_javascript:/without JavaScript enabled/i.test(raw)};
+          }catch(_){return {path,query_keys,error:'public_page_unavailable'};}
+        }));
+        const out=new Response(JSON.stringify({ok:true,source:'Mellom',integrations,checked_at:new Date().toISOString(),note:'Public page discovery only; no outage observations or reuse permission verified.'}),{
+          headers:{...corsHeaders(),'Cache-Control':'public, max-age=300, s-maxage=300'}
+        });
+        try{await caches.default.put(key,out.clone());}catch(_){}
+        return out;
+      }catch(_){return new Response(JSON.stringify({ok:false,error:'public_source_unavailable'}),{status:503,headers:{...corsHeaders(),'Cache-Control':'no-store'}});}
+    }
+
     if(url.pathname==='/water-notices'){
       const origin='https://www.kristiansund.kommune.no';
       const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=3');
