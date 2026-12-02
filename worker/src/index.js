@@ -1341,7 +1341,7 @@ export default {
     // Public municipal notices: article links only, no inferred active outage status.
     if(url.pathname==='/water-notices'){
       const origin='https://www.kristiansund.kommune.no';
-      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=2');
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=3');
       const cached=await caches.default.match(key);if(cached)return cached;
       try{
         const response=await fetch(origin+'/aktuelt/',{headers:{'User-Agent':'KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)'},signal:AbortSignal.timeout(15000)});
@@ -1368,7 +1368,16 @@ export default {
             const main=raw.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1]||raw.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]||'';
             const cleaned=decode(main.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi,' '));
             const evidence=cleaned.match(/.{0,65}(?:kokevarsel|kok(?:e|es) vann|vannlekkasje|vannet er tilbake|vannet er åpnet|vannforsyningen|lekkasjen er reparert|opphevet).{0,100}/gi)||[];
-            return {...notice,article_diagnostic:{...info,html_length:raw.length,article_text_length:cleaned.length,cookie_banner_detected:/cookiebot|cookieconsent|cookie-consent|informasjonskapsler/i.test(raw),water_content_detected:evidence.length>0,evidence:evidence.slice(0,6)}};
+            // Municipality updates are newest first in the article. Prefer the
+            // first explicit boil-water status, and never infer an all-clear.
+            const boil=cleaned.match(/(?:koke(?:varselet|varsel|anbefalingen|anbefaling)|kok vann)[^.!?]{0,180}/gi)||[];
+            const latestBoil=boil.find(t=>/opphevet|gjelder|kok vann/i.test(t));
+            const active=latestBoil&&(/gjelder (?:til|frem til|inntil)|kok vann/i.test(latestBoil))&&!/er opphevet|har opphevet/i.test(latestBoil);
+            const lifted=latestBoil&&/er opphevet|har opphevet/i.test(latestBoil)&&!/gjelder (?:til|frem til|inntil)/i.test(latestBoil);
+            const restored=/vannet er tilbake/i.test(cleaned);
+            const incident_status=active?'boil_advisory_reported':lifted?'boil_advisory_lifted_reported':restored?'supply_restored_reported':'unknown';
+            const display_title=active&&restored?'Vannet er tilbake – kokeanbefaling gjelder':active?'Kokeanbefaling gjelder':lifted?'Kokevarsel meldt opphevet':restored?'Vannet meldt tilbake':notice.title;
+            return {...notice,incident_status,display_title,article_diagnostic:{...info,html_length:raw.length,article_text_length:cleaned.length,cookie_banner_detected:/cookiebot|cookieconsent|cookie-consent|informasjonskapsler/i.test(raw),water_content_detected:evidence.length>0,evidence:evidence.slice(0,6)}};
           }catch(e){return {...notice,article_diagnostic:{error:['TimeoutError','AbortError'].includes(e?.name)?'timeout':'fetch_or_parse_error'}};}
         }));
         const out=new Response(JSON.stringify({ok:true,notices,checked_at:new Date().toISOString(),source:'Kristiansund kommune',status_verified:false}),{headers:{...corsHeaders(),'Cache-Control':'public, max-age=300, s-maxage=300'}});
