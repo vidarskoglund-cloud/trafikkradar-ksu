@@ -39,6 +39,21 @@
 - `analytics/beacon.js` respekterer lokal utelating før beacon lastes, og `admin.html` tilbyr per-nettleser av/på for å utelate egne besøk. Administratorpanelet samler ikke trafikkstatistikk selv.
 - Ingen ekstra forespørsler til Workers, fly- eller AIS-API-er. Se `docs/BESOKSSTATISTIKK.md`.
 
+## Tillegg 02.12.2026 – vær- og driftsmeldinger
+
+| Funksjon | Kilde | Intervall / status |
+| --- | --- | --- |
+| Lyn | MET Frost via Worker `/thunder` | 60 s; 150 km, siste time. Brukerrespons bekrefter HTTP 200. |
+| Tordenfare | MET MetAlerts via samme endepunkt | Varselcache 600 s. Tom liste er ikke bevis for fravær av lyn. |
+| Vann og avløp | Kommunens Aktuelt-side via Worker `/water-notices` | 300 s; HTML og artikkeloppdateringer, sist meldt status, ikke uavhengig bekreftet aktiv hendelse. |
+| Strøm | Mellom / QuantInsight | Ikke aktiv datafeed. Offisielt kart: https://mellom.no/driftsmeldinger/ . |
+
+Lyn og vann er implementert i `app.js`, `traffic-headline.js`, `index.html` og Worker. Geografisk vannmarkering er omtrentlig gateposisjon fra Kartverkets adresseregister, ikke berørt område. Automatisk fokus skal beholde Kristiansund i utsnittet, gi plass til viktig flytrafikk og respektere manuell styring. Live-verifikasjon av zoom og vannmarkering gjenstår.
+
+Strøm: offentlig QuantInsight-konfigurasjon oppgir API-basene `https://powerapi.prod.hub.quant.embriq.no/outage/` og `https://powerapi.prod.hub.quant.embriq.no/mapdata/`. Forsøk på å åpne begge via eksternt web-verktøy 02.12 ga utilgjengelig URL; ikke en bekreftet HTTP-feilkode fra tjenesten. Ingen dokumentert offentlig hendelsesrute eller viderebrukstillatelse funnet. Mellom bekrefter offisielle planlagte/uplanlagte meldinger på egen nettside; kontakt `kundeservice@mellom.no` for avklaring av godkjent hendelsesfeed, vilkår og intervall. Ingen henvendelse sendt. Ikke hent nettinfrastruktur, målepunktdata eller omgå autentisering. Ingen automatisk innhenting av strømbrudd før datatilgang er avklart.
+
+Se [DRIFTSKONTROLL.md](DRIFTSKONTROLL.md) for konkrete observasjoner, commits, publiseringsstatus og åpne regresjonsfeil.
+
 ## Arbeids- og sikkerhetsregler
 
 1. Behold én aktiv ADS-B-posisjonskilde og dagens AIS, Avinor og varslingsfunksjoner.
