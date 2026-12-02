@@ -87,3 +87,35 @@
 | 24.11.2026 | Ekstern live-tilgang | Forsøk på Pages, Worker `/health` og Avinor JSON | Ikke tilgjengelig fra kontrollmiljø; resultat ukjent | Kontrollen kunne ikke fullføres |
 
 **Neste steg:** Kjør faktisk test på publisert side og maskinen med lokal ADS-B/Tailscale, og noter målte resultater her og i issue #18. Først deretter større kodeoppdeling (#19).
+
+
+## Status 02.12.2026 – lyn, vann og strøm
+
+### Bekreftet drift og endringer
+
+| Område | Status og bevis |
+| --- | --- |
+| Lyn og torden | Worker `/thunder`: MET MetAlerts og Frost Lightning. Brukerrespons 02.12 kl. 23:14:28 CET: `lightning.state=ok`, HTTP 200 fra Frost, reelle posisjoner, UTC-tider og kA. Siste observasjon i responsen kl. 22:40:27 CET. Bruker viste kart med lynsymboler. Ingen full verifikasjon av automatisk zoom eller skjermmeldinger. |
+| Frost | Cloudflare Secret `FROST_CLIENT_ID` inneholder Frost Client ID, ikke Client Secret. Først 401 med feil verdi; korrigert av bruker, deretter HTTP 200. Ingen nøkkelverdier skal dokumenteres. |
+| Lynvisning | 150 km radius, siste 60 min, farger etter alder; fokus innen 75 km ved observasjoner siste 15 min, ca. 30 sekunder, 120 sekunders sperre mellom fokus, Kristiansund som anker. Kartlag kan slås av. `app.js`, `traffic-headline.js`, `index.html`. Commits 365b9d5, 3403dd0, 487260b, 36054ed, 5e02c1b, 0351d49. |
+| Vann | Worker `/water-notices` leser kommunens offentlige Aktuelt-side og inntil fire artikler, cache 300 s. Brukerrespons 23:32:27 CET bekreftet HTTP 200 og artikkeltekst selv med cookie-banner. Respons 23:33:42 CET: artikkel 73582, `incident_status=boil_advisory_reported`, `display_title=Vannet er tilbake – kokeanbefaling gjelder`. `status_verified=false`: automatisk tolket sist meldte status, ikke bekreftelse på nåværende drift. |
+| Vannvisning | Meldingsfelt med kilde og artikkellenke; blå markering. Kartlag bruker eksakt gatenavn i Kartverkets adresseregister, kommune 1505; omtrentlig gateposisjon, ikke områdegrense. Kartfokus 30 s med Kristiansund i utsnitt. Kun rapportert kokeanbefaling er kartlagt i første versjon. GitHub Pages deploy for 6ae04aa bekreftet vellykket; adresseoppslag, visning og zoom ikke funksjonstestet. Commits 50d36a4, 43ea102, 74af40c, 444add9, a2146a6, eee729f, feff168, b032c57, 6ae04aa. |
+
+Kommunens testartikkel: https://www.kristiansund.kommune.no/aktuelt/oppdatering-vannet-stenges-i-helsings-gate-klokken-17-00.73582.aspx . Ikke bruk gammel overskrift som bevis for aktiv vannavstenging. Kokeanbefalingen er sist meldt gjeldende; sjekk eventuell senere opphevelse i egen melding. Statustolkningen må testes mot opphevede varsler og andre artikkelstrukturer.
+
+### Strøm – pågående kildekartlegging, ikke aktiv integrasjon
+
+- Offentlig kilde: https://mellom.no/driftsmeldinger/ . QuantInsight har separate outage- og announcement-apper. Worker `/power-source-check` er midlertidig diagnostikk; ikke en hendelsesfeed.
+- Brukerrespons 02.12 kl. 23:40:05 CET: begge appene HTTP 200; JavaScript nødvendig. 23:41:35: begge offentlige JS-filer lest; outage-appen refererer til `/outage/properties.json`.
+- Brukerrespons 23:43:36 CET: offentlig konfigurasjon HTTP 200, JSON, 130 tegn, nøklene ApiUrl og MapApiUrl. Identifiserte baser: `https://powerapi.prod.hub.quant.embriq.no/outage/` og `https://powerapi.prod.hub.quant.embriq.no/mapdata/`. Ikke bekreftet at basene gir offentlig hendelsesdata. Ingen nøkler, tilgangskontroll eller private nettdata skal omgås.
+- Commits 69e7bdb, e5483ec, 89812ae. Worker og Pages for sistnevnte bekreftet deploy success. Ingen strømbruddvisning, avtale eller betalt API.
+- Neste steg: avklare dokumentert offentlig endepunkt og viderebruksrett med Mellom/Embriq. Ikke gjett hendelsesstatus fra HTTP 200 på appens HTML. Fjern eller avgrens diagnostikk når kartleggingen er ferdig.
+
+### Åpne driftsavvik / neste kontroll
+
+1. `Map regression smoke tests` feiler gjentatte ganger. Logg for run 46978665093 viste blant annet eldre forventninger til police-status.js og rute-logikk. Feilene er ikke ferdig klassifisert; ikke erklær dem ufarlige eller endre testene bare for å få grønt. Sammenlign mot siste kjente stabile commit og kjør målrettede syntaks- og funksjonstester for nye endringer.
+2. Verifiser live vannsymbol, oppdatert overskrift, utløp/opphevelse og manuell overstyring; kontroller lynmeldinger og zoom ved ferske observasjoner.
+3. Kontroller Worker CPU og feilrate (særlig midlertidig diagnostikk av store JS-filer). Behold eksisterende fly/AIS, API-budsjetter og datakilder. Pages- og Worker-publisering dokumenteres separat.
+4. Historikk: lokale kameraikoner fjernet (b31bc5e, 7cd991b). Bildefiler beholdt. LN-OQU-galleri har åtte registrerte WebP-filer; nye fartøybilder ble ikke publisert. Separat oppgave.
+
+**Arbeidsform:** Oppdater denne loggen og systemoppsettet ved vesentlige endringer, med commit, faktisk API-respons, teststatus, forbehold og neste konkrete steg. Ingen private nøkler i GitHub. Dette er prosjektets tekniske dokumentasjon, ikke en separat arkivering i privat Google Drive.
