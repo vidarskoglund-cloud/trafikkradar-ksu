@@ -8,6 +8,11 @@ const start=worker.indexOf('const KYSTEKSPRESSEN_VESSELS =');
 const end=worker.indexOf('function relevantPassengerVessel(v)',start);
 assert.ok(start>=0&&end>start);
 const ctx=vm.createContext({Date,Number,String,Object,Boolean,distanceNm:(lat,lon,y,x)=>Math.hypot(lat-y,lon-x)*60});
+// Load the actual production registries before evaluating the extracted Worker functions.
+for(const file of ['redningsselskapet-registry.js','ambulance-vessels.js']){
+ const source=fs.readFileSync(path.join(__dirname,'../worker/src',file),'utf8');
+ vm.runInContext(source.replace(/^export\s+(?=const |function )/gm,''),ctx,{filename:file});
+}
 vm.runInContext(worker.slice(start,end),ctx);
 const identify=v=>vm.runInContext('kystekspressenIdentity('+JSON.stringify(v)+')',ctx);
 const include=(v,now)=>vm.runInContext('includeVesselInRadar('+JSON.stringify(v)+','+now+')',ctx);
@@ -49,6 +54,13 @@ test('moving-vessel distance and category filtering remains unchanged',()=>{
  assert.equal(include({speed:8,distanceNm:50},now),false);
  assert.equal(include({speed:8,distanceNm:105,category:'hurtigbat'},now),true);
  assert.equal(include({speed:8,distanceNm:112,category:'hurtigbat'},now),false);
+});
+test('registered rescue, ambulance and pilot vessels require a fresh fix for the stopped-vessel exception',()=>{
+ for(const identity of [{mmsi:'257641000'},{mmsi:'259020730'},{shipType:50}]){
+  assert.equal(include({...identity,speed:0,distanceNm:90,msgtime:fresh},now),true);
+  assert.equal(include({...identity,speed:0,distanceNm:90,msgtime:stale},now),false);
+  assert.equal(include({...identity,speed:0,distanceNm:111,msgtime:fresh},now),false);
+ }
 });
 test('AIS filtering uses one upstream retrieval with no additional polling',()=>{
  assert.equal((worker.match(/url\.pathname === "\/vessels"/g)||[]).length,1);
