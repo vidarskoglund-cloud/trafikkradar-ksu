@@ -1,9 +1,11 @@
-# START HER – Kristiansund Trafikkradar
+# START HER – Kristiansund Live
 
 **Sist gjennomgått:** 24.11.2026  
 **Status:** Pågående stabilisering og strukturering. Kodeobservert status er ikke det samme som test av publisert drift.
 
-Kristiansund Trafikkradar viser fly/helikopter og fartøy ved Kvernberget, Kristiansund og Nordmøre. Behold eksisterende repo og nettadresse.
+Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkradar / Flyradar KSU. Tjenesten viser trafikk, vær og lokale hendelser, med Kristiansund som fast kartanker. Behold eksisterende repo og nettadresse.
+
+**Gjeldende checkpoint 03.12.2026:** Se [Driftskontroll](docs/DRIFTSKONTROLL.md) for lyn, vann, strøm, 25/50 NM-regler og feilrettingen ved tom flyliste. Bruker har bekreftet at siden fungerer igjen etter feilrettingen. Eldre status nedenfor er historisk der den er erstattet.
 
 ## Viktige lenker
 
