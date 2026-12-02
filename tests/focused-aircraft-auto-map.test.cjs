@@ -5,12 +5,17 @@ const vm=require('node:vm');
 const path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
 const start=src.indexOf('function fitMap(list,s){');
-const end=src.indexOf('// Brukerens zoom og panorering',start);
+const end=src.indexOf('// User map gestures',start);
 assert.ok(start>0&&end>start);
 const code=src.slice(start,end);
-function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5}={}){
+const candidateStart=src.indexOf('function smartMapCandidate(list)');
+const candidateEnd=src.indexOf('// Limited secondary interest',candidateStart);
+assert.ok(candidateStart>0&&candidateEnd>candidateStart);
+const policy=src.match(/const LOCAL_FOCUS_NM=25, MAX_AIRCRAFT_FOCUS_NM=50;[\s\S]*?function localFocusRank\(rank,d\)\{[^\n]+\}/)?.[0];
+assert.ok(policy);
+function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5,cityDistance=distanceNm,localEvent=false}={}){
  const now=Date.now();
- const chosen={hex:'a1',lat:offscreen?64.5:63.11,lon:offscreen?10:7.8,signalLost:lost};
+ const chosen={hex:'a1',lat:offscreen?64.5:63.11,lon:offscreen?10:7.8,signalLost:lost,d:distanceNm,cityDistance,alt:2000,gs:180};
  const changes={extended:[],fit:[],fly:[]};
  class Bounds {
   constructor(points){this.points=points.map(p=>[Number(p[0]),Number(p[1])]);}
@@ -39,7 +44,18 @@ function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5}={}){
   manualMapUntil:manual?now+60000:0,
   smartMapTarget:{key:'normal',rank:0},smartMapChangedAt:0,
   smartMapLastTrafficAt:0,smartMapLastMoveAt:0,
-  smartMapCandidate:()=>[],idleAircraftGlimpse:()=>null,
+  cameraPopupOpen:false,manualGestureActive:false,focusPoliceNotice:()=>false,
+  overflightIntroUntil:0,overflightLocalReturnUntil:0,harbourMovementEvent:null,
+  mapTrafficLayerEnabled:key=>key==='aircraft',vessels:[],
+  thunderCandidate:()=>localEvent?{key:'thunder:local',rank:3.4,d:12,points:[[63.25,7.9],[63.11,7.8]],maxZoom:12}:null,
+  waterNoticeCandidate:()=>null,passingFocusHistory:new Map(),
+  kristiansundPoint:()=>[63.11,7.8],thunderDistance:()=>cityDistance*1.852,
+  smartPlaneIdentity:p=>'fly:'+p.hex,smartGroundStillSince:new Map(),
+  ksuFlightInfo:()=>({direction:'Ankomst KSU'}),confirmedKsuArrival:()=>true,ksuApproachContext:()=>null,
+  getTrackDeg:()=>180,bearingBetween:()=>180,angleDiff:()=>0,
+  ksuMovementStatus:()=>({label:'Nærmer seg KSU'}),specialFlightCategory:()=>null,isGroundOrTaxi:()=>false,
+  movingHarborVessel:()=>null,rankAircraftMapFocus:()=>5,
+  idleAircraftGlimpse:()=>null,
   idleGlimpseSince:null,SMART_MAP_RETURN_DELAY_MS:15000,
   SMART_MAP_HOLD_MS:30000,SMART_MAP_MOVE_COOLDOWN_MS:15000,
   planeKey:p=>p.hex,areaBounds:()=>new Bounds([[63,7.6],[63.2,8]]),
@@ -47,35 +63,54 @@ function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5}={}){
  });
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../map/focus-target.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../map/focus-motion-decision.js'),'utf8'),ctx);
+ vm.runInContext(policy,ctx);
+ vm.runInContext(src.slice(candidateStart,candidateEnd),ctx);
  vm.runInContext(code,ctx);
  return {ctx,chosen,changes};
 }
-test('a selected aircraft 51.5 NM from KSU remains in the automatic map framing',()=>{
+test('a selected aircraft at 51.5 NM cannot widen the automatic map',()=>{
  const {ctx,chosen,changes}=setup();
+ assert.equal(ctx.smartMapCandidate([chosen]).length,0);
  ctx.fitMap([chosen],{});
- assert.equal(changes.extended.length,1);
- assert.equal(changes.extended[0][0],chosen.lat);
+ assert.equal(changes.extended.length,0);
  assert.equal(changes.fit.length,1);
+ assert.equal(changes.fit[0].bounds.contains([chosen.lat,chosen.lon]),false);
 });
-test('does not widen bounds for aircraft already on screen or without current signal',()=>{
- for(const options of [{offscreen:false},{lost:true}]){
-  const {ctx,chosen,changes}=setup(options);
-  ctx.fitMap([chosen],{});
-  assert.equal(changes.extended.length,0);
+test('the 50 NM boundary admits an eligible aircraft, but rejects targets just outside it',()=>{
+ for(const distanceNm of [49.9,50,50.1]){
+  const {ctx,chosen}=setup({distanceNm});
+  assert.equal(ctx.smartMapCandidate([chosen]).length,distanceNm<=50?1:0);
  }
+ const {ctx,chosen}=setup({distanceNm:49,cityDistance:51});
+ assert.equal(ctx.smartMapCandidate([chosen]).length,0);
 });
-test('aircraft beyond the 100 NM focus limit do not widen the local map',()=>{
- const {ctx,chosen,changes}=setup({distanceNm:100.1});
+test('local thunder wins over an otherwise higher-ranked 40 NM arrival',()=>{
+ const {ctx,chosen,changes}=setup({distanceNm:40,localEvent:true});
  ctx.fitMap([chosen],{});
- assert.equal(changes.extended.length,0);
+ assert.equal(ctx.smartMapTarget.key,'thunder:local');
+ assert.equal(changes.fit[0].bounds.contains([chosen.lat,chosen.lon]),false);
+ assert.equal(changes.fit[0].bounds.contains([63.11,7.8]),true);
 });
-test('manual zoom or pan pauses automatic reframing for two minutes',()=>{
- const {ctx,chosen,changes}=setup({manual:true});
+test('eligible local arrival retains Kristiansund and its own position in the bounds',()=>{
+ const {ctx,chosen,changes}=setup({distanceNm:15});
  ctx.fitMap([chosen],{});
- assert.equal(changes.extended.length,0);
+ assert.equal(ctx.smartMapTarget.key,'fly:a1');
+ assert.equal(changes.fit[0].bounds.contains([chosen.lat,chosen.lon]),true);
+ assert.equal(changes.fit[0].bounds.contains([63.11,7.8]),true);
+});
+test('lost aircraft cannot claim focus',()=>{
+ const {ctx,chosen}=setup({distanceNm:10,lost:true});
+ assert.equal(ctx.smartMapCandidate([chosen]).length,0);
+});
+test('manual zoom or pan pauses automatic reframing',()=>{
+ const {ctx,chosen,changes}=setup({manual:true,distanceNm:10});
+ ctx.fitMap([chosen],{});
  assert.equal(changes.fit.length+changes.fly.length,0);
 });
-test('map button and obsolete CSS are fully removed',()=>{
+test('route-wide intro is no longer invoked automatically',()=>{
+ assert.equal((src.match(/showOverflightRouteIntro\(/g)||[]).length,1);
+});
+test('obsolete map button remains removed',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  assert.doesNotMatch(src,/show-aircraft-on-map/);
  assert.doesNotMatch(src,/updateShowAircraftOnMapButton/);
