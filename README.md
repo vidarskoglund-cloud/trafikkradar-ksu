@@ -1,6 +1,8 @@
-# Flyradar KSU
+# Kristiansund Live
 
-Kart for fly- og helikoptertrafikk rundt Kristiansund/Kvernberget, med AIS-båtsporing ved Kristiansund havn.
+Lokal situasjonsoversikt for Kristiansund og omegn: fly, helikopter, AIS-fartøy, rutetider, veitrafikk, politihendelser, vær, lyn og kommunale vannmeldinger. Strømbrudd er under utredning, ikke en aktiv datakilde.
+
+Tidligere navn: Flyradar KSU / Kristiansund Trafikkradar. Eksisterende nettadresse og tekniske identifikatorer beholdes.
 
 **Nettside:** https://vidarskoglund-cloud.github.io/trafikkradar-ksu/
 
