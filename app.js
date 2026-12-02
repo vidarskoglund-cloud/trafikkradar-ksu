@@ -47,6 +47,84 @@ localPhotoLayer.addTo(map);
 let localPhotoRecords=[];
 // Local photo map markers disabled; vessel and aircraft photos remain unchanged.
 
+// MET warning polygons and observed lightning are separate data types.
+const thunderLayer=L.layerGroup().addTo(map);
+let thunderStrikes=[],thunderWarnings=[],thunderLoadedAt=0,thunderPending=false;
+let thunderFocusUntil=0,thunderLastFocus=0,thunderFocusPoints=[];
+const thunderUrl='https://flyradar-ksu.vidar-skoglund.workers.dev/thunder';
+function thunderAge(row,now=Date.now()){return (now-Date.parse(row.time))/60000;}
+function thunderDistance(lat,lon){return map.distance(kristiansundPoint(),[lat,lon])/1000;}
+function thunderNotice(text){
+ const el=document.getElementById('thunder-feed-status');if(el)el.textContent=text;
+}
+function drawThunder(){
+ thunderLayer.clearLayers();
+ const now=Date.now();
+ if(now-thunderLoadedAt>15*60000)return;
+ for(const f of thunderWarnings){
+  const p=f.properties||{};if(!(Date.parse(p.end)>now))continue;
+  const color=({yellow:'#c49000',orange:'#e36b16',red:'#d52937'})[p.level]||'#c49000';
+  try{
+   const note=document.createElement('div');
+   note.textContent='MET farevarsel – '+p.title+' · '+p.area+' · '+new Date(p.start).toLocaleString('no-NO')+' – '+new Date(p.end).toLocaleString('no-NO')+' (ikke et observert lynnedslag)';
+   L.geoJSON(f,{style:{color,weight:2,fillColor:color,fillOpacity:0.13,dashArray:'6 4'}}).bindPopup(note).addTo(thunderLayer);
+  }catch(_){}
+ }
+ for(const row of thunderStrikes){
+  const age=thunderAge(row,now);if(!(age>=-1&&age<=60))continue;
+  const color=age<=5?'#dc2626':age<=15?'#f97316':age<=30?'#eab308':'#9ca3af';
+  const icon=L.divIcon({className:'thunder-strike-marker',html:'<span style="font-size:22px;line-height:24px;color:'+color+';text-shadow:0 0 2px #222">ϟ</span>',iconSize:[24,24],iconAnchor:[12,12]});
+  const popup=document.createElement('div');
+  popup.textContent='Observert lyn · MET Frost · '+new Date(row.time).toLocaleTimeString('no-NO')+' · '+thunderDistance(row.lat,row.lon).toFixed(1)+' km fra Kristiansund'+(Number.isFinite(row.ka)?' · '+row.ka+' kA':'');
+  L.marker([row.lat,row.lon],{icon}).bindPopup(popup).addTo(thunderLayer);
+ }
+}
+async function refreshThunder(){
+ if(thunderPending)return;thunderPending=true;
+ try{
+  const response=await fetch(thunderUrl,{signal:AbortSignal.timeout(22000)});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const data=await response.json();if(!data.ok)throw Error('Invalid thunder feed');
+  thunderLoadedAt=Date.now();
+  thunderWarnings=data.warnings?.state==='ok'&&Array.isArray(data.warnings.features)?data.warnings.features:[];
+  thunderStrikes=data.lightning?.state==='ok'&&Array.isArray(data.lightning.strikes)?data.lightning.strikes.filter(r=>Number.isFinite(r.lat)&&Number.isFinite(r.lon)&&Number.isFinite(Date.parse(r.time))&&thunderDistance(r.lat,r.lon)<=150):[];
+  const warningStatus=data.warnings?.state==='ok'?thunderWarnings.length+' farevarsler':'Farevarsler utilgjengelige';
+  const strikeStatus=data.lightning?.state==='ok'?thunderStrikes.length+' lyn siste time':data.lightning?.state==='not_configured'?'Lynobservasjoner ikke aktivert':'Lynobservasjoner utilgjengelige';
+  thunderNotice(warningStatus+' · '+strikeStatus);
+  drawThunder();
+ }catch(_){
+  thunderNotice('Lyn og torden: datakilde utilgjengelig');
+  thunderStrikes=[];thunderWarnings=[];thunderLayer.clearLayers();thunderFocusUntil=0;
+ }finally{thunderPending=false;}
+}
+function thunderCandidate(now){
+ if(!mapTrafficLayerEnabled('thunder')||now-thunderLoadedAt>15*60000){thunderFocusUntil=0;return null;}
+ const nearby=thunderStrikes.filter(r=>thunderAge(r,now)>=-1&&thunderAge(r,now)<=15&&thunderDistance(r.lat,r.lon)<=75);
+ const points=nearby.map(r=>[r.lat,r.lon]);
+ // An official active warning is an area, never represented as a strike.
+ if(!points.length){
+  for(const f of thunderWarnings){
+   const p=f.properties||{};if(!(Date.parse(p.start)<=now&&Date.parse(p.end)>now))continue;
+   try{
+    const bounds=L.geoJSON(f).getBounds();
+    if(!bounds.isValid())continue;
+    const city=kristiansundPoint(),nearest=[Math.max(bounds.getSouth(),Math.min(city[0],bounds.getNorth())),Math.max(bounds.getWest(),Math.min(city[1],bounds.getEast()))];
+    if(thunderDistance(...nearest)>75)continue;
+    // Frame only the nearby part of very large warning areas.
+    points.push([Math.max(bounds.getSouth(),city[0]-.67),Math.max(bounds.getWest(),city[1]-1.48)],[Math.min(bounds.getNorth(),city[0]+.67),Math.min(bounds.getEast(),city[1]+1.48)]);
+   }catch(_){}
+  }
+ }
+ if(!points.length){thunderFocusUntil=0;return null;}
+ if(now>=thunderFocusUntil){
+  if(now-thunderLastFocus<120000)return null;
+  thunderLastFocus=now;thunderFocusUntil=now+30000;thunderFocusPoints=points;
+ }
+ return {key:'thunder:local',rank:3.4,d:0,points:[...thunderFocusPoints,kristiansundPoint()],maxZoom:12};
+}
+setTimeout(refreshThunder,3000);
+setInterval(refreshThunder,60000);
+
 const aquacultureLayer=L.layerGroup().addTo(map);
 let aquacultureRows=[],aquacultureLoadedAt=0,aquaculturePending=false;
 const aquacultureSource="https://gis.fiskeridir.no/server/rest/services/FiskeridirWFS/MapServer/0/query";
@@ -1718,6 +1796,7 @@ const SMART_MAP_MOVE_COOLDOWN_MS=12000;
 function mapFocusStatusText(now=Date.now()){
   if(now<manualMapUntil)return 'Kartvisning valgt manuelt';
   const key=String(smartMapTarget?.key||'');
+  if(key.startsWith('thunder:'))return 'Viser lyn og torden ved Kristiansund';
   if(key.startsWith('bat:')){
     const id=key.slice(4);
     const vessel=vessels.find(v=>vesselKey(v)===id);
@@ -1983,6 +2062,11 @@ function fitMap(list,s){
       points:[[lat-0.002,lon-0.004],[lat+0.002,lon+0.004]],
       maxZoom:16,harbourDeparture:true,closeHarbour:true});
    }
+  }
+  // Preserve higher-priority aircraft and police focus; give local thunder a short turn.
+  if(!candidates.some(x=>x.rank>=3.5)){
+    const thunder=thunderCandidate(now);
+    if(thunder)candidates.unshift(thunder);
   }
   const best=candidates[0]||null;
   // Local aircraft and important vessel operations take priority. During
@@ -4861,4 +4945,4 @@ window.KsuPhotoCandidates=function(){
  return {at:Date.now(),items};
 };
 
-;(()=>{const layers={aircraft:[layer,routeLayer,trackLayer],vessels:[vesselLayer,vesselGuideLayer],photos:[localPhotoLayer],cameras:[harborCameraLayer],aquaculture:[aquacultureLayer],traffic:[trafficNoticeLayer],police:[policeNoticeLayer]};for(const [key,groups] of Object.entries(layers)){const input=document.getElementById('map-layer-'+key);if(!input)continue;try{input.checked=localStorage.getItem('ksu-map-layer-'+key)!=='off';}catch(e){}function apply(){for(const group of groups){if(input.checked){if(!map.hasLayer(group))group.addTo(map);}else if(map.hasLayer(group))map.removeLayer(group);}}input.addEventListener('change',()=>{apply();try{localStorage.setItem('ksu-map-layer-'+key,input.checked?'on':'off');}catch(e){}if(key==='aircraft'||key==='vessels'){if(autoMapTransition){map.stop();autoMapTransition=false;}overflightIntroUntil=0;smartMapTarget={key:'normal',rank:0};smartMapLastTrafficAt=0;smartMapLastMoveAt=0;fitMap(planes,settings());}});apply();}})();
+;(()=>{const layers={aircraft:[layer,routeLayer,trackLayer],vessels:[vesselLayer,vesselGuideLayer],thunder:[thunderLayer],cameras:[harborCameraLayer],aquaculture:[aquacultureLayer],traffic:[trafficNoticeLayer],police:[policeNoticeLayer]};for(const [key,groups] of Object.entries(layers)){const input=document.getElementById('map-layer-'+key);if(!input)continue;try{input.checked=localStorage.getItem('ksu-map-layer-'+key)!=='off';}catch(e){}function apply(){for(const group of groups){if(input.checked){if(!map.hasLayer(group))group.addTo(map);}else if(map.hasLayer(group))map.removeLayer(group);}}input.addEventListener('change',()=>{apply();try{localStorage.setItem('ksu-map-layer-'+key,input.checked?'on':'off');}catch(e){}if(key==='aircraft'||key==='vessels'){if(autoMapTransition){map.stop();autoMapTransition=false;}overflightIntroUntil=0;smartMapTarget={key:'normal',rank:0};smartMapLastTrafficAt=0;smartMapLastMoveAt=0;fitMap(planes,settings());}});apply();}})();
