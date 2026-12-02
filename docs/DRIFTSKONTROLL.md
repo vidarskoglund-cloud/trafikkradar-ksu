@@ -119,3 +119,16 @@ Kommunens testartikkel: https://www.kristiansund.kommune.no/aktuelt/oppdatering-
 4. Historikk: lokale kameraikoner fjernet (b31bc5e, 7cd991b). Bildefiler beholdt. LN-OQU-galleri har åtte registrerte WebP-filer; nye fartøybilder ble ikke publisert. Separat oppgave.
 
 **Arbeidsform:** Oppdater denne loggen og systemoppsettet ved vesentlige endringer, med commit, faktisk API-respons, teststatus, forbehold og neste konkrete steg. Ingen private nøkler i GitHub. Dette er prosjektets tekniske dokumentasjon, ikke en separat arkivering i privat Google Drive.
+
+
+## Ny automatisk kartprioritering – 02.12.2026
+
+Brukerbeslutning: Kristiansund skal være kartets faste holdepunkt. Hendelser innen 25 NM prioriteres, og fly utenfor 50 NM skal ikke utløse automatisk utzooming. Dette erstatter tidligere krav om å inkludere valgt fly inntil 100 NM og eldre automatisk fjern-/rutevisning.
+
+- `app.js` (2ad83a0): lokal prioritet innen 25 NM fra sentrum, flygrense 50 NM fra både KSU og sentrum. Fly mellom 25 og 50 NM er sekundære. Lokal politihendelse, lyn, vann og havnebevegelse kan få fokus; bysentrum inkluderes i automatisk utsnitt også ved finale/taksing og havnefokus. Lynobservasjoner utenfor lokalgrensen er fortsatt synlige i kartlaget. Ruteoversikt utløser ikke lenger automatisk zoom til andre flyplasser.
+- Manuell kartstyring med eksisterende pause beholdes. Fjernsporing, datakilder, kartlag og ruteinformasjon beholdes; dette er ikke endring av API-budsjett eller dekningsområde.
+- `index.html` (d64a803): cacheversjon `20261202-local-focus25`.
+- `tests/focused-aircraft-auto-map.test.cjs` (7c23ea4): erstatter foreldet 100 NM-krav med grensekontroll 49,9/50/50,1 NM, lokal lynhendelse mot 40 NM-ankomst, byanker, mistet signal og manuell kontroll. Nye testresultater ennå ikke verifisert.
+- Forrige testkjøring 46988350827: 70 bestått, 39 feilet av 109, herunder alle syv Kystekspressen/AIS-registertester bestått etter 2e9c818. CPU-testoppsett oppdatert i 21f9d17, resultat gjenstår å kontrollere. Eldre regresjonsfeil må fortsatt gjennomgås.
+
+Neste: verifiser Pages-deploy og de nye karttestene, deretter faktisk kartvisning ved lokal hendelse, lokal innflyging og fly >50 NM. Strømfeed avventer avklart tilgang. Ikke endre Worker for denne kartoppgaven.
