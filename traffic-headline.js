@@ -32,19 +32,37 @@ function roadHeadlines(){
  }
  return out.slice(0,3);
 }
+let waterNotices=[],waterCheckedAt=0;
+async function refreshWaterNotices(){
+ try{
+  const r=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices',{signal:AbortSignal.timeout(20000)});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const data=await r.json();
+  if(!data.ok||!Array.isArray(data.notices))throw Error('Invalid feed');
+  waterNotices=data.notices.filter(n=>typeof n.title==='string'&&typeof n.url==='string'&&n.url.startsWith('https://www.kristiansund.kommune.no/aktuelt/')).slice(0,2);
+  waterCheckedAt=Date.now();
+ }catch(_){waterNotices=[];waterCheckedAt=0;}
+}
+function waterHeadlines(){
+ if(Date.now()-waterCheckedAt>600000)return [];
+ return waterNotices.map(n=>({level:4,category:'VANN OG AVLØP',message:n.title,detail:'Kristiansund kommune · les originalmelding for gjeldende status',url:n.url}));
+}
+refreshWaterNotices();
+setInterval(refreshWaterNotices,300000);
 function collect(){
  const live=typeof window.KsuHeadlineData==='function'?window.KsuHeadlineData():[];
  const police=window.KsuPoliceStatus?.headlines?.()||[];
- const items=[...roadHeadlines(),...police,...(Array.isArray(live)?live:[])];
+ const items=[...waterHeadlines(),...roadHeadlines(),...police,...(Array.isArray(live)?live:[])];
  return items.length?items.sort((a,b)=>a.level-b.level):[fallback];
 }
 function show(x){
- const key=x.category+'|'+x.message;
+ const key=x.category+'|'+x.message+'|'+x.detail+'|'+(x.url||'');
  if(key===activeKey)return;
  activeKey=key;
  banner.dataset.kind=x.category;
  tag.textContent=short(x.category,22);
- title.textContent=short(x.message,92);
+ title.replaceChildren();
+ if(x.url){const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=short(x.message,92);a.style.color='inherit';a.style.textDecoration='underline';title.append(a);}else title.textContent=short(x.message,92);
  note.textContent=short(x.detail,115);
 }
 function publishRoadNews(){
