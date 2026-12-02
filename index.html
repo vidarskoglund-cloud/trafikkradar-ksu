@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#08111f">
 <meta name="trafikkradar-build" content="__TRAFIKKRADAR_BUILD__">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Trafikkradar KSU">
-<meta name="application-name" content="Kristiansund Trafikkradar">
-<meta name="description" content="Kristiansund Trafikkradar – fly, skip, rutetider og trafikk i Kristiansund og på Nordmøre">
+<meta name="apple-mobile-web-app-title" content="Kristiansund Live">
+<meta name="application-name" content="Kristiansund Live">
+<meta name="description" content="Kristiansund Live – trafikk, vær og hendelser i Kristiansund og omegn">
 <link rel="icon" href="trafikkradar-icon.svg?v=1" type="image/svg+xml">
-<link rel="manifest" href="manifest.webmanifest?v=3">
+<link rel="manifest" href="manifest.webmanifest?v=4">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<title>Kristiansund Trafikkradar</title>
+<title>Kristiansund Live</title>
 <style>
 :root{--bg:#08111f;--p:#0f1b2d;--line:#203753;--t:#f4f7fb;--m:#8fa4bb;--a:#6ee7ff}
 *{box-sizing:border-box}html,body{min-height:100%}body{margin:0;background:var(--bg);color:var(--t);font-family:system-ui,-apple-system,sans-serif}
@@ -1940,7 +1940,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 </style>
 </head>
 <body>
-<header><div><h1>Kristiansund Trafikkradar</h1><div class="muted">Trafikk og transport i Kristiansund og omegn</div></div><div id="traffic-headline" class="traffic-headline" aria-label="Aktuell trafikkinformasjon"><div class="traffic-headline-content"><div id="traffic-headline-tag" class="traffic-headline-tag">OVERSIKT</div><div id="traffic-headline-title" class="traffic-headline-title">Trafikkbildet oppdateres automatisk</div><div id="traffic-headline-note" class="traffic-headline-note">Fly, fartøy og vegtrafikk</div></div></div><div style="text-align:right"><div id="status" class="muted">Starter…</div><div id="adsb-source-label" class="muted" style="font-size:10px;max-width:350px;margin-top:3px">Flydata: kontrollerer kilder…</div></div></header>
+<header><div><h1>Kristiansund Live</h1><div class="muted">Trafikk, vær og hendelser i Kristiansund og omegn</div></div><div id="traffic-headline" class="traffic-headline" aria-label="Aktuell trafikkinformasjon"><div class="traffic-headline-content"><div id="traffic-headline-tag" class="traffic-headline-tag">OVERSIKT</div><div id="traffic-headline-title" class="traffic-headline-title">Trafikkbildet oppdateres automatisk</div><div id="traffic-headline-note" class="traffic-headline-note">Fly, fartøy og vegtrafikk</div></div></div><div style="text-align:right"><div id="status" class="muted">Starter…</div><div id="adsb-source-label" class="muted" style="font-size:10px;max-width:350px;margin-top:3px">Flydata: kontrollerer kilder…</div></div></header>
 <main>
 
 
@@ -1952,7 +1952,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <div class="grid"><div><span>HØYDE</span><b id="halt">–</b></div><div><span>FART</span><b id="hspd">–</b></div><div><span>KURS</span><b id="htrk">–</b></div><div><span>VERTIKAL</span><b id="hvr">–</b></div></div></section>
 <div id="map"><button id="mobile-radar-toggle" type="button" aria-pressed="false">Fullskjerm</button><div id="proximity-alert" role="status" aria-live="polite" aria-atomic="true" hidden></div></div>
 <div class="fullscreen-strip">
-  <div class="fs-brand"><b>Kristiansund Trafikkradar</b><span id="fs-status">–</span></div>
+  <div class="fs-brand"><b>Kristiansund Live</b><span id="fs-status">–</span></div>
   <div><b id="fs-count">0</b><span>innen 50 NM</span></div>
   <div><b id="fs-closest">–</b><span>nærmeste med signal</span></div>
   <div><b id="fs-updated">–</b><span>oppdatert</span></div>
