@@ -2806,7 +2806,7 @@ async function rescueAdsbFi(s){
   fiRescueDirectOk=false;
   const errors=[];
   for(const server of fiServers){
-    if(Date.now()<server.retry){errors.push(server.name+': venter');continue;}
+    if(Date.now()<server.retry){errors.push(server.name+': '+(server.lastError||'venter')+' (venter til '+new Date(server.retry).toLocaleTimeString('no-NO')+')');continue;}
     try{
       const response=await fetch(server.url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
       if(!response.ok){server.retry=Date.now()+([400,401,403,404,429].includes(response.status)?(response.status===429?600000:300000):120000);throw new Error('HTTP '+response.status);}
@@ -2820,11 +2820,12 @@ async function rescueAdsbFi(s){
       fiRescueError='';
       fiRescueRetryAfter=0;
       fiRescueDirectOk=true;
-      server.retry=0;
+      server.retry=0;server.lastError='';
       return aircraft;
     }catch(error){
       if(server.retry<=Date.now())server.retry=Date.now()+120000;
-      errors.push(server.name+': '+String(error?.message||error));
+      server.lastError=String(error?.message||error);
+      errors.push(server.name+': '+server.lastError);
     }
   }
   fiRescueServer='';
@@ -4417,10 +4418,12 @@ async function refresh(){
   $('status').textContent='Henter…';$('status').className='muted';
   home.setLatLng([s.lat,s.lon]);
   updateRangeRings(s);
+  let phase='datakilde';
   try{
     // Browser-only diagnostic: do not request aircraft from Cloudflare or other providers.
     const direct=await rescueAdsbFi(s);
     if(!Array.isArray(direct))throw new Error('Direkte adsb.fi v3 feilet: '+(fiRescueError||'venter på nytt forsøk'));
+    phase='behandling';
     const merged=direct.map(a=>({...a,_source:'adsb.fi v3 ('+fiRescueServer+')'}));
     const sharedTracks=await readSharedTracks();
     sourceState.adsb='ikke brukt';
@@ -4451,13 +4454,26 @@ async function refresh(){
     if(proximityCrossings(planes).length)playProximityTone();
     renderProximityAlert(planes);
     document.body.dataset.liveSource='direct';
+    phase='kartvisning';
     render(true);
+    phase='ruteoppfølging';
     // The explicit 25 NM pilot runs one FREE lookup per flight/day, no paid fallback.
     queueAutomaticKsuRouteLookup(planes);
     queueOverflightRouteLookup();
     queueMissedRouteRetry();
     void runFreeRoutePilot25(planes);
   }catch(e){
+    const detail=String(e?.message||e);
+    console.error('Flyradar refresh: '+phase,e);
+    recordAdminStatus('flydata-feil',{phase,error:detail,source:fiRescueServer||null});
+    if(phase!=='datakilde'){
+      // A rendering or route error must not invalidate a successful data fetch.
+      sourceState.fi='OK';updateAdsbSourceLabel('direct');
+      document.body.dataset.liveSource='render-error';
+      $('status').textContent='Flydata mottatt – feil i '+phase+': '+detail;
+      $('status').className='err';
+      return;
+    }
     if($('proximity-alert'))$('proximity-alert').hidden=true;
     sourceState.fi='feil';
     updateAdsbSourceLabel('direct');
@@ -4467,9 +4483,10 @@ async function refresh(){
       $('status').textContent=`${localCount} fly innen 50 NM · viser sist kjente data`;
       $('status').className='muted';
       document.body.dataset.liveSource='stale';
-      render(false);
+      try{render(false);}catch(renderError){console.error('Visning av sist kjente flydata feilet',renderError);}
       return;
     }
+    document.body.dataset.liveSource='unavailable';
     $('status').textContent='Flydata feilet: '+(fiRescueError||e.message);$('status').className='err';
     $('cards').innerHTML='<div class="card">Kunne ikke hente live-data. Kontroller nettverk eller prøv Oppdater igjen.</div>';
   }
@@ -4859,8 +4876,11 @@ function animateAircraftMotion(frameAt){
 function nextRefreshMs(){ return 5000; } // Aircraft snapshot every 5 seconds; vessel polling unchanged.
 async function adaptiveRefresh(){
   if(refreshTimer)clearTimeout(refreshTimer);
-  await refresh();
-  refreshTimer=setTimeout(adaptiveRefresh,nextRefreshMs());
+  try{await refresh();}catch(error){
+    console.error('Flyradar oppdateringsfeil',error);
+    recordAdminStatus('oppdateringsfeil',{error:String(error?.message||error)});
+    if($('status')){$('status').textContent='Oppdateringsfeil: '+String(error?.message||error);$('status').className='err';}
+  }finally{refreshTimer=setTimeout(adaptiveRefresh,nextRefreshMs());}
 }
 setInterval(renderAvinor,30000);
 loadAvinor();loadOffshore();loadVessels();adaptiveRefresh();setInterval(loadAvinor,600000);setInterval(loadVessels,30000);requestAnimationFrame(animateAircraftMotion);
