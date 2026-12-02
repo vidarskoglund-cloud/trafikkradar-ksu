@@ -132,3 +132,12 @@ Brukerbeslutning: Kristiansund skal være kartets faste holdepunkt. Hendelser in
 - Forrige testkjøring 46988350827: 70 bestått, 39 feilet av 109, herunder alle syv Kystekspressen/AIS-registertester bestått etter 2e9c818. CPU-testoppsett oppdatert i 21f9d17, resultat gjenstår å kontrollere. Eldre regresjonsfeil må fortsatt gjennomgås.
 
 Neste: verifiser Pages-deploy og de nye karttestene, deretter faktisk kartvisning ved lokal hendelse, lokal innflyging og fly >50 NM. Strømfeed avventer avklart tilgang. Ikke endre Worker for denne kartoppgaven.
+
+
+### 02.12.2026 kl. 23:55 – tom flyliste / feilaktig kildefeil
+
+- Brukers skjermbilde viser 0 fly, 74 AIS-fartøy, synlig vannmarkør i sentrum og Safari-feil `Flydata feilet: null is not an object (evaluating 'p.lat')`. Dette er ikke bevis på nedetid hos flydataserverne.
+- Konkret kodefeil: `queueOverflightRouteLookup()` kaller `isHighOverflight(selected)` også når `selected=null`. Sistnevnte kaller `ksuDistanceNm(p)` før null-kontroll. Tom flyliste kan derfor feilaktig rapporteres som datakildefeil.
+- e7a025b: skiller datakilde, behandling, kartvisning og ruteoppfølging; beholder opprinnelig serverfeil under retry-pause; planlegger neste oppdatering i finally. bf3f414: null-sikret avstandsfunksjon, overflight-kø og filtrering av ugyldige posisjonsrader. 0502cb9: cacheversjon. 9a2fe3a: regresjonstest for tomt valg.
+- Tidligere karttestkjøring 46989292426: 82/117 bestått, 35 feilet; alle nye 25/50 NM-karttester bestod. Pages publisert. Ny feilretting må fortsatt verifiseres i CI og på brukerens enhet.
+- Vannmarkør er nå brukerobservert. Dette bekrefter plasseringens visning, ikke aktiv kokeanbefaling.
