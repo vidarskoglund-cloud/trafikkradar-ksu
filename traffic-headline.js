@@ -58,7 +58,10 @@ function collect(){
 }
 // Reuse existing snapshots: no extra requests for the overview.
 const localList=document.getElementById('local-event-list');
-let localListKey='';
+const localMore=document.getElementById('local-events-more');
+const localSourceStatus=document.getElementById('local-source-status');
+let localListKey='',showAllLocal=false;
+localMore?.addEventListener('click',()=>{showAllLocal=!showAllLocal;renderLocalEvents();});
 function renderLocalEvents(){
  if(!localList)return;
  const police=window.KsuPoliceStatus?.localEvents?.();
@@ -69,8 +72,9 @@ function renderLocalEvents(){
  const thunder=window.KsuThunderStatus?.();
  const items=[...(alerts?.items||[]),...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather].sort((a,b)=>a.level-b.level);
  const unavailable=[!police?.available?'Politiloggen':null,(!road||road.stale)?'Veitrafikk':null,Date.now()-waterCheckedAt>600000?'Vannmeldinger':null,!alerts?.available?'MET farevarsler':null,!thunder?.lightning?'Lynobservasjoner':null].filter(Boolean);
- const limited=road&&!road.complete?'Veitrafikk: delvis datasett.':null;
- const shown=items.slice(0,6);
+ const limited=[road&&!road.complete?'Veitrafikk':null,police?.available&&police.partial?'Politiloggen':null].filter(Boolean);
+ const shown=showAllLocal?items:items.slice(0,4);
+ if(localMore){localMore.hidden=items.length<=4;localMore.setAttribute('aria-expanded',String(showAllLocal));localMore.textContent=showAllLocal?'Vis færre':'Vis alle '+items.length+' meldinger';}
  const key=JSON.stringify([shown,unavailable,limited]);
  if(key===localListKey)return;
  localListKey=key;localList.replaceChildren();
@@ -88,11 +92,12 @@ function renderLocalEvents(){
   const detail=document.createElement('div');detail.className='live-event-detail';detail.textContent=x.detail||'';
   content.append(label,heading,detail);row.append(dot,content);localList.append(row);
  }
- if(!shown.length||unavailable.length||limited||items.length>shown.length){
+ if(!shown.length){
   const info=document.createElement('div');info.className='live-event-empty';
-  info.textContent=[!shown.length?'Ingen meldinger å vise fra mottatte kilder.':null,unavailable.length?'Ikke bekreftet oppdatert: '+unavailable.join(', ')+'.':null,limited,items.length>shown.length?'Flere meldinger i kildeoversiktene nedenfor.':null].filter(Boolean).join(' ');
+  info.textContent='Ingen meldinger å vise fra mottatte kilder.';
   localList.append(info);
  }
+ if(localSourceStatus)localSourceStatus.textContent=[unavailable.length?'Ikke bekreftet oppdatert: '+unavailable.join(', ')+'.':null,limited.length?'Delvis datasett: '+limited.join(', ')+'.':null].filter(Boolean).join(' ');
 }
 function show(x){
  const key=x.category+'|'+x.message+'|'+x.detail+'|'+(x.url||'');
