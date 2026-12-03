@@ -51,3 +51,38 @@ test('traffic status differentiates available, stale and render errors',()=>{
  doc.body.dataset.liveSource='render-error';assert.equal(win.KsuTrafficHealth().aircraft,'limited');
  doc.body.dataset.liveSource='stale';assert.equal(win.KsuTrafficHealth().aircraft,'limited');
 });
+
+test('reported boil-water advice and red warnings recur without excluding ordinary headlines',()=>{
+ const a=headline.indexOf('function chooseHeadline('),b=headline.indexOf('function cycle()',a);
+ assert.ok(a>=0&&b>a);
+ const choose=new Function(headline.slice(a,b)+';return chooseHeadline')();
+ const water={priorityWater:true,message:'Kokeanbefaling'},red={severity:'red'},road={category:'VEGARBEID'},fly={category:'FLY'};
+ const items=[red,water,road,fly];
+ assert.deepEqual([0,1,2,3,4,5,6,7].map(i=>choose(items,i*12000)),[red,road,water,fly,red,road,water,fly]);
+ assert.equal(choose([road,fly],12000),fly);
+ assert.equal(choose([water],12000),water);
+ assert.match(headline,/priorityWater:n\.incident_status==='boil_advisory_reported'/);
+ assert.match(headline,/show\(chooseHeadline\(items,now\)\)/);
+});
+test('footer sources are accessible in a native disclosure and map attribution stays visible',()=>{
+ const footer=html.slice(html.indexOf('<footer aria-label='),html.indexOf('</footer>'));
+ const sources=footer.match(/<details class="live-footer-sources"><summary>Datakilder og kreditering<\/summary>([\s\S]*?)<\/details>/);
+ assert.ok(sources);
+ for(const name of ['adsb.fi','Kystverket AIS','Meteorologisk institutt','Politiloggen','Leaflet','Open-Meteo'])assert.ok(sources[1].includes(name),name);
+ const visible=footer.slice(footer.indexOf('</details>'));
+ assert.match(visible,/openstreetmap\.org\/copyright/);
+ assert.match(visible,/href="admin.html"/);
+ assert.match(visible,/class="atc-link"/);
+ assert.match(html,/\.live-footer-sources summary:focus-visible/);
+});
+test('desktop compact overview preserves readable event and weather contents',()=>{
+ const a=html.indexOf('/* Phase 13:'),b=html.indexOf('</style>',a);
+ assert.ok(a>=0&&b>a);
+ const css=html.slice(a,b);
+ assert.match(css,/@media\(min-width:900px\) and \(display-mode:browser\)/);
+ assert.match(css,/\.live-event-row\{padding:5px 0;gap:6px\}/);
+ assert.match(css,/\.weather-primary b\{font-size:17px\}/);
+ assert.doesNotMatch(css,/line-clamp|text-overflow:ellipsis/);
+ assert.match(css,/\(pointer:coarse\)/);
+ assert.match(css,/min-height:44px/);
+});
