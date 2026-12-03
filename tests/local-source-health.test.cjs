@@ -284,7 +284,7 @@ test('desktop sections have consistent headings without nested vessel frames',()
 test('notification toggle stops local alerts and unsubscribes background push, persists and re-enables separately from sound',async()=>{
  const a=app.indexOf('const NOTIFICATION_PREF_KEY='),b=app.indexOf('async function requestNotifications()',a);
  assert.ok(a>=0&&b>a);
- const values=new Map(),button={setAttribute(k,v){this[k]=v}},note={};
+ const values=new Map(),button={setAttribute(k,v){this[k]=v}},note={setAttribute(k,v){this[k]=v}};
  let subscription,stopped=0,closed=0,fail=false;
  const reg={pushManager:{getSubscription:async()=>subscription},getNotifications:async()=>[{close(){closed++}}]};
  subscription={unsubscribe:async()=>{if(fail)throw Error('test');stopped++;subscription=null;return true;}};
@@ -300,8 +300,8 @@ test('notification toggle stops local alerts and unsubscribes background push, p
  assert.equal(reopened.notificationsEnabled(),false);
  await reopened.toggleNotifications();assert.equal(reopened.notificationsEnabled(),true);
  fail=true;subscription={unsubscribe:async()=>{throw Error('test')}};
- await reopened.toggleNotifications();assert.equal(reopened.notificationsEnabled(),false);assert.match(button.textContent,/prøv stopp igjen/);
- subscription=null;await reopened.toggleNotifications();assert.equal(button.textContent,'Varsling: av');
+ await reopened.toggleNotifications();assert.equal(reopened.notificationsEnabled(),false);assert.match(button.textContent,/prøv stopp igjen/);assert.equal(note['data-warning'],'true');
+ subscription=null;await reopened.toggleNotifications();assert.equal(button.textContent,'Varsling: av');assert.equal(note['data-warning'],'false');
  assert.match(app,/if\(!p \|\| !notificationsEnabled\(\)\)return/);
  assert.match(app,/if\(!notificationsEnabled\(\)\)return;\s*await reg.showNotification\('Fly innen 50 NM/);
  assert.match(html,/id="notify" type="button" aria-pressed="false"/);
@@ -330,4 +330,24 @@ test('ordinary mobile reuses one traffic overview with direct anchors, map first
  assert.match(headline,/const compact=window\.matchMedia\('\(display-mode:browser\)'\)/);
  assert.match(headline,/const defaultRows=visibleLocalEvents\(items,false,compact\?2:4\)/);
  assert.match(html,/id="mobile-radar-toggle"/);
+});
+
+test('compact mobile settings preserve switches, touch targets, warnings and keyboard focus',()=>{
+ const a=html.indexOf('/* Compact mobile settings:'),b=html.indexOf('</style>',a);
+ assert.ok(a>=0&&b>a);
+ const css=html.slice(a,b);
+ assert.match(css,/\.settings-toggle\{[^}]*min-height:44px/);
+ assert.match(css,/\.settings-toggle\[aria-pressed="true"\]::after/);
+ assert.match(css,/\.map-layer-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(css,/\.map-layer-grid label\{[^}]*min-height:44px/);
+ assert.match(css,/#notification-note:not\(\[data-warning="true"\]\)/);
+ assert.match(css,/#notification-note\[data-warning="true"\]\{color:/);
+ assert.match(html,/id="map-settings-title" tabindex="-1" autofocus/);
+ assert.match(html,/\.map-settings-dialog :focus-visible\{outline:2px/);
+ assert.match(html,/<details class="settings-advanced"><summary>Avanserte funksjoner<\/summary>/);
+ const dialog=html.match(/<dialog id="map-settings-panel"[\s\S]*?<\/dialog>/)[0];
+ for(const id of ['notify','proximity-sound','local-source-details','photo-identify','thunder-feed-status','live-source-health']){
+  assert.equal(dialog.split('id="'+id+'"').length,2,id+' remains unique');
+ }
+ assert.match(app,/note\.setAttribute\('data-warning',String\(notificationStopFailed\)\)/);
 });
