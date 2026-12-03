@@ -50,3 +50,30 @@ test('city overview reduces routine vessel labels below zoom 14',()=>{
  assert.equal((src.match(/updateVesselLabelDensity\(\);/g)||[]).length,2);
  assert.ok(html.includes('.compact-vessel-labels .vessel-wrap:not(.is-focused):not(:hover):not(:focus-within) :is(.fast-ferry-label,.coastal-ship-label,.vessel-priority-label,.vessel-secondary-label){display:none}'));
 });
+
+test('AIS marker catches up to received fix within 800 ms; duplicate renders do not restart it',()=>{
+ const a=src.indexOf('const vesselMarkers=new Map();'),b=src.indexOf('const VESSEL_HARBOR_CENTER=',a);
+ assert.ok(a>=0&&b>a);
+ const setup=new Function('nm','dist',src.slice(a,b)+';return {vesselMarkers,vesselAnimation,scheduleVesselMotion,vesselMotionFrame,VESSEL_TWEEN_MS}');
+ const api=setup(x=>x,(a,b,c,d)=>Math.hypot(a-c,b-d)*60);
+ const icon={style:{}};
+ let pos={lat:63.11,lng:7.73};
+ const marker={getLatLng:()=>pos,setLatLng:([lat,lng])=>{pos={lat,lng}},getElement:()=>({querySelector:()=>icon})};
+ const key='257982900';api.vesselMarkers.set(key,marker);
+ const fix={lat:63.114,lon:7.734,speed:5,heading:90};
+ api.scheduleVesselMotion(marker,key,fix,1000);
+ assert.equal(api.VESSEL_TWEEN_MS,800);
+ api.vesselMotionFrame(1400);
+ assert.ok(pos.lat>63.11&&pos.lat<fix.lat);
+ api.scheduleVesselMotion(marker,key,fix,1400);
+ assert.equal(api.vesselAnimation.get(key).started,1000);
+ api.vesselMotionFrame(1800);
+ assert.equal(pos.lat,fix.lat);assert.equal(pos.lng,fix.lon);
+ assert.equal(icon.style.transform,'rotate(0deg)');assert.equal(api.vesselAnimation.size,0);
+ api.scheduleVesselMotion(marker,key,{...fix,lat:fix.lat+0.00001},1900);
+ assert.equal(pos.lat,fix.lat+0.00001);assert.equal(api.vesselAnimation.size,0);
+ api.scheduleVesselMotion(marker,key,{...fix,lat:63.115,speed:0},2000);
+ assert.equal(pos.lat,63.115);assert.equal(api.vesselAnimation.size,0);
+ api.scheduleVesselMotion(marker,key,{...fix,lat:64},2100);
+ assert.equal(pos.lat,64);assert.equal(api.vesselAnimation.size,0);
+});
