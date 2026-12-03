@@ -308,21 +308,19 @@ test('notification toggle stops local alerts and unsubscribes background push, p
  assert.match(html,/id="proximity-sound"/);
 });
 
-test('ordinary mobile reuses one traffic overview with direct anchors, map first and accessible controls',()=>{
+test('ordinary mobile reuses one traffic overview with map first and no redundant navigation',()=>{
  const a=html.indexOf('/* Mobile Live overview:'),b=html.indexOf('</style>',a);
  assert.ok(a>=0&&b>a);
  const css=html.slice(a,b);
  assert.match(css,/@media\(max-width:899px\) and \(display-mode:browser\)/);
  assert.match(css,/main>#stats\{order:-2/);
  assert.match(css,/main>#map\{order:0;height:54svh/);
- assert.match(css,/\.mobile-quick-nav\{order:1;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
- assert.match(css,/\.mobile-quick-nav a\{min-height:44px/);
+ assert.doesNotMatch(html,/<nav class="mobile-quick-nav"/);
  assert.match(css,/main>\.local-events-overview\{order:2/);
  assert.match(css,/main>\.nearest-panel\{order:3;display:flex!important/);
  assert.match(css,/main>#mobile-departures,[\s\S]*?main>#mobile-weather,[\s\S]*?\.road-status-side\{display:none!important\}/);
  assert.match(css,/\.map-settings-dialog\{width:calc\(100% - 16px\)/);
  for(const id of ['map','local-events','air-traffic-section','sea-traffic-section','weather-section']){
-  assert.ok(html.includes('href="#'+id+'"'),id+' navigation');
   assert.equal(html.split('id="'+id+'"').length,2,id+' unique');
  }
  assert.match(html,/matchMedia\('\(min-width:900px\) and \(min-height:640px\) and \(display-mode:browser\), \(max-width:899px\) and \(display-mode:browser\)'\)/);
@@ -332,19 +330,21 @@ test('ordinary mobile reuses one traffic overview with direct anchors, map first
  assert.match(html,/id="mobile-radar-toggle"/);
 });
 
-test('compact mobile settings preserve switches, touch targets, warnings and keyboard focus',()=>{
+test('shared settings preserve switches, touch targets, warnings and keyboard focus on PC and mobile',()=>{
  const a=html.indexOf('/* Compact mobile settings:'),b=html.indexOf('</style>',a);
  assert.ok(a>=0&&b>a);
  const css=html.slice(a,b);
  assert.match(css,/\.settings-toggle\{[^}]*min-height:44px/);
  assert.match(css,/\.settings-toggle\[aria-pressed="true"\]::after/);
+ assert.ok(css.indexOf('.settings-toggle[aria-pressed="true"]')<css.indexOf('@media(max-width:899px)'));
+ assert.match(css,/@media\(min-width:900px\)\{\s*\.map-settings-dialog \.settings-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(css,/\.map-layer-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(css,/\.map-layer-grid label\{[^}]*min-height:44px/);
  assert.match(css,/#notification-note:not\(\[data-warning="true"\]\)/);
  assert.match(css,/#notification-note\[data-warning="true"\]\{color:/);
  assert.match(html,/id="map-settings-title" tabindex="-1" autofocus/);
  assert.match(html,/\.map-settings-dialog :focus-visible\{outline:2px/);
- assert.match(html,/<details class="settings-advanced"><summary>Avanserte funksjoner<\/summary>/);
+ assert.match(html,/<details class="settings-advanced"><summary>Avanserte funksjoner<\/summary>[\s\S]*?id="sound-note"/);
  const dialog=html.match(/<dialog id="map-settings-panel"[\s\S]*?<\/dialog>/)[0];
  for(const id of ['notify','proximity-sound','local-source-details','photo-identify','thunder-feed-status','live-source-health']){
   assert.equal(dialog.split('id="'+id+'"').length,2,id+' remains unique');
