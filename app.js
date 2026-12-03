@@ -3646,6 +3646,7 @@ function updateTypeCard(p){
  const el=$('type-info');
  if(!el)return;
  const vessel=selectedVesselTypeKey?vessels.find(v=>vesselKey(v)===selectedVesselTypeKey):null;
+ window.KsuPlaceTrafficCard?.(vessel?'vessel':p?'aircraft':'none');
  const identity=vessel?'vessel:'+vesselKey(vessel):p?'aircraft:'+String(p.type||'').toUpperCase()+':'+String(p.reg||'').toUpperCase():'';
  const signature=vessel?JSON.stringify([identity,vessel.name,vessel.mmsi,vessel.imo,vessel.destination,vessel.length,vessel.width,vessel.speed,vessel.course,vessel.msgtime]):identity;
  const compact=vessel&&compactHarbourVessel(vessel);
@@ -4047,6 +4048,14 @@ function avinorLivePlane(f){
   const key=avinorFlightKey(f);
   return planes.find(p=>p.ksuFlight&&avinorFlightKey(p.ksuFlight)===key&&!p.signalLost)||null;
 }
+// Keep next arrival and departure in the compact board, without discarding other rows.
+function nextAvinorPair(rows){
+ const sorted=[...rows].sort((a,b)=>scheduleDisplayTime(a.f)-scheduleDisplayTime(b.f));
+ const arrival=sorted.find(x=>x.f.arr_dep==='A'),departure=sorted.find(x=>x.f.arr_dep==='D');
+ const chosen=[arrival,departure].filter(Boolean);
+ for(const row of sorted){if(chosen.length>=2)break;if(!chosen.includes(row))chosen.push(row);}
+ return chosen.sort((a,b)=>scheduleDisplayTime(a.f)-scheduleDisplayTime(b.f));
+}
 function renderAvinor(){
   const el=$('avinor-list'),side=$('avinor-list-side');
   if(!el&&!side)return;
@@ -4063,8 +4072,7 @@ function renderAvinor(){
     .filter(f=>upcomingSchedule(f,now))
     .map(f=>({f,livePlane:avinorLivePlane(f)}))
     .sort((a,b)=>Number(Boolean(b.livePlane))-Number(Boolean(a.livePlane))
-      ||scheduleDisplayTime(a.f)-scheduleDisplayTime(b.f))
-    .slice(0,4);
+      ||scheduleDisplayTime(a.f)-scheduleDisplayTime(b.f));
 
   const rowHtml=({f,livePlane},index,compact=false)=>{
     const info=avinorTimeInfo(f);
@@ -4104,20 +4112,20 @@ function renderAvinor(){
         ${extra?`<div class="schedule-live-detail">${extra}</div>`:''}
       </div>
       <div class="schedule-clock"><strong class="schedule-time">${info.time}</strong>
-        <small class="schedule-time-label">${info.changed?'Ny tid':'Planlagt'}</small>
+        <small class="schedule-time-label"${compact&&!info.changed?' data-unchanged="true"':''}>${info.changed?'Ny tid':'Planlagt'}</small>
       </div>
     </div>`;
   };
   const sourceNote=health==='limited'?'<small class="live-schedule-source" data-state="limited">Siste rutetider kan være utdaterte.</small>':'';
-  if(el)el.innerHTML=(rows.map((row,index)=>rowHtml(row,index,false)).join('')||
+  if(el)el.innerHTML=(rows.slice(0,4).map((row,index)=>rowHtml(row,index,false)).join('')||
     '<div class="schedule-empty">Ingen kommende flyvninger i mottatt rutetabell.</div>')+sourceNote;
   // Two relevant flights in the PC sidebar, also in ordinary browser mode.
   // The separate mobile schedule retains its full list.
   const desktopSidebar=window.matchMedia('(min-width:900px)').matches;
-  const sideRows=desktopSidebar?rows.slice(0,2):rows;
+  const sideRows=desktopSidebar?nextAvinorPair(rows):rows.slice(0,4);
   if(side){
     const expanded=Boolean(side.querySelector?.('.schedule-more')?.open);
-    const extra=rows.slice(sideRows.length);
+    const extra=desktopSidebar?rows.filter(row=>!sideRows.includes(row)).slice(0,2):[];
     side.innerHTML=(sideRows.map((row,index)=>rowHtml(row,index,true)).join('')||
       '<div class="schedule-empty">Ingen kommende flyvninger i mottatt rutetabell.</div>')+sourceNote+
       (extra.length?'<details class="schedule-more"'+(expanded?' open':'')+'><summary>Flere flytider ('+extra.length+')</summary>'+extra.map((row,index)=>rowHtml(row,index+sideRows.length,true)).join('')+'</details>':'');
