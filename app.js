@@ -4759,7 +4759,7 @@ async function refresh(){
     updateAdsbSourceLabel('direct');
     if(lastGoodPlanes.length){
       planes=lastGoodPlanes.map(p=>({...p}));
-      const localCount=planes.filter(withinKsuAlertArea).length;
+      const localCount=aircraftSnapshotStats(planes).nearCount;
       $('status').textContent=`${localCount} fly innen 50 NM · viser sist kjente data`;
       $('status').className='muted';
       document.body.dataset.liveSource='stale';
@@ -4887,12 +4887,21 @@ function chooseAircraftDetail(list,current,focusKey,manualKey,now,manualUntil){
  if(nearest&&ksuDistanceNm(nearest)<=25&&(!retained||ksuDistanceNm(retained)>25))return nearest;
  return retained||nearest;
 }
+function aircraftSnapshotStats(list){
+  let nearCount=0,closest=Infinity;
+  for(const p of list){
+    if(!p||p.signalLost)continue;
+    const d=ksuDistanceNm(p);
+    if(!Number.isFinite(d))continue;
+    if(d<=50)nearCount++;
+    closest=Math.min(closest,d);
+  }
+  return {nearCount,closestText:Number.isFinite(closest)?closest.toFixed(1)+' NM':'–'};
+}
 function render(autoFit=false){
   const s=settings();
   let list=planes.slice();
-  const nearCount=planes.filter(p=>!p.signalLost&&ksuDistanceNm(p)<=50).length;
-  const closestActive=planes.filter(p=>!p.signalLost&&Number.isFinite(ksuDistanceNm(p))).sort((a,b)=>ksuDistanceNm(a)-ksuDistanceNm(b))[0];
-  const closestText=closestActive?ksuDistanceNm(closestActive).toFixed(1)+' NM':'–';
+  const {nearCount,closestText}=aircraftSnapshotStats(list);
   const updatedText=new Date().toLocaleTimeString('no-NO');
   $('count').textContent=nearCount;
   $('closest').textContent=closestText;
@@ -5163,15 +5172,8 @@ function animateAircraftMotion(frameAt){
       if($('hdist'))$('hdist').textContent=liveText;
     }
 
-    let closest=Infinity;
-    for(const p of planes){
-      if(p.signalLost)continue;
-      const d=smoothedLiveDistanceNm(p,now);
-      if(d!==null&&d<closest)closest=d;
-    }
-    const closestText=Number.isFinite(closest)?closest.toFixed(1)+' NM':'–';
-    if($('closest'))$('closest').textContent=closestText;
-    if($('fs-closest'))$('fs-closest').textContent=closestText;
+    // The header count and closest distance are both rendered from the same
+    // received snapshot. Do not overwrite just the distance with animation.
   }
 }
 function nextRefreshMs(){ return 5000; } // Aircraft snapshot every 5 seconds; vessel polling unchanged.
