@@ -4448,8 +4448,11 @@ function renderNotificationButton(){
  b.setAttribute('aria-pressed',String(enabled));
  b.textContent=notificationBusy?'Endrer varsling…':notificationStopFailed?'Varsling av · prøv stopp igjen':enabled?'Varsling: på':'Varsling: av';
  const note=$('notification-note');
- if(note)note.textContent=notificationStopFailed?'Varsler på siden er av. Bakgrunnsvarsling kunne ikke stoppes. Trykk igjen for å forsøke på nytt.':
-  enabled?'Nettleservarsler er på. Trykk for å slå av.':'Nettleservarsler er av. Trykk for å aktivere.';
+ if(note){
+  note.setAttribute('data-warning',String(notificationStopFailed));
+  note.textContent=notificationStopFailed?'Varsler på siden er av. Bakgrunnsvarsling kunne ikke stoppes. Trykk igjen for å forsøke på nytt.':
+   enabled?'Nettleservarsler er på. Trykk for å slå av.':'Nettleservarsler er av. Trykk for å aktivere.';
+ }
 }
 async function stopBackgroundNotifications(){
  if(!('serviceWorker' in navigator))return true;

@@ -2327,6 +2327,40 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on):not(.radar-immersive) .map-settings-footer{padding-bottom:max(14px,env(safe-area-inset-bottom))}
  #map,#local-events,#air-traffic-section,#sea-traffic-section,#weather-section{scroll-margin-top:10px}
 }
+/* Compact mobile settings: keep touch targets, remove routine explanation space. */
+#map-settings-title:focus{outline:none}
+.settings-advanced{margin-top:10px;padding:10px;border:1px solid #34536b;border-radius:8px}
+.settings-advanced>summary{font-size:14px;cursor:pointer}
+.settings-advanced>small{display:block;color:#a9c2d5;font-size:12px;margin-top:6px}
+@media(max-width:899px){
+ .map-settings-dialog .map-settings-header{padding:8px 12px}
+ .map-settings-dialog .map-settings-header h2{font-size:20px}
+ .map-settings-dialog .map-settings-header p{display:none}
+ .map-settings-dialog .map-settings-body{padding:10px 12px}
+ .map-settings-dialog .map-settings-body h3{font-size:14px;margin:0 0 4px}
+ .map-settings-dialog .settings-grid{display:grid;grid-template-columns:1fr;gap:0}
+ .map-settings-dialog .settings-grid .settings-toggle{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;min-height:44px;padding:4px 2px;background:transparent;border:0;border-bottom:1px solid #29445b;border-radius:0;font-size:14px!important}
+ .map-settings-dialog .settings-toggle::after{content:"";flex:0 0 44px;height:26px;border-radius:16px;background:radial-gradient(circle at 13px 50%,#fff 0 9px,transparent 10px),#415366}
+ .map-settings-dialog .settings-toggle[aria-pressed="true"]::after{background:radial-gradient(circle at 31px 50%,#fff 0 9px,transparent 10px),#327f9f}
+ .map-settings-dialog .settings-toggle:disabled::after{opacity:.5}
+ .map-settings-dialog #notification-note:not([data-warning="true"]),.map-settings-dialog #sound-note{display:none}
+ .map-settings-dialog #notification-note[data-warning="true"]{color:#f0c66f!important;font-size:12px;padding:5px 0}
+ .map-settings-dialog .map-layer-settings{min-width:0;margin-top:10px;padding:6px 0 0;border:0}
+ .map-settings-dialog .map-layer-settings legend{font-size:14px;font-weight:700;padding:0}
+ .map-settings-dialog .map-layer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .map-settings-dialog .map-layer-grid label{min-width:0;min-height:44px;padding:5px 6px;gap:6px;font-size:12px!important;line-height:1.2;overflow-wrap:anywhere}
+ .map-settings-dialog .map-layer-grid input[type=checkbox]{width:18px!important;height:18px!important;flex:0 0 18px}
+ .map-settings-dialog .settings-layer-note{display:none!important}
+ .map-settings-dialog .map-settings-sources{margin-top:10px}
+ .map-settings-dialog .live-source-health-details,.map-settings-dialog .settings-advanced{padding:0 8px;margin-top:5px}
+ .map-settings-dialog .live-source-health-details>summary,.map-settings-dialog .settings-advanced>summary{min-height:44px;box-sizing:border-box;padding:12px 0;font-size:13px}
+ .map-settings-dialog .settings-advanced[open],.map-settings-dialog .live-source-health-details[open]{padding-bottom:8px}
+ .map-settings-dialog .map-settings-tools{margin-top:8px}
+ .map-settings-dialog .map-settings-footer{padding:8px 12px max(8px,env(safe-area-inset-bottom));flex-direction:column-reverse;gap:4px;text-align:center}
+ .map-settings-dialog .map-settings-footer form,.map-settings-dialog .map-settings-done{width:100%;min-height:44px}
+ .map-settings-dialog .map-settings-footer span{font-size:11px}
+}
+@media(max-width:320px){.map-settings-dialog .map-layer-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -2377,12 +2411,12 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 
 </main>
 <dialog id="map-settings-panel" class="map-settings-dialog" aria-labelledby="map-settings-title">
- <div class="map-settings-header"><div><h2 id="map-settings-title">Innstillinger</h2><p>Tilpass Kristiansund Live</p></div><form method="dialog"><button type="submit" class="map-settings-close" aria-label="Lukk innstillinger">×</button></form></div>
+ <div class="map-settings-header"><div><h2 id="map-settings-title" tabindex="-1" autofocus>Innstillinger</h2><p>Tilpass Kristiansund Live</p></div><form method="dialog"><button type="submit" class="map-settings-close" aria-label="Lukk innstillinger">×</button></form></div>
  <div class="map-settings-body"><section aria-labelledby="map-settings-notification-title"><h3 id="map-settings-notification-title">Varsler og lyd</h3><div class="settings-grid">
-<button id="notify" type="button" aria-pressed="false" aria-describedby="notification-note">Varsling: av</button>
-<button id="proximity-sound" aria-pressed="true">Nærhetslyd: på</button>
+<button id="notify" type="button" aria-pressed="false" aria-describedby="notification-note" class="settings-toggle">Varsling: av</button>
+<button id="proximity-sound" aria-pressed="true" class="settings-toggle">Nærhetslyd: på</button>
 <small id="notification-note" role="status" style="grid-column:1/-1;color:var(--m)">Nettleservarsler kan slås av og på her.</small><small id="sound-note" style="grid-column:1/-1;color:var(--m)">Lyd er på som standard. Nettleseren kan kreve ett trykk før lyd spilles.</small>
-</div></section><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og farevarsler</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label></div><small>Valgene lagres automatisk. Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small></fieldset><section class="map-settings-sources" aria-labelledby="map-settings-sources-title"><h3 id="map-settings-sources-title">Datakilder</h3><details class="live-source-health-details"><summary id="local-source-summary">Datakilder og tilgjengelighet</summary><div id="local-source-status" class="live-source-note"></div><div id="live-source-health"><div class="live-event-empty">Kontrollerer datakildene…</div></div><p>Status gjelder mottatte data, ikke garanti for full dekning eller fravær av hendelser.</p></details><div class="live-event-actions"><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis utvidede vei- og politimeldinger</button></div><small>Utvidede meldinger vises på hovedsiden etter at innstillingene lukkes.</small></section><section class="map-settings-tools" aria-label="Ekstra verktøy"><details id="photo-identify" class="photo-identify-panel">
+</div></section><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og farevarsler</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label></div><small class="settings-layer-note">Valgene lagres automatisk. Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small></fieldset><section class="map-settings-sources" aria-label="Datakilder"><details class="live-source-health-details"><summary id="local-source-summary">Datakilder og tilgjengelighet</summary><div id="local-source-status" class="live-source-note"></div><div id="live-source-health"><div class="live-event-empty">Kontrollerer datakildene…</div></div><p>Status gjelder mottatte data, ikke garanti for full dekning eller fravær av hendelser.</p></details></section><details class="settings-advanced"><summary>Avanserte funksjoner</summary><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small><div class="live-event-actions"><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis utvidede vei- og politimeldinger</button></div><small>Utvidede meldinger vises på hovedsiden etter at innstillingene lukkes.</small><section class="map-settings-tools" aria-label="Ekstra verktøy"><details id="photo-identify" class="photo-identify-panel">
 <summary>Identifiser fly eller båt fra bilde (test)</summary>
 <p class="muted">Velg et originalt JPEG-bilde. EXIF, GPS og kompassretning leses kun på denne enheten. Ingen bilder eller posisjoner lastes opp eller lagres.</p>
 <div class="photo-id-fields">
@@ -2398,7 +2432,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <small id="photo-id-status" role="status">Ingen foto valgt. Ingenting lagres eller sendes til serveren.</small>
 <div id="photo-id-results" aria-live="polite"></div>
 <small>Første versjon sammenligner bare bilder tatt omtrent samtidig med ferske AIS/ADS-B-posisjoner. Historiske spor og identifikasjon av eldre bilder er ikke etablert. Treffer er forslag, ikke bekreftelser.</small>
-</div></details></section></div><div class="map-settings-footer"><span>Kartlag, varsler og lyd lagres automatisk på denne enheten.</span><form method="dialog"><button class="map-settings-done" type="submit">Ferdig</button></form></div></dialog>
+</div></details></section></details></div><div class="map-settings-footer"><span>Endringer lagres automatisk på denne enheten.</span><form method="dialog"><button class="map-settings-done" type="submit">Ferdig</button></form></div></dialog>
 <footer aria-label="Datakilder og nyttige lenker">
   <div class="live-footer">
   <details class="live-footer-sources"><summary>Datakilder og kreditering</summary>
@@ -2450,7 +2484,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261203-mobile-overview"></script>
+<script src="app.js?v=20261203-mobile-settings"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=9"></script>
