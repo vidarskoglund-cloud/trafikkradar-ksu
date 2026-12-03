@@ -168,13 +168,12 @@ function thunderCandidate(now){
   }
  }
  if(!points.length){thunderFocusUntil=0;return null;}
- if(now>=thunderFocusUntil){
-  if(now-thunderLastFocus<120000)return null;
-  thunderLastFocus=now;thunderFocusUntil=now+30000;thunderFocusPoints=points;
- }
- const localPoints=thunderFocusPoints.filter(p=>cityFocusDistanceNm(...p)<=LOCAL_FOCUS_NM);
+ const newFocus=now>=thunderFocusUntil;
+ if(newFocus&&now-thunderLastFocus<120000)return null;
+ const localPoints=(newFocus?points:thunderFocusPoints).filter(p=>cityFocusDistanceNm(...p)<=LOCAL_FOCUS_NM);
  if(!localPoints.length)return null;
- return {key:'thunder:local',rank:20,d:Math.min(...localPoints.map(p=>cityFocusDistanceNm(...p))),points:[...localPoints,kristiansundPoint()],maxZoom:12};
+ return {key:'thunder:local',rank:20,d:Math.min(...localPoints.map(p=>cityFocusDistanceNm(...p))),points:[...localPoints,kristiansundPoint()],maxZoom:12,
+  onFocus(){if(newFocus){thunderLastFocus=now;thunderFocusUntil=now+30000;thunderFocusPoints=localPoints;}}};
 }
 setTimeout(refreshThunder,3000);
 setInterval(refreshThunder,60000);
@@ -214,14 +213,11 @@ async function refreshWaterMap(){
 function waterNoticeCandidate(now){
  if(!mapTrafficLayerEnabled('water')||now-waterMapCheckedAt>600000||!waterMapRows.length){waterFocusUntil=0;return null;}
  const localRows=waterMapRows.filter(({area})=>cityFocusDistanceNm(area.lat,area.lon)<=LOCAL_FOCUS_NM);
- let row=localRows.find(({n})=>!waterFocused.has(String(n.id)));
- if(now>=waterFocusUntil){
-  if(!row)return null;
-  waterFocusId=String(row.n.id);waterFocused.add(waterFocusId);waterFocusUntil=now+30000;
- }
- row=localRows.find(({n})=>String(n.id)===waterFocusId);
+ const newFocus=now>=waterFocusUntil;
+ const row=newFocus?localRows.find(({n})=>!waterFocused.has(String(n.id))):localRows.find(({n})=>String(n.id)===waterFocusId);
  if(!row)return null;
- return {key:'water:'+row.n.id,rank:20,d:cityFocusDistanceNm(row.area.lat,row.area.lon),points:[[row.area.lat,row.area.lon],kristiansundPoint()],maxZoom:14};
+ return {key:'water:'+row.n.id,rank:20,d:cityFocusDistanceNm(row.area.lat,row.area.lon),points:[[row.area.lat,row.area.lon],kristiansundPoint()],maxZoom:14,
+  onFocus(){if(newFocus){waterFocusId=String(row.n.id);waterFocused.add(waterFocusId);waterFocusUntil=now+30000;}}};
 }
 setTimeout(refreshWaterMap,5000);
 setInterval(refreshWaterMap,300000);
@@ -2273,12 +2269,11 @@ function fitMap(list,s){
   if(thunder)candidates.unshift(thunder);
   const water=waterNoticeCandidate(now);
   if(water)candidates.unshift(water);
-  // Local candidates outrank all secondary aircraft between 25 and 50 NM.
+  // Within a priority tier local candidates get a geographic bonus; emergency services still outrank routine local traffic.
   for(const candidate of candidates)candidate.rank=localFocusRank(candidate.rank,candidate.cityD??candidate.d);
   candidates.sort((a,b)=>b.rank-a.rank||(a.cityD??a.d)-(b.cityD??b.d));
   const best=candidates[0]||null;
-  // Local aircraft and important vessel operations take priority. During
-  // ordinary boat traffic, allow a brief distant-aircraft glimpse occasionally.
+  // Preserve the existing disabled remote-glimpse policy.
   const routineBoatFocus=Boolean(best?.key?.startsWith('bat:')&&best.rank<20);
   const localAircraft=candidates.some(x=>x.key.startsWith('fly:')&&x.d<=25);
   const allowGlimpse=false;
@@ -2295,6 +2290,8 @@ function fitMap(list,s){
      now-smartMapLastTrafficAt<SMART_MAP_RETURN_DELAY_MS&&!passingFocusHistory.has(smartMapTarget?.key))return;
   const target=chooseMapFocusTarget({best,glimpse,current,routineBoatFocus,now,
     changedAt:smartMapChangedAt,holdMs:best?.passing||passingFocusHistory.has(smartMapTarget?.key)?0:SMART_MAP_HOLD_MS});
+  // Start safety-event focus windows only after the event wins selection.
+  target?.onFocus?.();
   const targetChanged=smartMapTarget?.key!==(target?.key||'normal');
   if(!target){
     if(smartMapTarget?.key!=='normal'){
@@ -5114,7 +5111,7 @@ function pilotEncounterHeadlines(){
    if(!Number.isFinite(course)||angleDiff(course,bearing)>75)continue;
    const pilotName=String(pilot.name||'Losbåt').trim().slice(0,28);
    const vesselName=String(target.name||'fartøy').trim().slice(0,32);
-   out.push({level:2.5,category:'MULIG LOSOPERASJON',
+   out.push({level:3,category:'MULIG LOSOPERASJON',
       message:pilotName+' nærmer seg '+vesselName,
       detail:'AIS-spor viser redusert avstand · '+gap.toFixed(1)+' NM · losoppdrag ikke bekreftet'});
   }
