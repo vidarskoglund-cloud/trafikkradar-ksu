@@ -21,7 +21,10 @@ test('diagnostics distinguish timeout, invalid JSON and upstream/network errors'
 });
 test('FlightAware first for validated overflight, otherwise fallback only after free miss',()=>{
  assert.match(route,/if \(!routeUsable\(route\) && allowFlightAware && !overflight\)/);
- assert.match(route,/if \(overflight\) \{/);
+ assert.match(route,/if \(overflight && !freeOnly\) \{/);
+ assert.match(route,/flightAwareRoute\(env,callsign,true\)/);
+ assert.ok(route.indexOf('if (overflight && !freeOnly) {')<route.indexOf('adsbLolAttempted = true'));
+ assert.match(route,/overflight-route-cache/);
  assert.match(route,/flightAwareRoute\(env, callsign\)/);
  assert.match(src,/FLIGHTAWARE_MONTHLY_BUDGET_USD = 4\.50/);
  assert.match(src,/actualCost \+ FLIGHTAWARE_QUERY_COST_USD > FLIGHTAWARE_MONTHLY_BUDGET_USD/);
