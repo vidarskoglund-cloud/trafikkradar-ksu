@@ -85,7 +85,7 @@ test('persistent vessel names are restricted to focus at all zooms, and camera m
  for(const label of ['fast-ferry-label','sundbat-label','coastal-ship-label','vessel-priority-label','vessel-secondary-label','vessel-focus-label'])assert.ok(css.includes('.'+label),label);
  assert.match(css,/display:none!important/);
  assert.match(src,/root\.classList\.toggle\('is-focused',focused\)/);
- assert.match(src,/id:'vagen',title:'Vågen',lat:63\.119360,lon:7\.729144,[^}]*approximate:true/);
+ assert.match(src,/id:'vagen',title:'Vågen',lat:63\.121800,lon:7\.733055,[^}]*approximate:true/);
  assert.match(src,/Omtrentlig plassering på land · kamerastativ ikke verifisert/);
  const a=src.indexOf('function harborCameraIcon()'),b=src.indexOf('function renderHarborCameras()',a);
  const icon=new Function('L',src.slice(a,b)+';return harborCameraIcon()')({divIcon:x=>x});
