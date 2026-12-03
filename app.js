@@ -79,7 +79,7 @@ function drawThunder(){
   try{
    const note=document.createElement('div');
    note.textContent='MET farevarsel – '+p.title+' · '+p.area+' · '+new Date(p.start).toLocaleString('no-NO')+' – '+new Date(p.end).toLocaleString('no-NO')+' (ikke et observert lynnedslag)';
-   L.geoJSON(f,{style:{color,weight:2,fillColor:color,fillOpacity:0.13,dashArray:'6 4'}}).bindPopup(note).addTo(thunderLayer);
+   L.geoJSON(f,{localEventId:String(p.id),localEventKind:'warning',style:{color,weight:2,fillColor:color,fillOpacity:0.13,dashArray:'6 4'}}).bindPopup(note,{className:'live-event-popup',maxWidth:285}).addTo(thunderLayer);
   }catch(_){}
  }
  for(const row of thunderStrikes){
@@ -88,7 +88,7 @@ function drawThunder(){
   const icon=L.divIcon({className:'thunder-strike-marker',html:'<span style="font-size:22px;line-height:24px;color:'+color+';text-shadow:0 0 2px #222">ϟ</span>',iconSize:[24,24],iconAnchor:[12,12]});
   const popup=document.createElement('div');
   popup.textContent='Observert lyn · MET Frost · '+new Date(row.time).toLocaleTimeString('no-NO')+' · '+thunderDistance(row.lat,row.lon).toFixed(1)+' km fra Kristiansund'+(Number.isFinite(row.ka)?' · '+row.ka+' kA':'');
-  L.marker([row.lat,row.lon],{icon}).bindPopup(popup).addTo(thunderLayer);
+  L.marker([row.lat,row.lon],{icon,localEventId:String(row.id),localEventKind:'lightning',title:'Observert lyn'}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(thunderLayer);
  }
 }
 async function refreshThunder(){
@@ -326,23 +326,31 @@ map.createPane('trafficNoticePane');
 map.getPane('trafficNoticePane').style.zIndex='625';
 let trafficNoticeLayer=L.layerGroup().addTo(map);
 let currentTrafficNotices=[];
+function roadEventId(e){
+ const lat=Number(e?.lat),lon=Number(e?.lon);
+ if(e?.lat==null||e?.lon==null||e.lat===''||e.lon===''||!Number.isFinite(lat)||!Number.isFinite(lon)||lat<62.9||lat>63.35||lon<7.35||lon>8.6)return null;
+ return JSON.stringify([lat,lon,String(e.place||''),String(e.message||''),String(e.start||''),String(e.end||'')]);
+}
+let selectedRoadEventId=null,trafficRenderKey='';
 function renderTrafficNotices(){
-  trafficNoticeLayer.clearLayers();
   // Mobile views often remain at regional zoom. Keep local road notices
   // visible there without changing the user's automatic map focus.
   const mobile=window.matchMedia('(max-width:700px)').matches;
   const minZoom=mobile?9:12;
-  if(map.getZoom()<minZoom)return;
-  const bounds=map.getBounds();
-  let visibleNotices=0;
+  if(map.getZoom()<minZoom){trafficNoticeLayer.clearLayers();trafficRenderKey='';return;}
+  const bounds=map.getBounds(),now=Date.now();
+  const visible=currentTrafficNotices.filter(e=>roadEventId(e)&&bounds.contains([Number(e.lat),Number(e.lon)])&&!(Date.parse(e.end||'')<=now));
+  if(selectedRoadEventId)visible.sort((a,b)=>Number(roadEventId(b)===selectedRoadEventId)-Number(roadEventId(a)===selectedRoadEventId));
   const maxMobileNotices=8;
-  for(const event of currentTrafficNotices){
+  const displayed=mobile?visible.slice(0,maxMobileNotices):visible;
+  const key=JSON.stringify(displayed);
+  if(key===trafficRenderKey)return;
+  trafficRenderKey=key;trafficNoticeLayer.clearLayers();
+  for(const event of displayed){
     const lat=Number(event.lat),lon=Number(event.lon);
     if(!Number.isFinite(lat)||!Number.isFinite(lon)||
        lat<62.9||lat>63.35||lon<7.35||lon>8.6)continue;
     if(!bounds.contains([lat,lon]))continue;
-    if(mobile&&visibleNotices>=maxMobileNotices)break;
-    visibleNotices++;
     const kind=trafficKind(event);
     const symbolKind=kind==='closed'?'closed':kind==='work'?'road':'info';
     const label=kind==='closed'?'Stengning':kind==='work'?'Vegarbeid':'Trafikkmelding';
@@ -357,8 +365,8 @@ function renderTrafficNotices(){
       '<small>Kilde: Statens vegvesen DATEX II</small>'
     ].filter(Boolean).join('');
     L.marker([lat,lon],{icon,pane:'trafficNoticePane',zIndexOffset:450,
-      title:label+' – '+String(event.place||'')})
-      .bindPopup('<div class="traffic-notice-popup">'+details+'</div>',{maxWidth:270})
+      title:label+' – '+String(event.place||''),localEventId:roadEventId(event)})
+      .bindPopup('<div class="traffic-notice-popup">'+details+'</div>',{className:'live-event-popup',maxWidth:285})
       .addTo(trafficNoticeLayer);
   }
 }
@@ -485,27 +493,47 @@ function localEventMarker(source,id){
   const age=Date.now()-Date.parse(item.updated_at);
   return String(item.id)===String(id)&&Number.isFinite(age)&&age>=0&&age<(item.active?6:3)*3600000;
  }))return null;
- const group=source==='police'?policeNoticeLayer:source==='water'?waterNoticeLayer:null;
+ if(source==='lightning'&&(!window.KsuThunderStatus().lightning||!thunderStrikes.some(r=>String(r.id)===String(id)&&thunderAge(r)>=-1&&thunderAge(r)<=60)))return null;
+ if(source==='warning'&&(!window.KsuThunderStatus().warnings||!thunderWarnings.some(f=>String(f.properties?.id)===String(id)&&Date.parse(f.properties?.end)>Date.now())))return null;
+ const group=source==='police'?policeNoticeLayer:source==='water'?waterNoticeLayer:source==='lightning'||source==='warning'?thunderLayer:null;
  if(!group)return null;
- return group.getLayers().find(marker=>String(marker.options?.localEventId)===String(id))||null;
+ return group.getLayers().find(marker=>String(marker.options?.localEventId)===String(id)&&(!['lightning','warning'].includes(source)||marker.options?.localEventKind===source))||null;
+}
+function localRoadEvent(id){
+ if(!id||!window.KsuRoadStatus?.getCurrentSnapshot?.())return null;
+ return currentTrafficNotices.find(e=>roadEventId(e)===id&&!(Date.parse(e.end||'')<=Date.now()))||null;
 }
 window.KsuLocalEventMap={
- has(source,id){return Boolean(localEventMarker(source,id));},
+ roadId:roadEventId,
+ has(source,id){return Boolean(source==='traffic'?localRoadEvent(id):localEventMarker(source,id));},
  show(source,id){
-  const marker=localEventMarker(source,id);
-  if(!marker||cameraPopupOpen)return false;
-  const checkbox=document.getElementById('map-layer-'+source);
+  let marker=source==='traffic'?null:localEventMarker(source,id);
+  const road=source==='traffic'?localRoadEvent(id):null;
+  if((!marker&&!road)||cameraPopupOpen)return false;
+  const layerKey=source==='lightning'||source==='warning'?'thunder':source;
+  const checkbox=document.getElementById('map-layer-'+layerKey);
   if(checkbox&&!checkbox.checked){
    checkbox.checked=true;
    checkbox.dispatchEvent(new Event('change',{bubbles:true}));
   }
-  if(!map.hasLayer(marker))return false;
+  if(marker&&!map.hasLayer(marker))return false;
   if(autoMapTransition){map.stop();autoMapTransition=false;}
   holdManualMapControl();
   const container=map.getContainer();
   container.scrollIntoView?.({block:'nearest',behavior:'auto'});
   map.invalidateSize({pan:false});
-  map.setView(marker.getLatLng(),Math.max(13,Math.min(15,map.getZoom())),{animate:false});
+  if(source==='warning'){
+   const bounds=marker.getBounds();if(!bounds.isValid())return false;
+   map.fitBounds(bounds,{padding:[25,25],maxZoom:13,animate:false});
+   return true;
+  }
+  if(road){
+   selectedRoadEventId=id;
+   map.setView([Number(road.lat),Number(road.lon)],Math.max(13,Math.min(15,map.getZoom())),{animate:false});
+   renderTrafficNotices();
+   marker=trafficNoticeLayer.getLayers().find(m=>m.options?.localEventId===id);
+   if(!marker)return false;
+  }else map.setView(marker.getLatLng(),Math.max(13,Math.min(15,map.getZoom())),{animate:false});
   marker.openPopup();
   return true;
  }
@@ -5051,7 +5079,7 @@ window.KsuHeadlineData=()=>{
  const nearestThunder=nearbyThunder.reduce((best,r)=>Math.min(best,thunderDistance(r.lat,r.lon)),Infinity);
  const thunderNews=nearbyThunder.length?[{
    level:recentThunder.length&&nearestThunder<=LOCAL_FOCUS_NM*1.852?1:3,
-   category:'LYN OG TORDEN',
+   category:'LYN OG TORDEN',mapSource:'lightning',mapId:nearbyThunder[0].id,
    message:recentThunder.length?'Lyn registrert '+Math.round(thunderDistance(nearbyThunder[0].lat,nearbyThunder[0].lon))+' km fra Kristiansund':
      'Lynaktivitet siste time: '+nearbyThunder.length+' registreringer',
    detail:'MET Frost · siste kl. '+new Date(nearbyThunder[0].time).toLocaleTimeString('no-NO',{hour:'2-digit',minute:'2-digit'})+
