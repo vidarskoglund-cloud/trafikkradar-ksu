@@ -45,7 +45,7 @@ async function refreshWaterNotices(){
 }
 function waterHeadlines(){
  if(Date.now()-waterCheckedAt>600000)return [];
- return waterNotices.map(n=>({level:n.incident_status==='boil_advisory_reported'?2:4,category:'VANN OG AVLØP',message:typeof n.display_title==='string'&&n.display_title.trim()?n.display_title:n.title,detail:'Kristiansund kommune · sist meldte status · les originalmelding',url:n.url}));
+ return waterNotices.map(n=>({level:n.incident_status==='boil_advisory_reported'?2:4,category:'VANN OG AVLØP',message:typeof n.display_title==='string'&&n.display_title.trim()?n.display_title:n.title,detail:'Kristiansund kommune · sist meldte status · les originalmelding',url:n.url,mapSource:'water',mapId:n.id}));
 }
 refreshWaterNotices();
 setInterval(refreshWaterNotices,300000);
@@ -75,10 +75,11 @@ function renderLocalEvents(){
  const limited=[road&&!road.complete?'Veitrafikk':null,police?.available&&police.partial?'Politiloggen':null].filter(Boolean);
  const shown=showAllLocal?items:items.slice(0,4);
  if(localMore){localMore.hidden=items.length<=4;localMore.setAttribute('aria-expanded',String(showAllLocal));localMore.textContent=showAllLocal?'Vis færre':'Vis alle '+items.length+' meldinger';}
- const key=JSON.stringify([shown,unavailable,limited]);
+ const mapAvailable=shown.map(x=>Boolean(x.mapSource&&window.KsuLocalEventMap?.has(x.mapSource,x.mapId)));
+ const key=JSON.stringify([shown,unavailable,limited,mapAvailable]);
  if(key===localListKey)return;
  localListKey=key;localList.replaceChildren();
- for(const x of shown){
+ for(const [index,x] of shown.entries()){
   const row=document.createElement('div');row.className='live-event-row';row.dataset.kind=x.category;
   if(x.state)row.dataset.state=x.state;
   if(x.severity)row.dataset.severity=x.severity;
@@ -90,7 +91,18 @@ function renderLocalEvents(){
    const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.message;heading.append(a);
   }else heading.textContent=x.message;
   const detail=document.createElement('div');detail.className='live-event-detail';detail.textContent=x.detail||'';
-  content.append(label,heading,detail);row.append(dot,content);localList.append(row);
+  content.append(label,heading,detail);
+  if(mapAvailable[index]){
+   const locate=document.createElement('button');locate.type='button';locate.className='live-event-locate';locate.textContent='Vis på kart';
+   locate.setAttribute('aria-label','Vis på kart: '+x.message);
+   locate.addEventListener('click',()=>{
+    if(!window.KsuLocalEventMap?.show(x.mapSource,x.mapId)){
+     locate.textContent='Sted ikke tilgjengelig';locate.disabled=true;
+    }
+   });
+   content.append(locate);
+  }
+  row.append(dot,content);localList.append(row);
  }
  if(!shown.length){
   const info=document.createElement('div');info.className='live-event-empty';
