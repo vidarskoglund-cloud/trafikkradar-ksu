@@ -3979,6 +3979,7 @@ function avinorBoardHealth(now=Date.now()){
  if(!avinorGeneratedAt||now-avinorGeneratedAt>2*3600000||avinorGeneratedAt>now+5*60000)return 'unavailable';
  return avinorFetchFailed||now-avinorGeneratedAt>25*60000?'limited':'available';
 }
+window.KsuFlightSchedule={health:avinorBoardHealth};
 async function loadAvinor(){
   try{
     const bucket=Math.floor(Date.now()/600000);
@@ -4084,8 +4085,8 @@ function renderAvinor(){
       <div class="schedule-direction ${dep?'dep':'arr'}">${dep?'AVG':'ANK'}</div>
       <div class="schedule-main">
         <div class="schedule-flightline">
-          <b>${heli?'🚁 ':''}${f.flight_id||'Ukjent'}</b>
-          <span class="schedule-route">${route}</span>
+          <b>${heli?'🚁 ':''}${safeTrafficText(f.flight_id||'Ukjent')}</b>
+          <span class="schedule-route">${safeTrafficText(route)}</span>
           ${opStatus?`<span class="schedule-status ${statusClass}">${opStatus}</span>`:''}
         </div>
         ${extra?`<div class="schedule-live-detail">${extra}</div>`:''}
@@ -5204,7 +5205,6 @@ window.KsuPhotoCandidates=function(){
 window.KsuTrafficHealth=()=>{
  const now=Date.now(),mode=document.body.dataset.liveSource;
  return {
-  flightSchedule:avinorBoardHealth(now),
   aircraft:mode==='direct'&&fiRescueLastSuccess>0&&now-fiRescueLastSuccess<180000?'available':
     mode==='render-error'?'limited':mode==='stale'?'limited':mode==='paused'?'paused':
     !fiRescueLastAttempt?'pending':'unavailable',
