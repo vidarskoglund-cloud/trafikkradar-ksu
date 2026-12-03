@@ -56,7 +56,7 @@ test('public police context extracts generic report and latest dated status with
  assert.deepEqual(context([{createdOn:'2026-12-03T15:30:00Z',text:'Mulig elektrisk feil undersøkes som årsak til brannen.'}],'brann'),{latest_context:'Mulig elektrisk feil undersøkes som årsak',latest_context_at:'2026-12-03T15:30:00.000Z'});
  assert.deepEqual(context([{text:'En redningsmelding uten nærmere klassifisering.'}],'redning'),{});
  assert.match(worker,/classification!=='Trafikkontroll'\?publicPoliceContext\(messages,kind\):\{\}/);
- assert.match(worker,/workers\.dev\/police\?v=6/);
+ assert.match(worker,/workers\.dev\/police\?v=7/);
 });
 test('police popup shows optional public context and retains original source link and location caveat',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
@@ -74,4 +74,26 @@ test('police popup shows optional public context and retains original source lin
  assert.match(popup,/policePublicContextMarkup\(item\)/);
  assert.match(popup,/Omtrentlig plassering, ikke eksakt hendelsessted/);
  assert.match(popup,/Les originalmeldingen/);
+});
+
+test('sea notice describes found possible board and confirmed owner contact, not a rescue assumption',()=>{
+ const worker=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const a=worker.indexOf('function publicPoliceContext('),b=worker.indexOf('function corsHeaders()',a);
+ const context=new Function(worker.slice(a,b)+';return publicPoliceContext')();
+ const first={createdOn:'2026-12-03T15:33:00Z',text:'Det er funnet et surfebrett eller lignende i fjøra nedenfor Freikollveien / Byskogen. Kontakt politiet på 02800 dersom du har opplysninger.'};
+ const latest={createdOn:'2026-12-03T16:34:00Z',text:'Eier av brettet er kontaktet nå.'};
+ assert.deepEqual(context([latest,first],'redning'),{event_context:'Funn av mulig surfebrett i fjæra',event_context_at:'2026-12-03T15:33:00.000Z',latest_context:'Eieren av brettet er kontaktet',latest_context_at:'2026-12-03T16:34:00.000Z'});
+ assert.deepEqual(context([latest],'redning'),{});
+ assert.deepEqual(context([{...first,text:'Det er ikke funnet et surfebrett i fjøra.'},latest],'redning'),{});
+ assert.deepEqual(context([{...first,text:'Det er funnet et surfebrett i fjøra?'},latest],'redning'),{});
+ assert.deepEqual(context([first,{...latest,text:'Eier av brettet er ikke kontaktet.'}],'redning'),{event_context:'Funn av mulig surfebrett i fjæra',event_context_at:'2026-12-03T15:33:00.000Z'});
+ assert.match(worker,/classification==='Redningsmelding'&&category\.trim\(\)==='sjø'\?'Sjømelding':classification/);
+});
+test('police popup formats first and latest known timestamps in Oslo time',()=>{
+ const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
+ const a=app.indexOf('function policePublicContextMarkup('),b=app.indexOf('function renderPoliceAreaNotices()',a);
+ const render=new Function('safeTrafficText',app.slice(a,b)+';return policePublicContextMarkup')(String);
+ const result=render({event_context:'Funn av mulig surfebrett i fjæra',event_context_at:'2026-12-03T15:33:00Z',latest_context:'Eieren av brettet er kontaktet',latest_context_at:'2026-12-03T16:34:00Z'});
+ assert.match(result,/16:33/);assert.match(result,/17:34/);
+ assert.match(result,/Eieren av brettet er kontaktet/);
 });
