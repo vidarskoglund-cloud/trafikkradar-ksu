@@ -69,7 +69,7 @@ function render(){
  for(const item of current.slice(0,2)){
   const row=document.createElement('div');row.className='police-row';
   const main=document.createElement('span');main.className='police-row-title';
-  const area=String(item.street||item.area||'Kristiansund').slice(0,45);
+  const area=String(item.landmark||item.street||item.area||'Kristiansund').slice(0,45);
   const link=policeUrl(item);
   const content=eventLabel(item)+' · '+area;
   if(link){
@@ -79,7 +79,7 @@ function render(){
    main.append(anchor);
   }else main.textContent=content;
   const when=document.createElement('span');when.className='police-row-time';
-  when.textContent=clock(item.updated_at);
+  when.textContent=clock(item.updated_at)+(item.active?'':' · avsluttet');
   row.append(main,when);list.append(row);
  }
  const note=document.createElement('small');note.className='police-note';
@@ -87,6 +87,15 @@ function render(){
  list.append(note);
 }
 window.KsuPoliceStatus={
+ localEvents(){
+  if(!healthy)return {available:false,items:[]};
+  return {available:true,items:recent().filter(item=>!isTrafficControl(item)).map(item=>({
+    level:item.active?2:6,category:'POLITILOGGEN',
+    message:eventLabel(item)+' · '+String(item.landmark||item.street||item.area||'Kristiansund').slice(0,60),
+    detail:clock(item.updated_at)+' · '+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen'),
+    state:item.active?'active':'ended',url:policeUrl(item)
+  }))};
+ },
  headlines(){
   if(!healthy)return [];
   return recent().filter(item=>!isTrafficControl(item)&&
@@ -94,9 +103,8 @@ window.KsuPoliceStatus={
    .slice(0,2).map(item=>({
     level:10,
     category:'POLITILOGGEN',
-    message:eventLabel(item)+' · '+String(item.street||item.area||'Kristiansund').slice(0,45),
-    detail:'Politiloggen '+clock(item.updated_at)+
-      ' · kun område oppgitt · se meldingen hos politiet'
+    message:eventLabel(item)+' · '+String(item.landmark||item.street||item.area||'Kristiansund').slice(0,45),
+    detail:'Politiloggen '+clock(item.updated_at)+' · '+(item.active?'Pågående':'Avsluttet'),url:policeUrl(item)
    }));
  }
 };
@@ -113,7 +121,7 @@ function showNextPoliceNews(){
  box.style.cssText='position:fixed;z-index:100000;top:calc(env(safe-area-inset-top,0px) + 58px);left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 28px));box-sizing:border-box;background:#102638;color:#fff;border:1px solid #506273;border-left:5px solid '+color+';border-radius:12px;padding:12px 42px 12px 14px;box-shadow:0 5px 22px #0006;font:15px system-ui,sans-serif;';
  const tag=document.createElement('div');tag.textContent='NY HENDELSE · '+(item.source||'POLITILOGGEN');tag.style.cssText='font-size:11px;font-weight:700;color:'+color;
  const title=document.createElement('div');title.textContent=item.title||eventLabel(item)+' – Kristiansund';title.style.cssText='font-weight:700;margin:4px 0';
- const place=document.createElement('div');place.textContent=String(item.street||item.area||'Kristiansund');
+ const place=document.createElement('div');place.textContent=String(item.landmark||item.street||item.area||'Kristiansund');
  const time=document.createElement('small');time.textContent=clock(item.updated_at)+' · '+(item.source||'Politiet');time.style.color='#b9d0df';
  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Lukk nyhetsvarsel');close.style.cssText='position:absolute;right:8px;top:8px;background:transparent;color:white;border:0;font-size:25px;cursor:pointer;padding:4px 8px';
  const bar=document.createElement('div');bar.style.cssText='height:3px;background:'+color+';margin-top:10px;transform-origin:left;transition:transform 15s linear';
