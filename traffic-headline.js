@@ -101,11 +101,12 @@ function renderLocalEvents(){
  const police=window.KsuPoliceStatus?.localEvents?.();
  const road=window.KsuRoadStatus?.getCurrentSnapshot?.();
  const live=typeof window.KsuHeadlineData==='function'?window.KsuHeadlineData():[];
+ const priorityTraffic=(Array.isArray(live)?live:[]).filter(x=>x.priorityResponse===true);
  const weather=(Array.isArray(live)?live:[]).filter(x=>x.category==='LYN OG TORDEN');
  const alerts=window.KsuWeather?.localAlerts?.();
  const thunder=window.KsuThunderStatus?.();
  renderSourceHealth(police,road,alerts,thunder);
- const items=[...(alerts?.items||[]),...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather].sort((a,b)=>headlinePriority(a)-headlinePriority(b));
+ const items=[...(alerts?.items||[]),...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather,...priorityTraffic].sort((a,b)=>headlinePriority(a)-headlinePriority(b));
  const unavailable=[!police?.available?'Politiloggen':null,(!road||road.stale)?'Veitrafikk':null,Date.now()-waterCheckedAt>600000?'Vannmeldinger':null,!alerts?.available?'MET farevarsler':null,!thunder?.lightning?'Lynobservasjoner':null].filter(Boolean);
  const limited=[road&&!road.complete?'Veitrafikk':null,police?.available&&police.partial?'Politiloggen':null].filter(Boolean);
  const shown=showAllLocal?items:items.slice(0,4);
