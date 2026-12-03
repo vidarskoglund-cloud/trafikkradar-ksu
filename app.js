@@ -2654,6 +2654,7 @@ function routeLookupScope(p){
   return '';
 }
 function canLookupRoute(p,now=Date.now()){
+  if(hasVerifiedKsuRoute(p))return false;
   const key=flightRouteKey(p);
   if(!key||!routeLookupScope(p)||routeRequests.has(key)||cachedAircraftRoute(p))return false;
   const last=routeAttempts.get(key);
@@ -2866,6 +2867,7 @@ function route25PilotStats(now=Date.now()){
  return saved;
 }
 function pilot25LookupStatus(p){
+ if(hasVerifiedKsuRoute(p))return '';
  const key=flightRouteKey(p);
  if(!key)return '';
  const stats=route25PilotStats();
@@ -2883,6 +2885,7 @@ function persistRoute25Pilot(stats){
  try{localStorage.setItem(ROUTE25_PILOT_KEY,JSON.stringify(stats))}catch(e){}
 }
 function pilot25Candidate(p,stats){
+ if(hasVerifiedKsuRoute(p))return false;
  const key=flightRouteKey(p);
  return Boolean(key && !p.signalLost && Number.isFinite(ksuDistanceNm(p)) &&
    ksuDistanceNm(p)<=25 && !stats.keys.includes(key) &&
@@ -4252,7 +4255,10 @@ function avinorMatchPlausible(p,f,exact=false){
 // Only retain confirmed operational callsign associations that are independent
 // of the earlier mistaken LN-WDI identification for the Bergen photo aircraft.
 const VERIFIED_KSU_CALLSIGNS=Object.freeze({
- WIF9VK:{flight:'WF568',direction:'A',airport:'BGO'}
+ WIF9VK:{flight:'WF568',direction:'A',airport:'BGO'},
+ // Repeated historical flight records, verified 2026-12-03; see docs/VERIFISERTE-KALLESIGNALER.md.
+ WIF2WK:{flight:'WF576',direction:'A',airport:'BGO'},
+ WIF7D:{flight:'WF577',direction:'D',airport:'BGO'}
 });
 function verifiedKsuCallsignMatch(p,f){
  const call=compactFlightId(p?.flight);
@@ -4263,27 +4269,25 @@ function verifiedKsuCallsignMatch(p,f){
  if(!Number.isFinite(scheduled)||Math.abs(scheduled-Date.now())>150*60000)return false;
  if(verified.registration&&p?.reg&&
     String(p.reg).trim().toUpperCase()!==verified.registration)return false;
- if(ksuDistanceNm(p)>55||!plausibleKsuRouteCorridor(p,f))return false;
+ const distance=ksuDistanceNm(p);
+ if(!Number.isFinite(distance)||distance>55||!plausibleKsuRouteCorridor(p,f))return false;
  if(!avinorMatchPlausible(p,f,true))return false;
- // Reject any contradictory confirmed route; no airport or flight is inferred.
- if(verified.direction==='D'){
-   if(p?.routeData){
-     const aps=Array.isArray(p.routeData._airports)?p.routeData._airports:[];
-     const codes=String(p.routeData.airport_codes||'').toUpperCase();
-     const routeCodes=codes.split(/[-_]/);
-     if(routeCodes.length===2&&
-        (routeCodes[0]!=='KSU'||routeCodes[1]!==verified.airport))return false;
-     if(aps.length>=2){
-       const apCode=a=>String(a?.iata||a?.icao||a?.code||'').toUpperCase();
-       const from=apCode(aps[0]),to=apCode(aps[aps.length-1]);
-       if((from&&from!=='KSU'&&from!=='ENKB')||
-          (to&&to!==verified.airport&&to!=='ENBR'))return false;
-     }
-   }
-   return true;
+ // Reject contradictory confirmed routes in either direction.
+ const expected=verified.direction==='D'?['KSU',verified.airport]:[verified.airport,'KSU'];
+ const canonical=value=>{const code=String(value||'').trim().toUpperCase();return ({ENKB:'KSU',ENBR:'BGO'})[code]||code;};
+ const aps=Array.isArray(p?.routeData?._airports)?p.routeData._airports:[];
+ const codes=String(p?.routeData?.airport_codes||'').toUpperCase().split(/[-_]/);
+ const consistent=(from,to)=>(!from||canonical(from)===expected[0])&&(!to||canonical(to)===expected[1]);
+ if(codes.length===2&&!consistent(codes[0],codes[1]))return false;
+ if(aps.length>=2){
+   const code=a=>a?.iata||a?.icao||a?.code||'';
+   if(!consistent(code(aps[0]),code(aps[aps.length-1])))return false;
  }
  const dest=confirmedRouteDestination(p);
- return !dest||dest.code==='KSU';
+ return !dest||canonical(dest.code)===expected[1];
+}
+function hasVerifiedKsuRoute(p){
+ return Boolean(p?.ksuFlight&&verifiedKsuCallsignMatch(p,p.ksuFlight));
 }
 
 function findKsuFlight(p){
@@ -4300,8 +4304,10 @@ function findKsuFlight(p){
     const t=Date.parse(f.schedule_time||'');
     return !Number.isFinite(t)||Math.abs(t-now)<=8*60*60*1000;
   });
-  const verified=avinorFlights.find(f=>verifiedKsuCallsignMatch(p,f));
-  if(verified)exact.push(verified);
+  if(VERIFIED_KSU_CALLSIGNS[compactFlightId(p.flight)]){
+    const verified=avinorFlights.filter(f=>verifiedKsuCallsignMatch(p,f));
+    return verified.length===1?verified[0]:null;
+  }
   if(exact.length){
     exact.sort((a,b)=>{
       const ta=Date.parse(a.schedule_time||''),tb=Date.parse(b.schedule_time||'');
@@ -4313,7 +4319,7 @@ function findKsuFlight(p){
   }
 
   // Ikke tildel KSU-avgang ut fra selskap, tidspunkt, kurs og posisjon.
-  // WIF9AL og WIF7D er callsigns, ikke entydige WF-rutenumre.
+  // Ukjente operative kallesignal er ikke entydige WF-rutenumre.
   // Bare identitetsbekreftede Avinor-treff ovenfor kan sette ksuFlight.
   return null;
 }
@@ -4335,7 +4341,7 @@ function attachAvinorMatches(){
     }
     if(!p.ksuFlight){
       const call=compactFlightId(p.flight);
-      if(call){
+      if(call&&!VERIFIED_KSU_CALLSIGNS[call]){
         for(const f of avinorFlights){
           const identity=remoteKsuIdentityCache.get(avinorFlightKey(f));
           if(identity?.callsign && compactFlightId(identity.callsign)===call &&
