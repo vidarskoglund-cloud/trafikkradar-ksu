@@ -1939,6 +1939,25 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 }
 
 
+/* Weather: distinguish a city model forecast from airport measurements. */
+@media(display-mode:browser){
+ body:not(.display-on):not(.radar-immersive) .weather-widget{display:flex;flex-direction:column;gap:7px}
+ body:not(.display-on):not(.radar-immersive) .weather-block{padding:9px!important;border:1px solid #29445b;border-radius:9px;background:#102132}
+ body:not(.display-on):not(.radar-immersive) .weather-block[data-kind="forecast"]{order:-1}
+ body:not(.display-on):not(.radar-immersive) .weather-block strong{font-size:12px;color:#e4eff8}
+ body:not(.display-on):not(.radar-immersive) .weather-metrics{gap:5px 8px;margin-top:6px}
+ body:not(.display-on):not(.radar-immersive) .weather-primary{display:flex;flex-direction:column;gap:2px;background:#172e43;padding:6px 8px;border-radius:6px}
+ body:not(.display-on):not(.radar-immersive) .weather-primary b{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
+ body:not(.display-on):not(.radar-immersive) .weather-note{font-size:10px;margin-top:6px}
+}
+.live-source-health-details{margin-top:9px;border-top:1px solid #29445b;padding-top:8px}
+.live-source-health-details summary{font-size:12px;color:#c9deee;cursor:pointer}
+.live-source-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;line-height:1.4;padding:5px 0;border-bottom:1px solid #263b4f;color:#d6e3ef}
+.live-source-state{white-space:nowrap;color:#a9c2d5;font-weight:600}
+.live-source-state[data-state="available"]{color:#8bd5b1}
+.live-source-state[data-state="limited"]{color:#f0c66f}
+.live-source-state[data-state="unavailable"]{color:#eab1a9}
+.live-source-health-details p{font-size:10px;line-height:1.4;color:#9db8cc;margin:7px 0 0}
 /* Compact, accessible map actions below Leaflet zoom. */
 .live-map-controls{display:flex;flex-direction:column;overflow:hidden;border-radius:7px!important;box-shadow:0 2px 6px #0006}
 .live-map-controls button{display:block;box-sizing:border-box;min-width:70px;min-height:34px;padding:4px 7px;background:#fff;color:#172b3b;border:0;font:650 11px/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
@@ -2092,7 +2111,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  <span class="immersive-sheet-grip" aria-hidden="true"></span>
  <span class="immersive-sheet-line"><strong id="immersive-sheet-name">Velg fly eller fartøy</strong><span id="immersive-sheet-facts">Trykk for detaljer</span><span class="immersive-sheet-chevron" aria-hidden="true">⌃</span></span>
 </button>
-<section id="local-events" class="local-events-overview" aria-labelledby="local-events-title"><h2 id="local-events-title">Lokale hendelser</h2><p class="local-events-caption">Aktuelle og nylig avsluttede meldinger</p><div id="local-event-list"><div class="live-event-empty">Kontrollerer datakildene…</div></div><div class="live-event-actions"><button id="local-events-more" type="button" aria-controls="local-event-list" aria-expanded="false" hidden>Vis flere</button><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis kildedetaljer</button></div><div id="local-source-status" class="live-source-note"></div></section>
+<section id="local-events" class="local-events-overview" aria-labelledby="local-events-title"><h2 id="local-events-title">Lokale hendelser</h2><p class="local-events-caption">Aktuelle og nylig avsluttede meldinger</p><div id="local-event-list"><div class="live-event-empty">Kontrollerer datakildene…</div></div><div class="live-event-actions"><button id="local-events-more" type="button" aria-controls="local-event-list" aria-expanded="false" hidden>Vis flere</button><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis kildedetaljer</button></div><div id="local-source-status" class="live-source-note"></div><details class="live-source-health-details"><summary>Datakilder og tilgjengelighet</summary><div id="live-source-health"><div class="live-event-empty">Kontrollerer datakildene…</div></div><p>Status gjelder mottatte data, ikke garanti for full dekning eller fravær av hendelser.</p></details></section>
 <div id="immersive-sheet-content"><div class="mobile-target-card"><h2 id="aircraft-panel-title">Fly i området</h2><div id="cards" class="cards"></div><div id="type-info"></div></div></div><section class="fs-schedule sidebar-fold always-visible"><h3>Flyavganger og ankomster · KSU</h3><div id="avinor-list-side"></div></section>
 <section class="speedboat-side sidebar-fold always-visible"><h3>Hurtigbåt · Kristiansund</h3><div id="speedboat-list-side" aria-live="polite"><div class="schedule-empty">Henter rutetider fra Entur…</div></div>
 <small class="speedboat-credit">AtB rute 800 · <a href="https://entur.no/" target="_blank" rel="noopener noreferrer">Entur</a></small></section>
@@ -2175,7 +2194,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="vessel-photos.js?v=17"></script>
 <script src="speedboat-schedule.js?v=6"></script>
 <script src="road-status.js?v=15"></script>
-<script src="weather.js?v=5"></script>
+<script src="weather.js?v=6"></script>
 <script src="map/traffic-notice-utils.js?v=1"></script>
 <script src="map/route-city-fallback.js?v=1"></script>
 <script src="aircraft/track-history.js?v=1"></script>
@@ -2186,11 +2205,11 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261203-weather-areas"></script>
+<script src="app.js?v=20261203-weather-health"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=8"></script>
-<script src="traffic-headline.js?v=11"></script>
+<script src="traffic-headline.js?v=12"></script>
 
 
 <script>
