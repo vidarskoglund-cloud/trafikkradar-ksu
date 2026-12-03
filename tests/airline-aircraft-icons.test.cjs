@@ -7,13 +7,14 @@ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const start=app.indexOf('const AIRLINE_ICON_STYLES=');
 const end=app.indexOf('function planeKey(p)',start);
 assert.ok(start>=0&&end>start);
-const state=new Function('L','getTrackDeg','isHelicopter','localRelevant','specialFlightCategory',
+const state=new Function('L','getTrackDeg','isHelicopter','localRelevant','specialFlightCategory','remoteGround',
  app.slice(start,end)+';return {planeIcon,aircraftAirlineIcon,helicopterIconCategory,militaryIconCategory};')(
  {divIcon:options=>options},
  p=>Number(p.track??0),
  p=>p.type==='S92',
  ()=>false,
- p=>(p.role==='ambulance'||p.flight==='BNOV')?{id:'ambulance',label:'Luftambulanse'}:p.role?{id:p.role,label:p.role}:null
+ p=>(p.role==='ambulance'||p.flight==='BNOV')?{id:'ambulance',label:'Luftambulanse'}:p.role?{id:p.role,label:p.role}:null,
+ p=>p.remoteGround===true
 );
 test('known airline ICAO callsigns receive matching map-only badges',()=>{
  for(const [flight,cls,label] of [
@@ -47,7 +48,7 @@ test('brand labels remain horizontal while aircraft itself rotates',()=>{
  assert.match(icon.html,/<\/div><span class="airline-marker-label"/);
  assert.match(html,/\.plane-wrap\.airline-known \.airline-marker-label/);
  assert.match(html,/\.plane-wrap\.is-selected\.airline-known \.plane-marker/);
- assert.match(html,/app\.js\?v=225/);
+ assert.match(html,/src="app\.js\?v=[^"]+"/);
 });
 test('classification does not introduce paid API or network lookups',()=>{
  assert.doesNotMatch(app.slice(start,end),/fetch\(|workers\.dev|FlightAware|\/route/);
@@ -143,4 +144,10 @@ test('new helicopter rotor is recognizable and emergency overrides military',()=
  const emergency=state.planeIcon({type:'S92',role:'military',squawk:'7700'});
  assert.match(emergency.className,/heli-emergency/);
  assert.doesNotMatch(emergency.html,/military-insignia/);
+});
+
+test('remote ground styling is smaller and subdued without changing heading',()=>{
+ const icon=state.planeIcon({type:'A320',flight:'SAS123',track:90,remoteGround:true});
+ assert.match(icon.html,/rotate\(90deg\) scale\(\.65\)/);
+ assert.match(icon.html,/opacity:\.7/);
 });
