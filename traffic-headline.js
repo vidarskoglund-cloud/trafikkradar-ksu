@@ -44,16 +44,22 @@ async function refreshWaterNotices(){
 }
 function waterHeadlines(){
  if(Date.now()-waterCheckedAt>600000)return [];
- return waterNotices.map(n=>({level:n.incident_status==='boil_advisory_reported'?2:4,priorityWater:n.incident_status==='boil_advisory_reported',category:'VANN OG AVLØP',message:typeof n.display_title==='string'&&n.display_title.trim()?n.display_title:n.title,detail:'Kristiansund kommune · sist meldte status · les originalmelding',url:n.url,mapSource:'water',mapId:n.id}));
+ return waterNotices.map(n=>({level:n.incident_status==='boil_advisory_reported'?2:4,priorityWater:!['boil_advisory_lifted_reported','supply_restored_reported'].includes(n.incident_status),category:'VANN OG AVLØP',message:typeof n.display_title==='string'&&n.display_title.trim()?n.display_title:n.title,detail:'Kristiansund kommune · sist meldte status · les originalmelding',url:n.url,mapSource:'water',mapId:n.id}));
 }
 refreshWaterNotices();
 setInterval(refreshWaterNotices,300000);
+// Highest priority is shared by current safety events and explicitly identified response services.
+function headlinePriority(x){
+ if(x.state==='ended')return 6;
+ if(x.priorityResponse===true||x.priorityWater===true||x.priorityPower===true||x.category==='LYN OG TORDEN'||x.category==='FAREVARSEL'||(x.category==='POLITILOGGEN'&&x.state==='active'))return 0;
+ return x.level;
+}
 function collect(){
  const live=typeof window.KsuHeadlineData==='function'?window.KsuHeadlineData():[];
  const police=window.KsuPoliceStatus?.headlines?.()||[];
  const alerts=window.KsuWeather?.localAlerts?.()?.items||[];
  const items=[...alerts,...waterHeadlines(),...roadHeadlines(),...police,...(Array.isArray(live)?live:[])];
- return items.length?items.sort((a,b)=>a.level-b.level):[fallback];
+ return items.length?items.sort((a,b)=>headlinePriority(a)-headlinePriority(b)):[fallback];
 }
 // Reuse existing snapshots: no extra requests for the overview.
 const localList=document.getElementById('local-event-list');
@@ -73,6 +79,7 @@ function renderSourceHealth(police,road,alerts,thunder){
   ['Politiloggen',police?.available?police.partial?'limited':'available':'unavailable'],
   ['Veitrafikk · DATEX',road&&!road.stale?road.complete?'available':'limited':'unavailable'],
   ['Vannmeldinger',waterCheckedAt>0&&Date.now()-waterCheckedAt<=600000?'available':'unavailable'],
+  ['Strøm · Mellom','not-connected'],
   ['Værprognose · MET',weather.forecast||'pending'],
   ['Målinger · Kvernberget',weather.observation||'pending'],
   ['Røde/oransje farevarsler',alerts?.available?'available':'unavailable'],
@@ -81,7 +88,7 @@ function renderSourceHealth(police,road,alerts,thunder){
  ];
  const key=JSON.stringify(rows);if(key===sourceRenderKey)return;sourceRenderKey=key;
  root.replaceChildren();
- const labels={available:'Data mottatt',limited:'Begrenset',unavailable:'Ikke bekreftet',pending:'Kontrollerer',paused:'Pauset'};
+ const labels={available:'Data mottatt',limited:'Begrenset',unavailable:'Ikke bekreftet',pending:'Kontrollerer',paused:'Pauset','not-connected':'Ikke tilkoblet'};
  for(const [name,state] of rows){
   const row=document.createElement('div');row.className='live-source-row';
   const label=document.createElement('span');label.textContent=name;
@@ -98,7 +105,7 @@ function renderLocalEvents(){
  const alerts=window.KsuWeather?.localAlerts?.();
  const thunder=window.KsuThunderStatus?.();
  renderSourceHealth(police,road,alerts,thunder);
- const items=[...(alerts?.items||[]),...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather].sort((a,b)=>a.level-b.level);
+ const items=[...(alerts?.items||[]),...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather].sort((a,b)=>headlinePriority(a)-headlinePriority(b));
  const unavailable=[!police?.available?'Politiloggen':null,(!road||road.stale)?'Veitrafikk':null,Date.now()-waterCheckedAt>600000?'Vannmeldinger':null,!alerts?.available?'MET farevarsler':null,!thunder?.lightning?'Lynobservasjoner':null].filter(Boolean);
  const limited=[road&&!road.complete?'Veitrafikk':null,police?.available&&police.partial?'Politiloggen':null].filter(Boolean);
  const shown=showAllLocal?items:items.slice(0,4);
@@ -165,11 +172,13 @@ function publishRoadNews(){
 // Recur with current safety advice, while allowing other headlines their turn.
 function chooseHeadline(items,now){
  const slot=Math.floor(now/12000);
- const urgent=items.filter(x=>x.severity==='red'||x.priorityWater===true);
+ const urgent=items.filter(x=>headlinePriority(x)===0);
  if(!urgent.length)return items[slot%items.length];
  const other=items.filter(x=>!urgent.includes(x));
  if(!other.length)return urgent[slot%urgent.length];
- return slot%2===0?urgent[Math.floor(slot/2)%urgent.length]:other[Math.floor(slot/2)%other.length];
+ // Three of four slots for safety, each group rotates independently.
+ const group=Math.floor(slot/4);
+ return slot%4===3?other[group%other.length]:urgent[(slot-group)%urgent.length];
 }
 function cycle(){
  publishRoadNews();
