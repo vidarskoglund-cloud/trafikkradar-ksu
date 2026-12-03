@@ -7,7 +7,7 @@ const REFRESH=60*1000;
 const POLICE_UI_VERSION='7';
 const list=document.getElementById('police-incidents');
 const stamp=document.getElementById('police-update');
-let incidents=[],lastGood=0,healthy=false;
+let incidents=[],lastGood=0,healthy=false,partial=false;
 function isTrafficControl(i){return /trafikk?kontroll|fartskontroll|hastighetskontroll/i.test(String(i.label||''));}
 function eventLabel(i){return String(i.label||categoryName(i.category)).slice(0,44);}
 function maxAge(i){return isTrafficControl(i)?30*60000:i.active?6*3600000:3*3600000;}
@@ -83,13 +83,13 @@ function render(){
   row.append(main,when);list.append(row);
  }
  const note=document.createElement('small');note.className='police-note';
- note.textContent='Kilde: Politiloggen · ikke nødvendigvis pågående · område, ikke eksakt sted.';
+ note.textContent='Kilde: Politiloggen · ikke nødvendigvis pågående · område, ikke eksakt sted.'+(partial?' Delvis datasett.':'');
  list.append(note);
 }
 window.KsuPoliceStatus={
  localEvents(){
-  if(!healthy)return {available:false,items:[]};
-  return {available:true,items:recent().filter(item=>!isTrafficControl(item)).map(item=>({
+  if(!healthy||Date.now()-lastGood>180000)return {available:false,partial:false,items:[]};
+  return {available:true,partial,items:recent().filter(item=>!isTrafficControl(item)).map(item=>({
     level:item.active?2:6,category:'POLITILOGGEN',
     message:eventLabel(item)+' · '+String(item.landmark||item.street||item.area||'Kristiansund').slice(0,60),
     detail:clock(item.updated_at)+' · '+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen'),
@@ -97,7 +97,7 @@ window.KsuPoliceStatus={
   }))};
  },
  headlines(){
-  if(!healthy)return [];
+  if(!healthy||Date.now()-lastGood>180000)return [];
   return recent().filter(item=>!isTrafficControl(item)&&
      Date.now()-localTime(item.updated_at)<(item.active?2*3600000:30*60000))
    .slice(0,2).map(item=>({
@@ -157,7 +157,7 @@ async function refresh(){
   if(!json.ok||!Array.isArray(json.incidents))throw Error('Uventet API-svar');
   incidents=json.incidents.filter(i=>i&&validCategory(i.category)&&
    typeof i.updated_at==='string'&&typeof i.area==='string').slice(0,10);
-  healthy=true;lastGood=Date.now();
+  healthy=true;partial=json.partial===true;lastGood=Date.now();
   window.KsuPoliceMap?.update(recent());
   announcePoliceNews();
  }catch(error){
