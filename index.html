@@ -2206,6 +2206,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .map-settings-dialog .map-layer-grid input[type=checkbox]{width:20px!important;height:20px!important;flex-basis:20px;accent-color:#59b9e4}
 .map-settings-dialog .map-layer-grid label:has(input:checked){background:#18364d;border-color:#4b96bb}
 .map-settings-dialog .map-layer-settings small{font-size:12px;margin-top:12px}
+.map-settings-tools{margin-top:16px}
 .map-settings-footer{border-top:1px solid #29445b}
 .map-settings-footer span{font-size:12px;color:#b3c9da}
 .map-settings-done{min-width:120px;min-height:44px;background:#245979;color:#fff;font-size:15px}
@@ -2267,7 +2268,15 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 </section>
 <section id="mobile-weather" class="schedule weather-regular"><h2>Vær · Kristiansund</h2><div id="weather-regular" class="weather-widget" aria-live="polite">Henter vær fra Kvernberget og MET…</div></section>
 
-<details id="photo-identify" class="settings-panel photo-identify-panel" style="margin-top:12px">
+
+</main>
+<dialog id="map-settings-panel" class="map-settings-dialog" aria-labelledby="map-settings-title">
+ <div class="map-settings-header"><div><h2 id="map-settings-title">Innstillinger</h2><p>Tilpass Kristiansund Live</p></div><form method="dialog"><button type="submit" class="map-settings-close" aria-label="Lukk innstillinger">×</button></form></div>
+ <div class="map-settings-body"><section aria-labelledby="map-settings-notification-title"><h3 id="map-settings-notification-title">Varsler og lyd</h3><div class="settings-grid">
+<button id="notify">Nettleservarsler</button>
+<button id="proximity-sound" aria-pressed="true">Nærhetslyd: på</button>
+<small id="sound-note" style="grid-column:1/-1;color:var(--m)">Lyd er på som standard. Nettleseren kan kreve ett trykk før lyd spilles.</small>
+</div></section><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og farevarsler</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label></div><small>Valgene lagres automatisk. Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small></fieldset><section class="map-settings-tools" aria-label="Ekstra verktøy"><details id="photo-identify" class="photo-identify-panel">
 <summary>Identifiser fly eller båt fra bilde (test)</summary>
 <p class="muted">Velg et originalt JPEG-bilde. EXIF, GPS og kompassretning leses kun på denne enheten. Ingen bilder eller posisjoner lastes opp eller lagres.</p>
 <div class="photo-id-fields">
@@ -2283,15 +2292,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <small id="photo-id-status" role="status">Ingen foto valgt. Ingenting lagres eller sendes til serveren.</small>
 <div id="photo-id-results" aria-live="polite"></div>
 <small>Første versjon sammenligner bare bilder tatt omtrent samtidig med ferske AIS/ADS-B-posisjoner. Historiske spor og identifikasjon av eldre bilder er ikke etablert. Treffer er forslag, ikke bekreftelser.</small>
-</div></details>
-</main>
-<dialog id="map-settings-panel" class="map-settings-dialog" aria-labelledby="map-settings-title">
- <div class="map-settings-header"><div><h2 id="map-settings-title">Innstillinger</h2><p>Tilpass Kristiansund Live</p></div><form method="dialog"><button type="submit" class="map-settings-close" aria-label="Lukk innstillinger">×</button></form></div>
- <div class="map-settings-body"><section aria-labelledby="map-settings-notification-title"><h3 id="map-settings-notification-title">Varsler og lyd</h3><div class="settings-grid">
-<button id="notify">Nettleservarsler</button>
-<button id="proximity-sound" aria-pressed="true">Nærhetslyd: på</button>
-<small id="sound-note" style="grid-column:1/-1;color:var(--m)">Lyd er på som standard. Nettleseren kan kreve ett trykk før lyd spilles.</small>
-</div></section><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og farevarsler</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label></div><small>Valgene lagres automatisk. Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small></fieldset></div><div class="map-settings-footer"><span>Endringer lagres automatisk på denne enheten.</span><form method="dialog"><button class="map-settings-done" type="submit">Ferdig</button></form></div></dialog>
+</div></details></section></div><div class="map-settings-footer"><span>Kartlag og lyd lagres automatisk på denne enheten.</span><form method="dialog"><button class="map-settings-done" type="submit">Ferdig</button></form></div></dialog>
 <footer aria-label="Datakilder og nyttige lenker">
   <div class="live-footer">
   <details class="live-footer-sources"><summary>Datakilder og kreditering</summary>
