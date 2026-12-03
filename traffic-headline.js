@@ -6,7 +6,7 @@ const tag=document.getElementById('traffic-headline-tag');
 const title=document.getElementById('traffic-headline-title');
 const note=document.getElementById('traffic-headline-note');
 if(!banner||!tag||!title||!note)return;
-const fallback={category:'OVERSIKT',message:'Trafikkbildet oppdateres automatisk',detail:'Fly, fartøy og registrerte veihendelser fra tilgjengelige kilder'};
+const fallback={category:'OVERSIKT',message:'Lokaloversikten oppdateres automatisk',detail:'Trafikk, vær og lokale meldinger fra tilgjengelige kilder'};
 let activeKey='',shownSince=0;
 function short(value,length){return String(value||'').replace(/\s+/g,' ').trim().slice(0,length);}
 function roadHeadlines(){
@@ -55,6 +55,40 @@ function collect(){
  const items=[...waterHeadlines(),...roadHeadlines(),...police,...(Array.isArray(live)?live:[])];
  return items.length?items.sort((a,b)=>a.level-b.level):[fallback];
 }
+// Reuse existing snapshots: no extra requests for the overview.
+const localList=document.getElementById('local-event-list');
+let localListKey='';
+function renderLocalEvents(){
+ if(!localList)return;
+ const police=window.KsuPoliceStatus?.localEvents?.();
+ const road=window.KsuRoadStatus?.getCurrentSnapshot?.();
+ const live=typeof window.KsuHeadlineData==='function'?window.KsuHeadlineData():[];
+ const weather=(Array.isArray(live)?live:[]).filter(x=>x.category==='LYN OG TORDEN');
+ const items=[...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather].sort((a,b)=>a.level-b.level);
+ const unavailable=[!police?.available?'Politiloggen':null,(!road||road.stale)?'Veitrafikk':null,Date.now()-waterCheckedAt>600000?'Vannmeldinger':null].filter(Boolean);
+ const shown=items.slice(0,6);
+ const key=JSON.stringify([shown,unavailable]);
+ if(key===localListKey)return;
+ localListKey=key;localList.replaceChildren();
+ for(const x of shown){
+  const row=document.createElement('div');row.className='live-event-row';row.dataset.kind=x.category;
+  if(x.state)row.dataset.state=x.state;
+  const dot=document.createElement('span');dot.className='live-event-dot';dot.setAttribute('aria-hidden','true');
+  const content=document.createElement('div');
+  const label=document.createElement('div');label.className='live-event-tag';label.textContent=x.category;
+  const heading=document.createElement('div');heading.className='live-event-title';
+  if(x.url&&/^https:\/\/(?:www\.politiet\.no|www\.kristiansund\.kommune\.no)\//.test(x.url)){
+   const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.message;heading.append(a);
+  }else heading.textContent=x.message;
+  const detail=document.createElement('div');detail.className='live-event-detail';detail.textContent=x.detail||'';
+  content.append(label,heading,detail);row.append(dot,content);localList.append(row);
+ }
+ if(!shown.length||unavailable.length||items.length>shown.length){
+  const info=document.createElement('div');info.className='live-event-empty';
+  info.textContent=[!shown.length?'Ingen meldinger å vise fra mottatte kilder.':null,unavailable.length?'Ikke bekreftet oppdatert: '+unavailable.join(', ')+'.':null,items.length>shown.length?'Flere meldinger i kildeoversiktene nedenfor.':null].filter(Boolean).join(' ');
+  localList.append(info);
+ }
+}
 function show(x){
  const key=x.category+'|'+x.message+'|'+x.detail+'|'+(x.url||'');
  if(key===activeKey)return;
@@ -79,6 +113,7 @@ function publishRoadNews(){
 }
 function cycle(){
  publishRoadNews();
+ renderLocalEvents();
  const items=collect();
  const now=Date.now();
  // Display each message for 12 seconds, without shifting other elements.
