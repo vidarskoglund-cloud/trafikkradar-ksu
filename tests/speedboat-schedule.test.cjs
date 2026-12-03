@@ -69,3 +69,11 @@ test('Entur GraphQL query uses documented serviceJourney line and asks for both 
  assert.match(file,/call\?\.serviceJourney\?\.line/);
  assert.doesNotMatch(file,/^\s*line\{publicCode transportMode\}/m);
 });
+
+test('cached additional timetables may be expanded without changing the default two-row summary',()=>{
+ const rows=[call(),call({aimedDepartureTime:'2026-11-22T20:30:00+01:00'}),call({aimedDepartureTime:'2026-11-22T21:30:00+01:00'})];
+ assert.equal(sched.toRows(rows,when).length,2);
+ assert.equal(sched.toRows(rows,when,6).length,3);
+ assert.match(file,/Flere båttider/);
+ assert.match(file,/rows\.slice\(0,2\)/);
+});
