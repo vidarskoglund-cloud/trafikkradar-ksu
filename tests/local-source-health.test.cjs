@@ -183,7 +183,7 @@ test('settings open a native modal outside the map grid and preserve every exist
  handlers.close();assert.equal(focused,1);
 });
 
-test('desktop combines object and timetable by mode and restores original card outside desktop',()=>{
+test('desktop and ordinary mobile combine object and timetable, restoring card in fullscreen',()=>{
  assert.match(html,/<div id="desktop-aircraft-target"><\/div><div id="avinor-list-side"/);
  assert.match(html,/<div id="desktop-vessel-target"><\/div><div class="traffic-timetable-label">Hurtigbåt<\/div><div id="speedboat-list-side"/);
  const a=html.indexOf("  const home=document.getElementById('immersive-sheet-content');"),b=html.indexOf(' })();',a);
@@ -306,4 +306,28 @@ test('notification toggle stops local alerts and unsubscribes background push, p
  assert.match(app,/if\(!notificationsEnabled\(\)\)return;\s*await reg.showNotification\('Fly innen 50 NM/);
  assert.match(html,/id="notify" type="button" aria-pressed="false"/);
  assert.match(html,/id="proximity-sound"/);
+});
+
+test('ordinary mobile reuses one traffic overview with direct anchors, map first and accessible controls',()=>{
+ const a=html.indexOf('/* Mobile Live overview:'),b=html.indexOf('</style>',a);
+ assert.ok(a>=0&&b>a);
+ const css=html.slice(a,b);
+ assert.match(css,/@media\(max-width:899px\) and \(display-mode:browser\)/);
+ assert.match(css,/main>#stats\{order:-2/);
+ assert.match(css,/main>#map\{order:0;height:54svh/);
+ assert.match(css,/\.mobile-quick-nav\{order:1;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
+ assert.match(css,/\.mobile-quick-nav a\{min-height:44px/);
+ assert.match(css,/main>\.local-events-overview\{order:2/);
+ assert.match(css,/main>\.nearest-panel\{order:3;display:flex!important/);
+ assert.match(css,/main>#mobile-departures,[\s\S]*?main>#mobile-weather,[\s\S]*?\.road-status-side\{display:none!important\}/);
+ assert.match(css,/\.map-settings-dialog\{width:calc\(100% - 16px\)/);
+ for(const id of ['map','local-events','air-traffic-section','sea-traffic-section','weather-section']){
+  assert.ok(html.includes('href="#'+id+'"'),id+' navigation');
+  assert.equal(html.split('id="'+id+'"').length,2,id+' unique');
+ }
+ assert.match(html,/matchMedia\('\(min-width:900px\) and \(min-height:640px\) and \(display-mode:browser\), \(max-width:899px\) and \(display-mode:browser\)'\)/);
+ assert.match(app,/const desktopSidebar=window\.matchMedia\('\(min-width:900px\), \(max-width:899px\) and \(display-mode:browser\)'\)/);
+ assert.match(headline,/const compact=window\.matchMedia\('\(display-mode:browser\)'\)/);
+ assert.match(headline,/const defaultRows=visibleLocalEvents\(items,false,compact\?2:4\)/);
+ assert.match(html,/id="mobile-radar-toggle"/);
 });
