@@ -92,8 +92,8 @@ function renderLocalEvents(){
   const detail=document.createElement('div');detail.className='live-event-detail';detail.textContent=x.detail||'';
   content.append(label,heading,detail);
   if(mapAvailable[index]){
-   const locate=document.createElement('button');locate.type='button';locate.className='live-event-locate';locate.textContent='Vis på kart';
-   locate.setAttribute('aria-label','Vis på kart: '+x.message);
+   const locate=document.createElement('button');locate.type='button';locate.className='live-event-locate';locate.textContent=x.mapSource==='warning'?'Vis varselområde':x.mapSource==='lightning'?'Vis siste lyn':'Vis på kart';
+   locate.setAttribute('aria-label',locate.textContent+': '+x.message);
    locate.addEventListener('click',()=>{
     if(!window.KsuLocalEventMap?.show(x.mapSource,x.mapId)){
      locate.textContent='Sted ikke tilgjengelig';locate.disabled=true;
