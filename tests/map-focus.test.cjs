@@ -66,7 +66,7 @@ test('confirmed KSU arrival remains a candidate at 38 NM, but not beyond 50 NM',
 });
 test('existing map focus hold, manual pause and 50 NM count are retained',()=>{
  assert.match(source,/SMART_MAP_HOLD_MS=30000/);
- assert.match(source,/SMART_MAP_MANUAL_MS=120000/);
+ assert.match(source,/SMART_MAP_MANUAL_MS=300000/);
  assert.match(source,/if\(now<manualMapUntil\)return/);
  const stats=new Function('ksuDistanceNm',extract('function aircraftSnapshotStats(','function render(autoFit=')+';return aircraftSnapshotStats')(p=>p.distance);
  assert.deepEqual(stats([plane(49),plane(50),plane(51),plane(12,{signalLost:true})]),{nearCount:2,closestText:'49.0 NM'});
@@ -92,9 +92,9 @@ test('idle view does not select aircraft with stale signal or implausible distan
  assert.equal(c.idleAircraftGlimpse([plane(56,{signalLost:true})],1000),null);
  assert.equal(c.idleAircraftGlimpse([plane(125)],1000),null);
 });
-test('manual map gestures retain the two-minute pause including explicit controls',()=>{
- assert.match(source,/SMART_MAP_MANUAL_MS=120000/);
- assert.match(source,/map\.on\('dragstart',\(\)=>\{manualMapUntil=cameraPopupOpen\?Number\.POSITIVE_INFINITY:Date\.now\(\)\+120000/);
+test('manual map gestures retain the five-minute pause including explicit controls',()=>{
+ assert.match(source,/SMART_MAP_MANUAL_MS=300000/);
+ assert.match(source,/map\.on\('dragstart',\(\)=>\{holdManualMapControl\(\);if\(autoMapTransition\)\{map\.stop\(\)/);
  assert.match(source,/if\(now<manualMapUntil\)return/);
  assert.match(source,/if\(!autoMapTransition\)holdManualMapControl\(\)/);
  assert.match(source,/const until=Date\.now\(\)\+SMART_MAP_MANUAL_MS/);
@@ -116,7 +116,7 @@ test('automatic harbor selection requires vessel map priority and observed movem
  assert.match(source,/row\.observed<1/);
  assert.match(source,/speed<1\.5/);
 });
-test('manually selected vessel stays selected for two minutes',()=>{
+test('manually selected vessel stays selected for five minutes',()=>{
  assert.match(source,/manualVesselSelectionUntil=Date\.now\(\)\+SMART_MAP_MANUAL_MS/);
  assert.match(source,/if\(now<manualVesselSelectionUntil\)return/);
 });
