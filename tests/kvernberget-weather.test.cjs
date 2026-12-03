@@ -55,7 +55,7 @@ test('UI shows unavailable rather than silently using forecast as Kvernberget me
  assert.match(client,/observedFresh\(observation\)/);
  assert.match(page,/weather-side/);
  assert.match(page,/weather-regular/);
- assert.match(page,/weather\.js\?v=1/);
+ assert.match(page,/weather\.js\?v=\d+/);
 });
 
 test('pressure reported in hPa is not multiplied and nonsense is rejected',()=>{
