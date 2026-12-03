@@ -2141,8 +2141,8 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-event-actions button{min-height:44px}
 }
 /* Phase 15: one-screen ordinary desktop overview, expand for details. */
-.live-event-extra summary,.weather-extra summary{cursor:pointer;color:#a9c2d5;font-size:11px;line-height:1.4}
-.live-event-extra summary:focus-visible,.weather-extra summary:focus-visible{outline:2px solid #6ee7ff}
+.live-event-extra summary,.weather-extra summary,.schedule-more summary{cursor:pointer;color:#a9c2d5;font-size:11px;line-height:1.4}
+.live-event-extra summary:focus-visible,.weather-extra summary:focus-visible,.schedule-more summary:focus-visible{outline:2px solid #6ee7ff}
 @media(min-width:900px) and (display-mode:browser){
  body:not(.display-on):not(.radar-immersive) .nearest-panel #immersive-sheet-content{order:-3}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side{order:-2}
@@ -2271,7 +2271,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script>window.addEventListener('error',e=>{const s=document.getElementById('status');if(s){s.textContent='JS-feil: '+e.message;s.className='err'}});</script>
 <script src="aircraft-photos.js?v=11"></script>
 <script src="vessel-photos.js?v=17"></script>
-<script src="speedboat-schedule.js?v=7"></script>
+<script src="speedboat-schedule.js?v=8"></script>
 <script src="road-status.js?v=15"></script>
 <script src="weather.js?v=7"></script>
 <script src="map/traffic-notice-utils.js?v=1"></script>
