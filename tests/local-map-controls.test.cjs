@@ -38,3 +38,15 @@ test('camera, active gesture and unknown action cannot change map',()=>{
  }
  const f=fixture();assert.equal(f.run('unknown'),false);assert.equal(f.actions.length,0);
 });
+
+
+test('city overview reduces routine vessel labels below zoom 14',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const source=src.slice(src.indexOf('function updateVesselLabelDensity(){'),src.indexOf("map.on('zoomend',()=>{document.getElementById('map').classList.toggle('wide-map'"));
+ const calls=[];let zoom=12;
+ const run=new Function('document','map',source+'\nreturn updateVesselLabelDensity;')({getElementById:()=>({classList:{toggle:(...a)=>calls.push(a)}})},{getZoom:()=>zoom});
+ run();zoom=14;run();zoom=9;run();
+ assert.deepEqual(calls,[['compact-vessel-labels',true],['compact-vessel-labels',false],['compact-vessel-labels',true]]);
+ assert.equal((src.match(/updateVesselLabelDensity\(\);/g)||[]).length,2);
+ assert.ok(html.includes('.compact-vessel-labels .vessel-wrap:not(.is-focused):not(:hover):not(:focus-within) :is(.fast-ferry-label,.coastal-ship-label,.vessel-priority-label,.vessel-secondary-label){display:none}'));
+});

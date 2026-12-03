@@ -86,7 +86,7 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}
   <div class="fa-bar"><i id="fa-progress"></i></div>
   <div class="fa-note" id="fa-note">Henter rapportert forbruk…</div>
  </div>
- <p class="note">Grensen er en intern sikkerhetssperre, ikke en garanti for leverandørfaktura. Verifiser faktisk forbruk hos FlightAware ved behov.</p>
+ <p class="note">Den interne grensen er 4,50 USD per måned. Grensen er en intern sikkerhetssperre, ikke en garanti for leverandørfaktura. Verifiser faktisk forbruk hos FlightAware ved behov.</p>
 </section>
 <details class="fold" id="offshore-fold">
  <summary>Offshorehelikoptre · dekningsmåling (lokal test)</summary>
@@ -109,14 +109,14 @@ footer{padding:20px;text-align:center;color:var(--muted);font-size:11px}
   <section><h3>Aktiv flyposisjonskilde · lokal måling</h3><div class="grid" id="sources"></div></section>
   <section><h3>Lokale driftsmålinger</h3><div class="grid" id="metrics"></div></section>
   <section><h3>adsb.fi-feilsøking</h3><div class="note" id="diagnosis"></div><p class="note">Direkte <a href="https://opendata.adsb.fi/api/v3/lat/63.1118/lon/7.8245/dist/75" target="_blank" rel="noopener noreferrer">API-test for KSU (75 NM)</a> gir et ekstra oppslag.</p></section>
-  <details><summary>Historiske, ikke aktive posisjonskilder</summary><div id="inactive-sources"></div></details>
+  <details><summary>Historiske, ikke aktive posisjonskilder</summary><p class="note">Ikke brukt til flyposisjoner betyr ikke nødvendigvis ute av drift. Worker kan fortsatt levere AIS og ruteoppslag.</p><div id="inactive-sources"></div></details>
   <section><h3>Gratis ruteoppslag · 25 NM</h3><div class="grid" id="route25-stats">
     <div class="card"><small>FORSØK · DENNE NETTLESEREN</small><strong id="route25-attempts">–</strong></div>
     <div class="card"><small>RUTER FUNNET</small><strong id="route25-found">–</strong></div>
     <div class="card"><small>INGEN RUTE / FEIL</small><strong id="route25-unresolved">–</strong></div>
     <div class="card"><small>BETALTE OPPSLAG</small><strong id="route25-paid">0</strong></div>
     <div class="card"><small>ESTIMERT KOSTNAD</small><strong id="route25-cost">USD 0,00</strong></div>
-   </div><p class="note">Tallene er hentet fra denne nettleseren og er ikke samlet statistikk for hele tjenesten.</p></section>
+   </div><p class="note">Tallene er hentet fra denne nettleseren og er ikke samlet statistikk for hele tjenesten. 25 NM-testen tillater ikke betalte FlightAware-oppslag (uten betalt fallback). Ett forsøk per flynummer og UTC-dato i denne nettleseren, maksimalt 120 forsøk per UTC-dato og minst 15 sekunder mellom nye forsøk. Andre ruteoppslag kan ha egne kostnadsregler. Den aktive Worker-versjonen må kontrolleres separat.</p></section>
  </div>
 </details>
 <details class="fold" id="analytics-fold">

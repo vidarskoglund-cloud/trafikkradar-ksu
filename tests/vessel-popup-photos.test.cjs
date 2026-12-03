@@ -14,7 +14,7 @@ test('AIS vessel marker popup has an image slot and lazy photo loading',()=>{
 });
 test('AIS popup reuses strictly matched Commons photo search, safely attributed',()=>{
  assert.match(photos,/window\.loadVesselPopupPhoto=async function/);
- assert.match(photos,/const photo=await search\(v\)/);
+ assert.match(photos,/const candidate=await search\(v\);\s*const photo=candidate\?\.confirmedId\?candidate:null/);
  assert.match(photos,/host\.dataset\.vesselPhotoKey!==key/);
  assert.match(photos,/photo\.source/);
  assert.match(photos,/photo\.license/);
@@ -22,11 +22,11 @@ test('AIS popup reuses strictly matched Commons photo search, safely attributed'
  assert.match(photos,/photo\.confirmedId/);
  assert.match(photos,/if\(!photo\)/);
  assert.match(photos,/Se etter fartøybilder på Wikimedia Commons/);
- assert.match(photos,/^\s*const CACHE='kristiansund-vessel-photos-v4'/m);
+ assert.match(photos,/^\s*const CACHE='kristiansund-vessel-photos-v\d+'/m);
 });
 test('popup fits the map and mobile view while avoiding additional AIS requests',()=>{
  assert.match(html,/vessel-popup-photo\{display:block;width:100%;max-height:130px/);
- assert.match(html,/vessel-photos\.js\?v=5/);
+ assert.match(html,/vessel-photos\.js\?v=\d+/);
  assert.match(app,/\.bindPopup\(vesselDetail\(v\),\{autoPan:false\}\)/);
  assert.match(app,/setInterval\(loadVessels,30000\)/);
 });

@@ -40,31 +40,27 @@ test('at 100 percent zoom laptop view compacts every sidebar section but keeps t
  assert.match(html,/\.nearest-panel\{[^}]*overflow-y:auto/);
 });
 
-test('desktop road traffic details start closed and retain all five names when expanded',()=>{
- const details=html.match(/<details class="road-status-side">([\s\S]*?)<\/details>/);
- assert.ok(details,'collapsible roads exist');
- assert.doesNotMatch(details[0],/<details[^>]*\sopen\b/);
- assert.match(details[0],/<summary>/);
- assert.match(details[0],/5 forbindelser/);
- assert.match(details[0],/id="road-status-side"/);
- assert.match(details[0],/Kontroller hos Vegvesenet/);
- assert.match(html,/details\.road-status-side\[open\] summary/);
+test('current road section retains source and the expanded local-source control',()=>{
+ const roads=html.match(/<section class="road-status-side always-visible">([\s\S]*?)<\/section>/);
+ assert.ok(roads,'desktop roads exist');
+ assert.match(roads[1],/<h3>Veitrafikk/);
+ assert.match(roads[1],/id="road-status-side"/);
+ assert.match(roads[1],/Kontroller hos Vegvesenet/);
+ assert.match(html,/id="local-source-details"[^>]*aria-expanded="false"/);
  assert.match(html,/class="schedule road-status-regular"/);
 });
-
-test('all four desktop information groups are independently collapsible without hiding the data',()=>{
+test('current grouped schedules, weather and road sections retain their data containers',()=>{
  for(const [klass,child] of [
   ['fs-schedule','avinor-list-side'],
   ['speedboat-side','speedboat-list-side'],
   ['road-status-side','road-status-side'],
   ['weather-side','weather-side']
  ]){
-  const tag=new RegExp('<details class="([^"]*\\b'+klass+'\\b[^"]*)"([^>]*)>([\\s\\S]*?)<\\/details>');
+  const tag=new RegExp('<section class="([^"]*\\b'+klass+'\\b[^"]*)"([^>]*)>([\\s\\S]*?)<\\/section>');
   const match=html.match(tag);
-  assert.ok(match,klass+' is a details element');
-  assert.doesNotMatch(match[2],/\bopen\b/,klass+' is closed by default');
-  assert.match(match[3],/<summary>/,klass+' has an accessible expand control');
+  assert.ok(match,klass+' is a section');
+  assert.match(match[3],/<h3>/,klass+' has a heading');
   assert.ok(match[3].includes('id="'+child+'"'),klass+' retains data container');
  }
- assert.match(html,/details\.sidebar-fold\[open\] summary/);
+ assert.match(html,/<details class="live-source-health-details"><summary>Datakilder og tilgjengelighet/);
 });

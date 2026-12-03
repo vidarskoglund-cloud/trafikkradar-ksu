@@ -16,15 +16,17 @@ function setup(now,flights,planes=[]){
  const ctx={
   avinorFlights:flights,planes,Date,Math,Number,String,
   $:id=>nodes[id],nm:x=>x,
+  safeTrafficText:x=>String(x),window:{matchMedia:()=>({matches:false})},
   avinorFlightKey:f=>f.flight_id,
   scheduleDisplayTime:f=>{
    const updated=f.status_code==='E'?Date.parse(f.status_time||''):NaN;
    return Number.isFinite(updated)?updated:Date.parse(f.schedule_time||'');
   }
  };
- vm.runInNewContext(app.slice(start,end),ctx);
  ctx.Date=class extends Date{static now(){return now;}};
- vm.runInNewContext(app.slice(start,end),ctx);
+ const a=app.indexOf('let avinorGeneratedAt='),b=app.indexOf('window.KsuFlightSchedule=',a);
+ assert.ok(a>=0&&b>a);
+ vm.runInNewContext(app.slice(a,b)+'\navinorGeneratedAt=Date.now();avinorAttempted=true;\n'+app.slice(start,end),ctx);
  return {ctx,nodes};
 }
 const at='2026-11-22T20:00:00Z';
@@ -33,7 +35,9 @@ const flight=(id,time,code='',revised='')=>({
  schedule_time:time,status_code:code,status_time:revised
 });
 test('heading names arrivals and departures clearly',()=>{
- assert.equal((page.match(/Flyavganger og ankomster · KSU/g)||[]).length,2);
+ assert.equal((page.match(/<h3>Kvernberget · Fly<\/h3>/g)||[]).length,2);
+ assert.match(app,/dep\?'AVG':'ANK'/);
+ assert.match(app,/dep\?'Til':'Fra'/);
  assert.doesNotMatch(page,/<h[23]>Neste på KSU<\/h[23]>/);
 });
 test('planned and revised times are differentiated from source fields',()=>{

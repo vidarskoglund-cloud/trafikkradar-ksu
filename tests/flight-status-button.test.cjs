@@ -11,7 +11,7 @@ test('cruising unrelated aircraft does not claim to approach KSU',()=>{
   angleDiff:()=>8,confirmedKsuArrival:()=>false,courseLabel:()=> 'sørvest',
   Number,Math,Date
  });
- vm.runInContext(section('function ksuMovementStatus','function movementText'),c);
+ vm.runInContext(app.match(/function confirmedGround\(p\)\{[^\n]+\}/)[0]+'\n'+section('function ksuMovementStatus','function movementText'),c);
  const result=c.ksuMovementStatus({d:43,alt:40025,track:208,vr:0,lat:63,lon:8});
  assert.equal(result.label,'Passerer regionen');
 });
@@ -22,12 +22,14 @@ test('confirmed KSU approach gets supported status',()=>{
   angleDiff:()=>8,confirmedKsuArrival:()=>true,courseLabel:()=> 'sørvest',
   Number,Math,Date
  });
- vm.runInContext(section('function ksuMovementStatus','function movementText'),c);
+ vm.runInContext(app.match(/function confirmedGround\(p\)\{[^\n]+\}/)[0]+'\n'+section('function ksuMovementStatus','function movementText'),c);
  assert.equal(c.ksuMovementStatus({d:42,alt:12000,track:208,vr:-100,lat:63,lon:8}).label,'På vei til KSU');
 });
-test('focused aircraft outside automatic target bounds is included without a button',()=>{
- assert.match(app,/const focused=selectedVesselTypeKey\?'':selected&&list\.find/);
- assert.match(app,/if\(focusedPoint&&!bounds\.contains\(focusedPoint\)\)bounds\.extend\(focusedPoint\)/);
+test('only aircraft owning automatic focus within 50 NM may extend its bounds',()=>{
+ assert.match(app,/const focused=!mapTrafficLayerEnabled\('aircraft'\)\|\|selectedVesselTypeKey\|\|now<overflightLocalReturnUntil\?'':selected&&ksuDistanceNm\(selected\)<=MAX_AIRCRAFT_FOCUS_NM&&list\.find/);
+ assert.match(app,/const focusedPoint=focused&&target\?\.key===smartPlaneIdentity\(focused\)&&ksuDistanceNm\(focused\)<=50/);
+ assert.match(app,/if\(!bounds\.contains\(focusedPoint\)\)bounds\.extend\(focusedPoint\)/);
+ assert.match(app,/if\(target\)bounds\.extend\(kristiansundPoint\(\)\)/);
  assert.match(app,/const focusedOutside=Boolean\(focusedPoint&&!inside\.contains\(focusedPoint\)\)/);
  assert.match(app,/now<manualMapUntil\)return/);
 });

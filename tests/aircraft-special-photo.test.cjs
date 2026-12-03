@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const photos=fs.readFileSync(path.join(__dirname,'../aircraft-photos.js'),'utf8');
 const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
+const priority=fs.readFileSync(path.join(__dirname,'../map/aircraft-focus-priority.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const p0=photos.indexOf('const TYPE_SEARCH='),p1=photos.indexOf('async function lookupType(',p0);
 assert.ok(p0>0&&p1>p0);
@@ -45,11 +46,13 @@ test('military and rescue classification requires evidence; GLF5 is not automati
  assert.equal(classify({type:'B738',flight:'POL12'})?.id,'police');
 });
 test('confirmed KSU approaches remain ahead of special traffic and priority is only local',()=>{
- assert.match(app,/if\(role&&d<=50\)rank=Math.max\(rank,role.rank\)/);
- assert.match(app,/if\(finalApproach\)rank=5\.5/);
- assert.match(app,/if\(arrival&&d<=100/);
+ assert.match(priority,/if\(role&&d<=50\)rank=Math.max\(rank,role.rank\)/);
+ assert.match(app,/if\(!rank\|\|d>50/);
+ assert.match(app,/rankAircraftMapFocus\(/);
+ assert.match(priority,/if\(finalApproach\)rank=5\.5/);
+ assert.match(priority,/if\(arrival&&d<=100/);
  assert.match(html,/data-special-role/);
- assert.match(html,/aircraft-photos\.js\?v=2/);
+ assert.match(html,/aircraft-photos\.js\?v=\d+/);
 });
 test('only selected aircraft receives lookup and photo type never claims exact registration',()=>{
  assert.match(photos,/window\.loadSelectedAircraftPhoto/);
@@ -57,5 +60,5 @@ test('only selected aircraft receives lookup and photo type never claims exact r
  assert.match(photos,/await lookupType\(code\)/);
  assert.match(photos,/Eksempelbilde av flytypen/);
  assert.match(photos,/dataset\.photoIdentity!==identity/);
- assert.match(photos,/kristiansund-aircraft-photos-v2/);
+ assert.match(photos,/kristiansund-aircraft-photos-v\d+/);
 });

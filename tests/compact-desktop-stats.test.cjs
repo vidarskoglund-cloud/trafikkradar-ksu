@@ -21,6 +21,6 @@ test('existing live stat bindings and fullscreen controls remain intact',()=>{
 test('no status data fetch or source logic is changed',()=>{
  assert.match(html,/id="adsb-source-label"/);
  assert.match(html,/id="vessel-live-status"/);
- assert.match(html,/vessel-wikidata\.js/);
+ assert.doesNotMatch(html,/<script[^>]+src="vessel-wikidata\.js/);
  assert.match(html,/vessel-photos\.js/);
 });

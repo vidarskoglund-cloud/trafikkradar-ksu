@@ -6,15 +6,18 @@ const path=require('node:path');
 const src=(name)=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const planeSource=src('aircraft-photos.js'),shipSource=src('vessel-photos.js');
 const html=src('index.html');
-function candidate(source,begin,end,funcName){
+function candidate(source,begin,end,funcName,prefix=''){
  const a=source.indexOf(begin),b=source.indexOf(end,a);
  assert.ok(a>=0&&b>a);
  const context={Object,String,Array,RegExp,Number,plain:x=>String(x),document:{}};
- vm.runInNewContext(source.slice(a,b)+';globalThis.result='+funcName,context);
+ vm.runInNewContext(prefix+'\n'+source.slice(a,b)+';globalThis.result='+funcName,context);
  return context.result;
 }
 const exact=candidate(planeSource,'function chooseExactRegistration(', 'async function lookup(', 'chooseExactRegistration');
-const ship=candidate(shipSource,'function vesselWords(', 'async function search(', 'pick');
+const hintsStart=shipSource.indexOf('const VERIFIED_FILE_HINTS=');
+const hintsEnd=shipSource.indexOf('// Precisely identified Angvik:',hintsStart);
+assert.ok(hintsStart>=0&&hintsEnd>hintsStart);
+const ship=candidate(shipSource,'function vesselWords(', 'async function search(', 'pick',shipSource.slice(hintsStart,hintsEnd));
 const metadata={
  LicenseShortName:{value:'CC BY-SA 4.0'},LicenseUrl:{value:'https://creativecommons.org/licenses/by-sa/4.0/'},
  Artist:{value:'Sample photographer'}
@@ -34,16 +37,17 @@ test('aircraft image requires compatible source and license',()=>{
 });
 test('ship IMO or MMSI can authenticate imagery',()=>{
  const v={name:'WATERLORD',imo:'9123456',mmsi:'257827000'};
- assert.equal(ship(v,{one:photo('Ship_IMO_9123456.jpg')}).confirmedId,true);
- assert.equal(ship(v,{one:photo('MMSI_257827000.jpg')}).confirmedId,true);
+ assert.equal(ship(v,{one:photo('MV_WATERLORD_IMO_9123456.jpg')}).confirmedId,true);
+ assert.equal(ship(v,{one:photo('MV_WATERLORD_MMSI_257827000.jpg')}).confirmedId,true);
+ assert.equal(ship(v,{one:photo('Ship_IMO_9123456.jpg')}),null);
+ assert.equal(ship(v,{one:photo('MV_OTHER_IMO_9123456.jpg')}),null);
+ assert.equal(ship(v,{one:photo('WATERLORD_9123456_landscape.jpg')}),null);
 });
 test('ambiguous single-word ship names are not accepted without vessel context',()=>{
  const v={name:'WATERLORD',mmsi:'257827000'};
  assert.equal(ship(v,{one:photo('WATERLORD_logo.jpg')}),null);
  assert.equal(ship(v,{one:photo('WATERLORD_landscape.jpg')}),null);
- const possible=ship(v,{one:photo('MV_WATERLORD.jpg')});
- assert.ok(possible);
- assert.equal(possible.confirmedId,false);
+ assert.equal(ship(v,{one:photo('MV_WATERLORD.jpg')}),null);
 });
 test('image lookups are cached, credited, and only update the current card',()=>{
  assert.match(planeSource,/localStorage\.setItem/);
@@ -62,12 +66,11 @@ test('existing app triggers photo lookup for selected plane and vessel',()=>{
  assert.match(page,/vessel-photos\.js/);
 });
 
-test('ship image with plain vessel name is accepted when Commons category confirms ship context',()=>{
+test('ship name and maritime category without verified IMO/MMSI are insufficient',()=>{
  const h=photo('Hillefjord_2019.jpg');
  h.categories=[{title:'Category:Hillefjord (ship, 2019)'},{title:'Category:Ships in Norway'}];
  const chosen=ship({name:'HILLEFJORD',imo:'9850719'},{one:h});
- assert.ok(chosen);
- assert.equal(chosen.confirmedId,false);
+ assert.equal(chosen,null);
 });
 test('name-only landscape and wrong vessel identity are rejected',()=>{
  const landscape=photo('Hillefjord_landscape.jpg');
@@ -95,7 +98,7 @@ test('LN-OQU gallery uses eight committed images including the three new photogr
  assert.match(planeSource,/if\(localGalleryRequested\)return;/);
  assert.doesNotMatch(planeSource,/LN_OQU_PHOTO_STRIP/);
  assert.doesNotMatch(planeSource,/renderLnOquPhotos/);
- assert.match(html,/aircraft-photos\.js\?v=10/);
+ assert.match(html,/aircraft-photos\.js\?v=\d+/);
 });
 
 test('LN-OQU pictures use verified airframe identity, never the flight callsign',()=>{
@@ -110,5 +113,13 @@ test('LN-OQU pictures use verified airframe identity, never the flight callsign'
  assert.match(planeSource,/exactLocalAircraftGallery\(plane\)/);
  assert.match(planeSource,/if\(hex && hex!=='478057'\)return null/);
  assert.match(planeSource,/if\(reg && reg!=='LN-OQU'\)return null/);
- assert.match(html,/aircraft-photos\.js\?v=10/);
+ assert.match(html,/aircraft-photos\.js\?v=\d+/);
+});
+
+
+test('curated Angvik photo requires exact MMSI and name',()=>{
+ const image=photo('Sundbåten_angvik.JPG');
+ assert.equal(ship({name:'ANGVIK',mmsi:'257982900'},{one:image})?.confirmedId,true);
+ assert.equal(ship({name:'ANGVIK',mmsi:'257982901'},{one:image}),null);
+ assert.equal(ship({name:'OTHER',mmsi:'257982900'},{one:image}),null);
 });

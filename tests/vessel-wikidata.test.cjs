@@ -33,11 +33,12 @@ test('Wikidata lookup does not guess vessel by name',()=>{
  assert.match(src,/if\(!ids\.imo&&!ids\.mmsi\)return \{status:'no-id'\}/);
  assert.match(src,/cacheSave\(key,value\)/);
 });
-test('Wikidata is optional and cannot overwrite AIS',()=>{
+test('Retained Wikidata module safely renders facts, but the live integration remains disabled as of 23 November',()=>{
  assert.match(src,/entry\.textContent=name\+': '\+value/);
  assert.match(src,/vessel-wikidata/);
- assert.match(app,/window\.loadSelectedVesselFacts\(vessel,identity\)/);
- assert.match(app,/data-vessel-speed/);
- assert.match(page,/vessel-wikidata\.js\?v=1/);
  assert.match(src,/dataset\.photoIdentity!==identity/);
+ // Deliberate removal: app 72f0830, page 3ea6548. Keep identity tests above.
+ assert.doesNotMatch(app,/window\.loadSelectedVesselFacts\(vessel,identity\)/);
+ assert.doesNotMatch(page,/<script[^>]+src="vessel-wikidata\.js/);
+ assert.match(app,/data-vessel-speed/);
 });
