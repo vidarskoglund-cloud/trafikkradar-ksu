@@ -26,21 +26,18 @@ function item(name,value){
  const strong=document.createElement('b');strong.textContent=value;
  div.append(label,strong);return div;
 }
-function block(title,rows,note,link,kind,compact=false,open=false){
+function block(title,rows,note,link,kind){
  const section=document.createElement('div');section.className='weather-block';section.dataset.kind=kind||'other';
  const heading=document.createElement('strong');heading.textContent=title;section.append(heading);
  const metrics=document.createElement('div');metrics.className='weather-metrics';
- const extra=document.createElement('details');extra.className='weather-extra';extra.open=open;
- const summary=document.createElement('summary');summary.textContent='Flere værdata';extra.append(summary);
- rows.forEach((row,index)=>{const cell=item(row[0],row[1]);if(index<2)cell.className='weather-primary';
-  if(compact&&index>=2&&row[0]!=='Vindkast')extra.append(cell);else metrics.append(cell);});
+ rows.forEach((row,index)=>{const cell=item(row[0],row[1]);if(index<2)cell.className='weather-primary';metrics.append(cell);});
  section.append(metrics);
  const small=document.createElement('div');small.className='weather-note';small.textContent=note;
  if(link){
   const a=document.createElement('a');a.href=link.url;a.rel='noopener noreferrer';a.target='_blank';
   a.textContent=link.label;small.append(' · ',a);
  }
- if(compact&&rows.length){extra.append(small);section.append(extra);}else section.append(small);return section;
+ section.append(small);return section;
 }
 let weatherSnapshot=null,weatherCheckedAt=0,weatherAttempted=false,weatherRenderKey='';
 function weatherHealth(now=Date.now()){
@@ -65,7 +62,7 @@ function compactWeatherOverview(root,data,expanded){
  const list=document.createElement('div');list.className='weather-compact-list';
  for(const row of compactWeatherRows(data)){
   const line=document.createElement('div');line.className='weather-compact-line';
-  const name=document.createElement('span');name.className='weather-compact-name';name.textContent=row.title;
+  const name=document.createElement('span');name.className='weather-compact-name';name.textContent=row.title;if(row.time)name.title='Tidspunkt '+row.time;
   const value=document.createElement('span');value.className='weather-compact-values';
   value.textContent=row.fresh?row.temperature+' · '+row.wind:'Ikke tilgjengelig';
   line.append(name,value);
@@ -83,7 +80,6 @@ function paint(data){
   const root=document.getElementById(id);if(!root)continue;
   const compact=id==='weather-side';
   const expanded=Boolean(root.querySelector('.weather-overview-details')?.open);
-  const opened=new Set([...root.querySelectorAll('.weather-block:has(.weather-extra[open])')].map(x=>x.dataset.kind));
   root.replaceChildren();
   const observation=data?.observation;
   if(observedFresh(observation)){
@@ -95,7 +91,7 @@ function paint(data){
     ['Sikt',format(observation.visibility_m,' m')],
     ['Lufttrykk',format(observation.pressure_hpa,' hPa')]
    ],'METAR kl. '+timeLabel(observation.observed_at)+' · Aviation Weather Center',
-   {url:'https://aviationweather.gov/',label:'Kilde'},'observation',false,opened.has('observation')));
+   {url:'https://aviationweather.gov/',label:'Kilde'},'observation'));
   }else{
    root.append(block('Målinger · Kvernberget',[], 'Ingen fersk METAR (maks 2 timer) · målinger ikke tilgjengelige',null,'observation'));
   }
@@ -107,7 +103,7 @@ function paint(data){
     ['Vindkast',format(forecast.gust_mps,' m/s',1)],
     ['Nedbør neste time',format(forecast.precipitation_next_hour_mm,' mm',1)]
    ],'Modellberegnet for kl. '+timeLabel(forecast.valid_at)+' · MET Norway',
-   {url:'https://www.yr.no/',label:'Yr'},'forecast',false,opened.has('forecast')));
+   {url:'https://www.yr.no/',label:'Yr'},'forecast'));
   }else{
    root.append(block('Prognose · Kristiansund sentrum',[], 'Værprognose er ikke tilgjengelig akkurat nå',null,'forecast'));
   }
