@@ -12,6 +12,70 @@ const FLIGHTAWARE_QUERY_COST_USD = 0.005;
 const FLIGHTAWARE_MONTHLY_BUDGET_USD = 4.50;
 const FLIGHTAWARE_USAGE_CACHE_MS = 10 * 60 * 1000;
 
+// Allowlisted generic public event context; never copy source narrative or personal details.
+function publicPoliceContext(messages,kind){
+ if(!Array.isArray(messages))return {};
+ const report=/^(?:melding om|meldt om|det er meldt om|politiet har mottatt melding om)\s+/i;
+ const categories={
+  trafikk:[
+   [/^(?:trafikkulykke|sammenstøt mellom (?:to biler|to kjøretøy|en personbil og en lastebil))$/i,'Melding om trafikkulykke'],
+   [/^(?:bil|personbil|vogntog) (?:som har |har )?(?:kjørt ut av veien|kjørt utfor veien|kjørt i grøfta)$/i,'Melding om utforkjøring'],
+   [/^(?:vogntog|lastebil) (?:som har |har )?satt seg fast$/i,'Melding om kjøretøy som sitter fast'],
+   [/^(?:steinras|jordras|snøras) (?:over|på) (?:veien|vegen|veibanen)$/i,'Melding om ras over vei']
+  ],
+  brann:[
+   [/^brann i (?:en )?(?:bil|personbil|lastebil|buss)$/i,'Melding om kjøretøybrann'],
+   [/^brann i (?:en |et )?(?:bygning|garasje|verksted|bygg)$/i,'Melding om bygningsbrann'],
+   [/^røykutvikling$/i,'Melding om røykutvikling'],
+   [/^brann i (?:terreng|skog|gress)$/i,'Melding om terrengbrann']
+  ],
+  redning:[
+   [/^(?:båt|fartøy) (?:i nød|som har gått på grunn|med motorstans)$/i,'Melding om fartøy med behov for assistanse'],
+   [/^(?:en )?person i (?:vannet|sjøen)$/i,'Melding om redningshendelse i vann'],
+   [/^(?:båt|fartøy) (?:som har |har )?kantret$/i,'Melding om kantring'],
+   [/^(?:steinras|jordras|snøras) (?:over|på) (?:veien|vegen|veibanen)$/i,'Melding om ras over vei']
+  ]
+ };
+ const outcomes=[
+  [/^(?:veien|vegen|veibanen) er (?:åpnet|åpnet igjen|gjenåpnet)$/i,'Veien er åpnet igjen'],
+  [/^(?:veien|vegen|veibanen) er (?:stengt|sperret)$/i,'Veien er stengt'],
+  [/^trafikken går (?:sakte |rolig )?forbi$/i,'Trafikken går forbi'],
+  [/^brannen er (?:slukket|slokt)$/i,'Brannen er slukket'],
+  [/^brannvesenet har kontroll på brannen$/i,'Brannvesenet har kontroll'],
+  [/^mulig elektrisk feil undersøkes som årsak til brannen$/i,'Mulig elektrisk feil undersøkes som årsak'],
+  [/^redningsaksjonen er avsluttet$/i,'Redningsaksjonen er avsluttet']
+ ];
+ const clauses=m=>{
+  const raw=m?.text??m?.message??m?.content;
+  if(typeof raw!=='string'||raw.length>4000)return [];
+  // Do not turn questions or a truncated sentence into a confirmed statement.
+  return (raw.match(/[^.!?\n]+[.!?]?/g)||[]).filter(x=>!x.endsWith('?')).map(x=>x.trim().replace(/[.!]+$/,'').replace(/\s+/g,' ')).filter(Boolean);
+ };
+ const entryTime=m=>Date.parse(m?.updatedOn||m?.createdOn||m?.publishedOn||'');
+ const found=new Set();
+ for(const m of messages.slice(0,30))for(const clause of clauses(m)){
+  if(!report.test(clause))continue;
+  const event=clause.replace(report,'');
+  for(const [pattern,label] of categories[kind]||[])if(pattern.test(event))found.add(label);
+ }
+ const result={};
+ if(found.size===1)result.event_context=[...found][0];
+ const entries=messages.slice(0,30).map(m=>({m,time:entryTime(m)}));
+ if(entries.length&&messages.length<=30&&entries.every(x=>Number.isFinite(x.time))){
+  const latestTime=Math.max(...entries.map(x=>x.time));
+  const newest=entries.filter(x=>x.time===latestTime);
+  if(newest.length===1){
+   const facts=new Set();
+   for(const clause of clauses(newest[0].m))for(const [pattern,label] of outcomes)if(pattern.test(clause))facts.add(label);
+   if(facts.size===1){
+    result.latest_context=[...facts][0];
+    result.latest_context_at=new Date(latestTime).toISOString();
+   }
+  }
+ }
+ return result;
+}
+
 function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
@@ -826,7 +890,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=5");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=6");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -903,7 +967,8 @@ export default {
             const streetMatch=area.match(areaPattern)||publicText.match(streetPattern);
             const street=classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
             records.set(id, { id, category:kind, label:classification,
-              area, street, landmark, updated_at:new Date(timestamp).toISOString(), active });
+              area, street, landmark, updated_at:new Date(timestamp).toISOString(), active,
+              ...(classification!=='Trafikkontroll'?publicPoliceContext(messages,kind):{}) });
           }
           if (!body.hasMoreResults || !body.messageThreads.length) break;
         }

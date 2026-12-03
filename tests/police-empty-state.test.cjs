@@ -38,3 +38,40 @@ test('partial source result remains explicitly marked in current event snapshot'
  assert.equal(h.window.KsuPoliceStatus.localEvents().available,true);
  assert.equal(h.window.KsuPoliceStatus.localEvents().partial,true);
 });
+
+test('public police context extracts generic report and latest dated status without exposing narrative',()=>{
+ const worker=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const a=worker.indexOf('function publicPoliceContext('),b=worker.indexOf('function corsHeaders()',a);
+ assert.ok(a>=0&&b>a);
+ const context=new Function(worker.slice(a,b)+';return publicPoliceContext')();
+ const first={createdOn:'2026-12-03T15:10:00Z',text:'Melding om brann i en garasje. Personlige opplysninger og adresse 12.'};
+ const latest={createdOn:'2026-12-03T15:30:00Z',text:'Brannen er slukket. <script>alert(1)</script>'};
+ assert.deepEqual(context([latest,first],'brann'),{event_context:'Melding om bygningsbrann',latest_context:'Brannen er slukket',latest_context_at:'2026-12-03T15:30:00.000Z'});
+ assert.deepEqual(context([{text:'Melding om båt i nød.'}],'redning'),{event_context:'Melding om fartøy med behov for assistanse'});
+ assert.deepEqual(context([{text:'Melding om røykutvikling?'}],'brann'),{});
+ assert.deepEqual(context([{text:'Melding om brann i bil er avkreftet.'}],'brann'),{});
+ assert.deepEqual(context([{text:'Melding om brann i bil.'},{text:'Melding om brann i garasje.'}],'brann'),{});
+ assert.deepEqual(context([first,{createdOn:'2026-12-03T15:30:00Z',text:'Brannen er ikke slukket.'}],'brann'),{event_context:'Melding om bygningsbrann'});
+ assert.deepEqual(context([latest,{createdOn:'2026-12-03T15:40:00Z',text:'Ny situasjon undersøkes.'}],'brann'),{});
+ assert.deepEqual(context([{createdOn:'2026-12-03T15:30:00Z',text:'Mulig elektrisk feil undersøkes som årsak til brannen.'}],'brann'),{latest_context:'Mulig elektrisk feil undersøkes som årsak',latest_context_at:'2026-12-03T15:30:00.000Z'});
+ assert.deepEqual(context([{text:'En redningsmelding uten nærmere klassifisering.'}],'redning'),{});
+ assert.match(worker,/classification!=='Trafikkontroll'\?publicPoliceContext\(messages,kind\):\{\}/);
+ assert.match(worker,/workers\.dev\/police\?v=6/);
+});
+test('police popup shows optional public context and retains original source link and location caveat',()=>{
+ const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
+ const a=app.indexOf('function policePublicContextMarkup('),b=app.indexOf('function renderPoliceAreaNotices()',a);
+ assert.ok(a>=0&&b>a);
+ const render=new Function('safeTrafficText',app.slice(a,b)+';return policePublicContextMarkup')(x=>String(x).replace(/</g,'&lt;').replace(/>/g,'&gt;'));
+ assert.equal(render({}), '');
+ assert.equal(render({latest_context:'Status',latest_context_at:'invalid'}),'');
+ const markup=render({event_context:'Melding om røykutvikling',latest_context:'Brannen er slukket',latest_context_at:'2026-12-03T15:30:00Z'});
+ assert.match(markup,/Melding om røykutvikling/);
+ assert.match(markup,/Siste oppdatering 16:30/);
+ assert.match(markup,/Kortversjon basert på Politiloggen/);
+ assert.doesNotMatch(render({event_context:'<script>'}),/<script>/);
+ const popup=app.slice(b,app.indexOf('function focusPoliceNotice()',b));
+ assert.match(popup,/policePublicContextMarkup\(item\)/);
+ assert.match(popup,/Omtrentlig plassering, ikke eksakt hendelsessted/);
+ assert.match(popup,/Les originalmeldingen/);
+});
