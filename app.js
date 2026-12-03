@@ -3186,7 +3186,8 @@ function vesselKind(v){
 let vesselFocusMmsi='',vesselFocusChangedAt=0,vesselLastFocusAt=0;
 const vesselMarkers=new Map();
 const vesselAnimation=new Map();
-const VESSEL_TWEEN_MS=24000;
+// Use a short visual transition to the received AIS fix, not a full polling interval.
+const VESSEL_TWEEN_MS=800;
 function vesselMotionFrame(now=Date.now()){
  for(const [key,entry] of vesselAnimation){
   const marker=vesselMarkers.get(key);
@@ -3215,6 +3216,8 @@ function scheduleVesselMotion(marker,key,v,now=Date.now()){
  if(!Number.isFinite(target.lat)||!Number.isFinite(target.lon))return;
  const icon=marker.getElement()?.querySelector('.vessel-marker');
  const previous=vesselAnimation.get(key);
+ // Re-rendering the same received fix must not restart an ongoing transition.
+ if(previous&&previous.to.lat===target.lat&&previous.to.lon===target.lon&&previous.to.heading===target.heading)return;
  const oldHeading=previous?((previous.from.heading+
   ((previous.to.heading-previous.from.heading+540)%360-180)*
   Math.min(1,Math.max(0,(now-previous.started)/previous.duration)))+360)%360:vesselHeading(v);
@@ -3222,7 +3225,7 @@ function scheduleVesselMotion(marker,key,v,now=Date.now()){
  const distance=nm(dist(from.lat,from.lon,target.lat,target.lon));
  // Ignore repeated AIS fixes, reject implausible jumps and stop short of
  // extrapolating the vessel beyond its last confirmed AIS location.
- if(distance<0.002)return;
+ if(distance<0.002){marker.setLatLng([target.lat,target.lon]);vesselAnimation.delete(key);if(icon)icon.style.transform='rotate('+(key==='257982900'?0:target.heading)+'deg)';return;}
  if(distance>1.5){marker.setLatLng([target.lat,target.lon]);vesselAnimation.delete(key);return;}
  const speed=Number(v.speed);
  if(!Number.isFinite(speed)||speed<0.5){marker.setLatLng([target.lat,target.lon]);vesselAnimation.delete(key);return;}
