@@ -35,8 +35,8 @@ let vesselGuideLayer=L.layerGroup().addTo(map); // AIS guide overlays
 // Keep embeds inactive until the viewer explicitly opens a marker.
 const HARBOR_CAMERAS=Object.freeze([
  {id:'centrum',title:'Sentrum mot Nordlandet',lat:63.1103,lon:7.7279,video:'gAtrNiuI544',area:'Sentrum/Kirkelandet'},
- // Approximate shore-side map reference near Mellemværftet, not a surveyed camera location.
- {id:'vagen',title:'Vågen',lat:63.119360,lon:7.729144,video:'JJuaHGhd8g8',area:'Vågen',approximate:true},
+ // Approximate land-side reference north of the original bay marker, near Hegerberget; not a surveyed camera location.
+ {id:'vagen',title:'Vågen',lat:63.121800,lon:7.733055,video:'JJuaHGhd8g8',area:'Vågen',approximate:true},
  {id:'nordlandet',title:'Nordlandet mot sentrum',lat:63.10989,lon:7.7536,video:'OEHJwXVAAoY',area:'Nordlandet'}
 ]);
 map.createPane('harborCameraPane');
