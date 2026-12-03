@@ -93,3 +93,31 @@ test('desktop compact overview preserves readable event and weather contents',()
  assert.match(css,/\(pointer:coarse\)/);
  assert.match(css,/min-height:44px/);
 });
+
+test('compact overview never hides a priority safety event and supports expansion',()=>{
+ const a=headline.indexOf('function headlinePriority('),b=headline.indexOf('function collect()',a);
+ const c=headline.indexOf('function visibleLocalEvents('),d=headline.indexOf('function renderLocalEvents()',c);
+ assert.ok(a>=0&&b>a&&c>=0&&d>c);
+ const pick=new Function(headline.slice(a,b)+headline.slice(c,d)+';return visibleLocalEvents')();
+ const urgent=[{priorityResponse:true},{category:'LYN OG TORDEN'},{priorityWater:true}];
+ const roads=[{level:3,category:'VEGARBEID'},{level:3,category:'TRAFIKKMELDING'}];
+ assert.deepEqual(pick([...roads,...urgent],false,2),urgent);
+ assert.deepEqual(pick([urgent[0],...roads],false,2),[urgent[0],roads[0]]);
+ assert.deepEqual(pick([...roads,...urgent],true,2),[...roads,...urgent]);
+ assert.match(headline,/compact\?2:4/);
+ assert.match(headline,/Meldingsdetaljer/);
+ assert.match(html,/<summary id="local-source-summary">/);
+});
+test('one-screen desktop layout keeps expandable weather and prioritized object visible',()=>{
+ const a=html.indexOf('/* Phase 15:'),b=html.indexOf('</style>',a);
+ assert.ok(a>=0&&b>a);
+ const css=html.slice(a,b);
+ assert.match(css,/#immersive-sheet-content\{order:-3\}/);
+ assert.match(css,/\.weather-side\{order:-2\}/);
+ assert.match(css,/\.live-schedule-group\{order:-1/);
+ assert.match(weather,/extra\.className='weather-extra'/);
+ assert.match(weather,/compact&&index>=2&&row\[0\]!=='Vindkast'/);
+ assert.match(weather,/opened\.has\('observation'\)/);
+ assert.match(weather,/Ingen fersk METAR/);
+ assert.doesNotMatch(css,/overflow:hidden|line-clamp/);
+});
