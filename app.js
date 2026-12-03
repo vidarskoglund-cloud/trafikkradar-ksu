@@ -4422,6 +4422,13 @@ function base64UrlToUint8Array(base64Url){
   const raw=atob(base64);
   return Uint8Array.from([...raw].map(ch=>ch.charCodeAt(0)));
 }
+const PUSH_CATEGORIES_KEY='ksu-push-categories-v1';
+const PUSH_SERVER_KEY='ksu-push-server-v1';
+function chosenPushCategories(){
+ try{const data=JSON.parse(localStorage.getItem(PUSH_CATEGORIES_KEY)||'[]');return ['aircraft50','aircraft25'].filter(x=>Array.isArray(data)&&data.includes(x));}catch{return [];}
+}
+function serverPushConnected(){try{return localStorage.getItem(PUSH_SERVER_KEY)==='on';}catch{return false;}}
+function setServerPushConnected(value){try{localStorage.setItem(PUSH_SERVER_KEY,value?'on':'off');}catch{}}
 async function subscribeBackgroundPush(){
   if(!('serviceWorker' in navigator) || !('PushManager' in window))return false;
   try{
@@ -4442,9 +4449,12 @@ async function subscribeBackgroundPush(){
     const save=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/push/subscribe',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(sub)
+      body:JSON.stringify({subscription:sub.toJSON(),categories:chosenPushCategories()})
     });
-    return save.ok;
+    const result=await save.json().catch(()=>null);
+    const ok=save.ok&&result?.ok===true&&Array.isArray(result.categories);
+    setServerPushConnected(ok);
+    return ok;
   }catch(e){
     return false;
   }
@@ -4521,6 +4531,7 @@ async function requestNotifications(){
   if(permission==='granted'){
     setNotificationPreference(true);
     notificationStopFailed=false;
+    setServerPushConnected(false);
     const backgroundOk=await subscribeBackgroundPush();
     if(!notificationsEnabled()){notificationStopFailed=!(await stopBackgroundNotifications());return;}
     try{
@@ -4538,6 +4549,7 @@ async function requestNotifications(){
 }
 async function notifyAircraft(p){
   if(!p || !notificationsEnabled())return;
+  if(serverPushConnected()||!chosenPushCategories().includes('aircraft50')||p.signalLost)return;
   const name=p.flight||p.reg||p.hex||'Fly';
   const body=`${fNm(p.d)} · ${f(p.alt,' ft')}${specialService(p)?' · '+specialService(p):''}`;
   try{
@@ -5098,6 +5110,46 @@ function toggleDisplay(){
 }
 if($('mode'))$('mode').onclick=toggleDisplay;
 if($('notify'))$('notify').onclick=toggleNotifications;
+(function(){
+ const panel=$('push-category-panel'),status=$('push-category-status'),test=$('push-test'),save=$('push-category-save');
+ if(!panel||!status||!test||!save)return;
+ const boxes=['aircraft50','aircraft25'].map(key=>({key,input:$('push-'+key)}));
+ for(const {key,input} of boxes)input.checked=chosenPushCategories().includes(key);
+ let busy=false;
+ function show(message){status.textContent=message;}
+ function render(){
+  const enabled=notificationsEnabled();
+  test.disabled=busy||!enabled;
+  save.disabled=busy||!enabled;
+  for(const {input} of boxes)input.disabled=busy;
+ }
+ for(const {input} of boxes)input.addEventListener('change',()=>{
+  try{localStorage.setItem(PUSH_CATEGORIES_KEY,JSON.stringify(boxes.filter(x=>x.input.checked).map(x=>x.key)));}catch{}
+  show('Valgene er lagret på enheten. Trykk Lagre varsler for å oppdatere serveren.');
+ });
+ save.addEventListener('click',async()=>{
+  if(busy||!notificationsEnabled())return;
+  busy=true;render();show('Lagrer varslingsvalg…');
+  try{const ok=await subscribeBackgroundPush();show(ok?'Varslingsvalg lagret på serveren.':'Kunne ikke lagre på serveren. Prøv igjen.');}catch{show('Kunne ikke lagre på serveren. Prøv igjen.');}
+  finally{busy=false;render();}
+ });
+ test.addEventListener('click',async()=>{
+  if(busy||!notificationsEnabled())return;
+  busy=true;render();show('Sender test fra serveren…');
+  try{
+   if(!(await subscribeBackgroundPush()))throw Error('registration');
+   const reg=await navigator.serviceWorker.ready;
+   const sub=await reg.pushManager.getSubscription();
+   if(!sub)throw Error('subscription');
+   const response=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/push/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub.toJSON())});
+   show(response.ok?'Testmelding akseptert av push-tjenesten. Kontroller at mobilen mottar den.':response.status===429?'Vent ett minutt før ny test.':'Testen feilet. Kontroller varslingsinnstillingene.');
+  }catch{show('Kunne ikke sende test. Kontroller varslingsinnstillingene.');}
+  finally{busy=false;render();}
+ });
+ $('notify').addEventListener('click',()=>setTimeout(render,0));
+ new MutationObserver(render).observe($('notify'),{attributes:true,attributeFilter:['aria-pressed','disabled']});
+ render();
+})();
 renderNotificationButton();
 window.addEventListener('storage',event=>{if(event.key===NOTIFICATION_PREF_KEY){notificationPreference=event.newValue;renderNotificationButton();}});
 if($('proximity-sound'))$('proximity-sound').onclick=toggleProximitySound;
