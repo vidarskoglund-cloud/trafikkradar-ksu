@@ -1994,7 +1994,10 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .live-map-controls button:disabled{cursor:default}
 @media(pointer:coarse){.live-map-controls button{min-height:40px}}
 /* Local event navigation and readable, consistent map popups. */
-.live-event-locate{display:inline-flex;align-items:center;min-height:34px;padding:5px 10px;margin-top:6px;border:1px solid #45647e;border-radius:7px;background:#172e43;color:#d3edff;font:600 12px system-ui,sans-serif;cursor:pointer}
+.live-event-title-line{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.live-event-title-line .live-event-title{min-width:0;flex:1}
+.live-event-locate{display:inline-flex;align-items:center;flex-shrink:0;gap:3px;min-height:24px;padding:0 2px;margin:0;border:0;background:transparent;color:#a8d9f1;font:600 11px system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+.live-event-locate::before{content:"";width:12px;height:12px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/svg%3E") center/contain no-repeat}
 .live-event-locate:focus-visible{outline:2px solid #6ee7ff;outline-offset:2px}
 .live-event-locate:disabled{opacity:.6;cursor:default}
 .live-event-popup .leaflet-popup-content{font:13px/1.45 system-ui,sans-serif;color:#172b3b;margin:14px 18px}
@@ -2125,7 +2128,6 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on):not(.radar-immersive) .nearest-panel .local-events-caption{margin-bottom:3px}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-event-row{padding:5px 0;gap:6px}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-event-detail{line-height:1.3;margin-top:2px}
- body:not(.display-on):not(.radar-immersive) .nearest-panel .live-event-locate,
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-event-actions button{min-height:28px;padding:4px 8px;margin-top:3px}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-event-actions{margin-top:3px}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-source-health-details{margin-top:5px;padding-top:4px}
@@ -2375,7 +2377,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=9"></script>
-<script src="traffic-headline.js?v=18"></script>
+<script src="traffic-headline.js?v=19"></script>
 
 
 <script>
