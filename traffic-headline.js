@@ -52,7 +52,8 @@ setInterval(refreshWaterNotices,300000);
 function collect(){
  const live=typeof window.KsuHeadlineData==='function'?window.KsuHeadlineData():[];
  const police=window.KsuPoliceStatus?.headlines?.()||[];
- const items=[...waterHeadlines(),...roadHeadlines(),...police,...(Array.isArray(live)?live:[])];
+ const alerts=window.KsuWeather?.localAlerts?.()?.items||[];
+ const items=[...alerts,...waterHeadlines(),...roadHeadlines(),...police,...(Array.isArray(live)?live:[])];
  return items.length?items.sort((a,b)=>a.level-b.level):[fallback];
 }
 // Reuse existing snapshots: no extra requests for the overview.
@@ -64,15 +65,19 @@ function renderLocalEvents(){
  const road=window.KsuRoadStatus?.getCurrentSnapshot?.();
  const live=typeof window.KsuHeadlineData==='function'?window.KsuHeadlineData():[];
  const weather=(Array.isArray(live)?live:[]).filter(x=>x.category==='LYN OG TORDEN');
- const items=[...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather].sort((a,b)=>a.level-b.level);
- const unavailable=[!police?.available?'Politiloggen':null,(!road||road.stale)?'Veitrafikk':null,Date.now()-waterCheckedAt>600000?'Vannmeldinger':null].filter(Boolean);
+ const alerts=window.KsuWeather?.localAlerts?.();
+ const thunder=window.KsuThunderStatus?.();
+ const items=[...(alerts?.items||[]),...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather].sort((a,b)=>a.level-b.level);
+ const unavailable=[!police?.available?'Politiloggen':null,(!road||road.stale)?'Veitrafikk':null,Date.now()-waterCheckedAt>600000?'Vannmeldinger':null,!alerts?.available?'MET farevarsler':null,!thunder?.lightning?'Lynobservasjoner':null].filter(Boolean);
+ const limited=road&&!road.complete?'Veitrafikk: delvis datasett.':null;
  const shown=items.slice(0,6);
- const key=JSON.stringify([shown,unavailable]);
+ const key=JSON.stringify([shown,unavailable,limited]);
  if(key===localListKey)return;
  localListKey=key;localList.replaceChildren();
  for(const x of shown){
   const row=document.createElement('div');row.className='live-event-row';row.dataset.kind=x.category;
   if(x.state)row.dataset.state=x.state;
+  if(x.severity)row.dataset.severity=x.severity;
   const dot=document.createElement('span');dot.className='live-event-dot';dot.setAttribute('aria-hidden','true');
   const content=document.createElement('div');
   const label=document.createElement('div');label.className='live-event-tag';label.textContent=x.category;
@@ -83,9 +88,9 @@ function renderLocalEvents(){
   const detail=document.createElement('div');detail.className='live-event-detail';detail.textContent=x.detail||'';
   content.append(label,heading,detail);row.append(dot,content);localList.append(row);
  }
- if(!shown.length||unavailable.length||items.length>shown.length){
+ if(!shown.length||unavailable.length||limited||items.length>shown.length){
   const info=document.createElement('div');info.className='live-event-empty';
-  info.textContent=[!shown.length?'Ingen meldinger å vise fra mottatte kilder.':null,unavailable.length?'Ikke bekreftet oppdatert: '+unavailable.join(', ')+'.':null,items.length>shown.length?'Flere meldinger i kildeoversiktene nedenfor.':null].filter(Boolean).join(' ');
+  info.textContent=[!shown.length?'Ingen meldinger å vise fra mottatte kilder.':null,unavailable.length?'Ikke bekreftet oppdatert: '+unavailable.join(', ')+'.':null,limited,items.length>shown.length?'Flere meldinger i kildeoversiktene nedenfor.':null].filter(Boolean).join(' ');
   localList.append(info);
  }
 }
