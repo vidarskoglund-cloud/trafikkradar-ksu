@@ -29,7 +29,9 @@ test('source list distinguishes partial results and unavailable data without inf
  const render=new Function('document','window','waterCheckedAt',headline.slice(a,b)+';return renderSourceHealth')(doc,win,Date.now());
  render({available:true,partial:true},{complete:false},{available:true},{lightning:false,warnings:true});
  const states=Object.fromEntries(root.children.map(r=>[r.children[0].textContent,r.children[1].dataset.state]));
- assert.equal(root.children.length,10);
+ assert.equal(root.children.length,12);
+ assert.equal(states['Flytider · Avinor'],'pending');
+ assert.equal(states['Hurtigbåt · Entur'],'pending');
  assert.equal(states['Politiloggen'],'limited');
  assert.equal(states['Veitrafikk · DATEX'],'limited');
  assert.equal(states['Værprognose · MET'],'available');
