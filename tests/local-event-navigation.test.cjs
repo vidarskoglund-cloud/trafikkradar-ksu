@@ -73,7 +73,7 @@ test('traffic rows target only existing live markers and uniquely matched flight
  assert.match(api.attrs('flight','f1'),/data-live-map-kind="flight"/);
  assert.equal(api.attrs('flight','unknown'),'');
  assert.equal(api.show('flight','f1'),true);
- assert.deepEqual(actions,['stop','manual','scroll',[[63.1,7.8],12],'render']);
+ assert.deepEqual(actions,['stop','manual','scroll',[[63.1,7.8],10],'render']);
  actions.length=0;assert.equal(api.show('vessel','123'),true);
  assert.deepEqual(actions,['manual','scroll',[[63.1,7.8],12],'click','popup']);
  plane.signalLost=true;assert.equal(api.has('aircraft','abc'),false);assert.equal(api.show('flight','f1'),false);
