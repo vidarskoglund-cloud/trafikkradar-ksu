@@ -27,8 +27,7 @@ function roadHeadlines(){
   out.push({level:category==='VEITRAFIKK'&&!planned?1:planned?5:3,
    category:planned?'PLANLAGT':category,
    message:(planned?'Planlagt: ':'Registrert: ')+placeName,
-   detail:planned?'Vegvesenet · starter innen 24 timer · tid fra DATEX':
-     'Vegvesenet DATEX · registrert hendelse, aktuell status ikke bekreftet'});
+   detail:message+' · '+(planned?'Planlagt innen 24 timer':'DATEX · aktuell status ikke bekreftet'),mapSource:'traffic',mapId:window.KsuLocalEventMap?.roadId(e)});
  }
  return out.slice(0,3);
 }
