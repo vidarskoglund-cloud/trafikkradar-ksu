@@ -62,7 +62,7 @@ test('real source code updates status after the map picks a focus, not from arbi
  assert.match(src,/if\(autoFit\) fitMap\(list,s\);\s*updateMapFocusStatus\(\)/);
  assert.doesNotMatch(src,/\$\('status'\)\.textContent=`\$\{localCountNow\} fly innen 50 NM/);
  assert.doesNotMatch(src,/const followText=followed\?/);
- assert.match(src,/map\.on\('dragstart',[^\n]*updateMapFocusStatus\(\)/);
+ assert.match(src,/map\.on\('dragstart',[^\n]*holdManualMapControl\(\)/);
 });
 
 test('verified remote Oslo or Bergen KSU flight is labeled as an arrival during a quiet glance',()=>{
