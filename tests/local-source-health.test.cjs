@@ -224,3 +224,25 @@ test('only unavailable critical connected sources raise a compact warning',()=>{
  assert.match(headline,/warning\.hidden=!gaps\.length/);
  assert.match(html,/details\.open=true;\s*details\.querySelector\('summary'\)\?\.focus/);
 });
+
+test('inline map action shares event heading, appears only for known locations and retains accessible action descriptions',()=>{
+ const a=headline.indexOf(' for(const [index,x] of shown.entries())'),b=headline.indexOf(' if(!shown.length)',a);
+ assert.ok(a>=0&&b>a);
+ function element(tag){return {tag,children:[],dataset:{},attributes:{},append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this.attributes[k]=v},addEventListener(k,fn){this[k]=fn}};}
+ const doc={createElement:element},list=element('list'),calls=[];
+ const items=[{category:'VANN OG AVLØP',message:'Vannmelding',mapSource:'water',mapId:'w1'},{category:'FAREVARSEL',message:'Farevarsel',mapSource:'warning',mapId:'a1'},{category:'VEGARBEID',message:'Ukjent sted'}];
+ const win={KsuLocalEventMap:{show(...args){calls.push(args);return args[0]==='water'}}};
+ new Function('document','window','shown','mapAvailable','localList','compact','headlinePriority',headline.slice(a,b))(doc,win,items,[true,true,false],list,false,()=>0);
+ const line=list.children[0].children[1].children[1],button=line.children[1];
+ assert.equal(line.className,'live-event-title-line');
+ assert.equal(button.tag,'button');assert.equal(button.textContent,'Kart');
+ assert.equal(button.attributes['aria-label'],'Vis på kart: Vannmelding');
+ button.click();assert.deepEqual(calls,[['water','w1']]);
+ const warning=list.children[1].children[1].children[1].children[1];
+ assert.equal(warning.attributes['aria-label'],'Vis varselområde: Farevarsel');
+ warning.click();assert.equal(warning.disabled,true);assert.equal(warning.title,'Sted ikke tilgjengelig');
+ assert.equal(list.children[2].children[1].children[1].children.length,1);
+ assert.match(html,/\.live-event-title-line\{display:flex/);
+ assert.match(html,/\.live-event-locate\{[^}]*min-height:24px/);
+ assert.match(html,/@media\(pointer:coarse\)\{\.live-event-locate\{min-height:44px\}/);
+});
