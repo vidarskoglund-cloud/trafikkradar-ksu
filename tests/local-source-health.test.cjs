@@ -280,3 +280,30 @@ test('desktop sections have consistent headings without nested vessel frames',()
  assert.match(css,/\[data-ais-freshness="unknown"\]\{color:/);
  assert.match(app,/Nærmer seg havneområdet · anløp ikke bekreftet/);
 });
+
+test('notification toggle stops local alerts and unsubscribes background push, persists and re-enables separately from sound',async()=>{
+ const a=app.indexOf('const NOTIFICATION_PREF_KEY='),b=app.indexOf('async function requestNotifications()',a);
+ assert.ok(a>=0&&b>a);
+ const values=new Map(),button={setAttribute(k,v){this[k]=v}},note={};
+ let subscription,stopped=0,closed=0,fail=false;
+ const reg={pushManager:{getSubscription:async()=>subscription},getNotifications:async()=>[{close(){closed++}}]};
+ subscription={unsubscribe:async()=>{if(fail)throw Error('test');stopped++;subscription=null;return true;}};
+ const make=new Function('window','Notification','navigator','localStorage','$',app.slice(a,b)+
+  'async function requestNotifications(){setNotificationPreference(true);notificationStopFailed=false;} return {notificationsEnabled,toggleNotifications,renderNotificationButton};');
+ const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+ const permission={permission:'granted'},win={Notification:permission},nav={serviceWorker:{getRegistration:async()=>reg}};
+ const api=make(win,permission,nav,storage,k=>k==='notify'?button:note);
+ api.renderNotificationButton();assert.equal(button.textContent,'Varsling: på');
+ await api.toggleNotifications();assert.equal(api.notificationsEnabled(),false);assert.equal(stopped,1);assert.equal(closed,1);
+ assert.equal(button.textContent,'Varsling: av');
+ const reopened=make(win,permission,nav,storage,k=>k==='notify'?button:note);
+ assert.equal(reopened.notificationsEnabled(),false);
+ await reopened.toggleNotifications();assert.equal(reopened.notificationsEnabled(),true);
+ fail=true;subscription={unsubscribe:async()=>{throw Error('test')}};
+ await reopened.toggleNotifications();assert.equal(reopened.notificationsEnabled(),false);assert.match(button.textContent,/prøv stopp igjen/);
+ subscription=null;await reopened.toggleNotifications();assert.equal(button.textContent,'Varsling: av');
+ assert.match(app,/if\(!p \|\| !notificationsEnabled\(\)\)return/);
+ assert.match(app,/if\(!notificationsEnabled\(\)\)return;\s*await reg.showNotification\('Fly innen 50 NM/);
+ assert.match(html,/id="notify" type="button" aria-pressed="false"/);
+ assert.match(html,/id="proximity-sound"/);
+});
