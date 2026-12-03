@@ -97,6 +97,7 @@ function renderLocalEvents(){
   info.textContent='Ingen meldinger å vise fra mottatte kilder.';
   localList.append(info);
  }
+ document.body.classList.add('live-compact-ready');
  if(localSourceStatus)localSourceStatus.textContent=[unavailable.length?'Ikke bekreftet oppdatert: '+unavailable.join(', ')+'.':null,limited.length?'Delvis datasett: '+limited.join(', ')+'.':null].filter(Boolean).join(' ');
 }
 function show(x){
