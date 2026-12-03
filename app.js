@@ -3522,7 +3522,7 @@ function aircraftPhotoMarkup(p,illustration){
   '<div class="type-photo-fallback" hidden>'+illustration+'</div></div>'+
   '<small class="type-credit">Foto: <a href="'+source+'" target="_blank" rel="noopener noreferrer">'+escapeVesselText(photo.credit)+'</a> · '+(photo.licenseUrl?'<a href="'+photo.licenseUrl+'" target="_blank" rel="noopener noreferrer">'+escapeVesselText(photo.license)+'</a>':escapeVesselText(photo.license))+' · Wikimedia Commons</small>';
 }
-let selectedVesselTypeKey='',manualVesselSelectionUntil=0;
+let selectedVesselTypeKey='',manualVesselSelectionUntil=0,manualAircraftKey='';
 const VESSEL_DETAIL_HOLD_MS=30000;
 function typeIllustration(kind){
  const paths={
@@ -3857,6 +3857,7 @@ function renderVessels(){
   marker.on('click',()=>{
    const current=vessels.find(item=>vesselKey(item)===key)||v;
    selectedVesselTypeKey=key;
+   manualAircraftKey='';
    syncVesselSelectionMarkers();
    manualVesselSelectionUntil=Date.now()+SMART_MAP_MANUAL_MS;
    updateVesselContext(current);
@@ -4770,6 +4771,7 @@ function select(p,lookupRoute=true){
   if(!p)return;
   if(lookupRoute){
     // An explicit aircraft click should replace, not coexist with, vessel details.
+    manualAircraftKey=planeKey(p);
     selectedVesselTypeKey='';
     manualVesselSelectionUntil=Date.now()+SMART_MAP_MANUAL_MS;
     syncVesselSelectionMarkers();
@@ -4792,6 +4794,22 @@ function select(p,lookupRoute=true){
   $('htrk').textContent=f(p.track,'°');
   $('hvr').textContent=f(p.vr,' ft/min');
 }
+// Detail eligibility is independent of marker visibility and route lookup.
+function automaticAircraftDetailEligible(p){
+ const d=ksuDistanceNm(p);
+ return !p.signalLost&&Number.isFinite(d)&&d<=MAX_AIRCRAFT_FOCUS_NM;
+}
+function chooseAircraftDetail(list,current,focusKey,manualKey,now,manualUntil){
+ const manual=manualKey&&now<manualUntil?list.find(p=>!p.signalLost&&planeKey(p)===manualKey):null;
+ if(manual)return manual;
+ const eligible=list.filter(automaticAircraftDetailEligible);
+ const nearest=eligible.slice().sort((a,b)=>ksuDistanceNm(a)-ksuDistanceNm(b))[0]||null;
+ const focused=eligible.find(p=>smartPlaneIdentity(p)===focusKey);
+ const retained=current&&eligible.find(p=>planeKey(p)===planeKey(current));
+ if(focused)return focused;
+ if(nearest&&ksuDistanceNm(nearest)<=25&&(!retained||ksuDistanceNm(retained)>25))return nearest;
+ return retained||nearest;
+}
 function render(autoFit=false){
   const s=settings();
   let list=planes.slice();
@@ -4812,11 +4830,12 @@ function render(autoFit=false){
       ? `<b>${p.flight||p.reg||p.hex||'Ukjent'} · ${fNm(p.d)}</b><span>${[p.reg,p.type,ksuFlightInfo(p)?.route||displayRoute(p),ksuOperationalStatus(p),f(p.alt,' ft'),f(p.gs,' kt')].filter(Boolean).join(' · ')}</span>`
       : '<b>Ingen fly</b><span>–</span>';
   }
-  const priority=priorityKsuAircraft(list);
-  const local25=list.filter(local25Traffic).sort((a,b)=>a.d-b.d)[0]||null;
+  const detailCandidates=list.filter(automaticAircraftDetailEligible);
+  const priority=priorityKsuAircraft(detailCandidates);
+  const local25=detailCandidates.filter(local25Traffic).sort((a,b)=>a.d-b.d)[0]||null;
   const priorityNm=priority?nm(priority.d):Infinity;
   const localWins=Boolean(local25 && (!priority || priorityNm>50));
-  const passerby=!priority&&!local25?priorityPasserby(list):null;
+  const passerby=!priority&&!local25?priorityPasserby(detailCandidates):null;
 
   // Lokal-first gjelder også aktivt fly, ikke bare kartzoom.
   // Et fly innen 25 NM skal erstatte et gammelt/fjernt valgt fly.
@@ -4856,17 +4875,10 @@ function render(autoFit=false){
       liveDistanceState.delete(key);
     }
   }
-  const nearest=list.filter(p=>!p.signalLost&&Number.isFinite(ksuDistanceNm(p)))
-    .sort((a,b)=>ksuDistanceNm(a)-ksuDistanceNm(b))[0]||null;
-  const current=selected&&list.find(p=>p.hex===selected.hex&&!p.signalLost);
-  // When the map zooms out to briefly follow a distant aircraft,
-  // show that same aircraft instead of leaving a previous ship on the right.
-  const focusKey=String(smartMapTarget?.key||'').replace(/^glimt:/,'');
-  const focusedAircraft=Date.now()>=manualVesselSelectionUntil&&
-    focusKey.startsWith('fly:')?
-      list.find(p=>!p.signalLost&&smartPlaneIdentity(p)===focusKey):null;
-  const shown=nearest&&ksuDistanceNm(nearest)<=25&&(!current||ksuDistanceNm(current)>25)
-    ?nearest:(focusedAircraft||current||nearest);
+  const now=Date.now();
+  const focusKey=now>=manualVesselSelectionUntil?String(smartMapTarget?.key||'').replace(/^glimt:/,''):'';
+  if(now>=manualVesselSelectionUntil)manualAircraftKey='';
+  const shown=chooseAircraftDetail(list,selected,focusKey,manualAircraftKey,now,manualVesselSelectionUntil);
   if(shown){
     selected=shown;
 
@@ -4952,6 +4964,7 @@ function render(autoFit=false){
     if($('aircraft-panel-title'))$('aircraft-panel-title').textContent='Fly i området';
     $('cards').innerHTML='';
     updateTypeCard(null);
+    highlightSelectedAircraft();
     routeLayer.clearLayers();
     window.KsuOffshoreMap?.render(null);
   }
