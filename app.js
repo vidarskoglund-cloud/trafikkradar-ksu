@@ -3627,8 +3627,7 @@ function vesselTypeCard(v){
  const fields=[...(berth?[['Observert opphold',sharedHarbourStayLabel(berth)+(berth.kind==='quay'?' (AIS-estimat)':'')]]:[]),['MMSI',v.mmsi],['IMO',/^[1-9]\d{6}$/.test(String(v.imo))?v.imo:null],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
  const speed=v.speed!=null&&v.speed!==''&&Number.isFinite(Number(v.speed))?Number(v.speed).toFixed(1)+' knop':'–';
  const course=v.course!=null&&v.course!==''&&Number.isFinite(Number(v.course))?Math.round(Number(v.course))+'°':'–';
- const fieldHtml=fields.filter(([,value])=>value!==undefined&&value!==null&&value!=='')
-   .map(([name,value])=>'<span data-vessel-field="'+escapeVesselText(name)+'">'+escapeVesselText(name)+': '+escapeVesselText(value)+'</span>').join('');
+ const fieldHtml=fields.map(([name,value])=>'<span data-vessel-field="'+escapeVesselText(name)+'"'+(value==null||value===''?' hidden':'')+'>'+escapeVesselText(name)+': '+escapeVesselText(value??'–')+'</span>').join('');
  return '<section class="vessel-detail'+(stationary?' vessel-detail-stationary':'')+'" aria-label="Valgt skip">'+
  '<div class="vessel-detail-head"><strong id="vessel-detail-name">'+escapeVesselText(title)+'</strong><span>'+escapeVesselText(category)+'</span></div>'+
  (stationary?
@@ -3637,11 +3636,10 @@ function vesselTypeCard(v){
    '<small data-stationary-ais>Siste AIS-posisjon: '+escapeVesselText(formatAisTime(v.msgtime))+'</small>'
   :'<small id="vessel-motion-note">'+escapeVesselText(vesselMovementContext(v).detail)+'</small>'+
    '<div class="vessel-detail-metrics"><div><small>FART</small><b data-vessel-speed>'+escapeVesselText(speed)+'</b></div><div><small>KURS</small><b data-vessel-course>'+escapeVesselText(course)+'</b></div></div>')+
+ (!stationary?'<small data-moving-ais>Siste AIS-posisjon: '+escapeVesselText(formatAisTime(v.msgtime)||'Ukjent')+'</small>':'')+
  '<div id="vessel-photo-slot"></div><div id="vessel-photo-fallback">'+vesselDimensionIllustration(v)+'</div>'+
  '<small id="vessel-photo-note" role="status">Søker etter skipsfoto · AIS fra Kystverket</small>'+
- (stationary?
-   '<details class="vessel-compact-details"><summary>Flere detaljer</summary><div class="vessel-detail-fields">'+fieldHtml+'</div></details>'
-  :'<div class="vessel-detail-fields">'+fieldHtml+'</div>')+
+ '<details class="vessel-compact-details live-technical-details"><summary>Flere detaljer</summary><div class="vessel-detail-fields">'+fieldHtml+'</div></details>'+
  '</section>';
 }
 
@@ -3662,10 +3660,10 @@ function updateTypeCard(p){
    const stayNode=el.querySelector('[data-compact-stay]');
    if(stayNode)stayNode.textContent=sharedHarbourStay(vessel)?
      sharedHarbourStayLabel(sharedHarbourStay(vessel)):'Ligger stille · oppholdstid beregnes';
-   const aisNode=el.querySelector('[data-stationary-ais]');
-   if(aisNode)aisNode.textContent='Siste AIS-posisjon: '+formatAisTime(vessel.msgtime);
+   const aisNode=el.querySelector('[data-stationary-ais], [data-moving-ais]');
+   if(aisNode)aisNode.textContent='Siste AIS-posisjon: '+(formatAisTime(vessel.msgtime)||'Ukjent');
    const berth=sharedHarbourStay(vessel);
-  const fields={'Observert opphold':berth?sharedHarbourStayLabel(berth):null,MMSI:vessel.mmsi,IMO:/^[1-9]\d{6}$/.test(String(vessel.imo))?vessel.imo:null,'Oppgitt AIS-destinasjon':vessel.destination,Lengde:vessel.length&&vessel.length+' m',Bredde:vessel.width&&vessel.width+' m','Siste AIS-posisjon':formatAisTime(vessel.msgtime)};
+  const fields={'Observert opphold':berth?sharedHarbourStayLabel(berth)+(berth.kind==='quay'?' (AIS-estimat)':''):null,MMSI:vessel.mmsi,IMO:/^[1-9]\d{6}$/.test(String(vessel.imo))?vessel.imo:null,'Oppgitt AIS-destinasjon':vessel.destination,Lengde:vessel.length&&vessel.length+' m',Bredde:vessel.width&&vessel.width+' m','Siste AIS-posisjon':formatAisTime(vessel.msgtime)};
    let berthField=el.querySelector('[data-vessel-field="Observert opphold"]');
    if(berth&&!berthField){
      berthField=document.createElement('span');
@@ -3675,7 +3673,7 @@ function updateTypeCard(p){
    if(!berth&&berthField)berthField.remove();
    for(const field of el.querySelectorAll('[data-vessel-field]')){
      const key=field.dataset.vesselField,value=fields[key];
-     field.hidden=key==='IMO'&&!value;
+     field.hidden=value==null||value==='';
      field.textContent=key+': '+(value??'–');
    }
    updateVesselContext(vessel);
@@ -3685,7 +3683,9 @@ function updateTypeCard(p){
  if(signature===lastTypeCardSignature)return;
  lastTypeCardIdentity=identity;
  lastTypeCardSignature=signature;
+ const keepDetails=Boolean(vessel&&el.dataset.photoIdentity===identity&&el.querySelector('.live-technical-details')?.open);
  el.innerHTML=vessel?vesselTypeCard(vessel):p?aircraftTypeCard(p):'';
+ if(keepDetails){const details=el.querySelector('.live-technical-details');if(details)details.open=true;}
  el.dataset.photoIdentity=identity;
  el.dataset.vesselCompact=String(Boolean(compact));
  if(vessel){
@@ -4878,6 +4878,10 @@ function render(autoFit=false){
         : inferred
           ? `<div class="flight-route fallback inferred"><div class="route-loading">${observedDeparture?observedDeparture+' · ':''}Sannsynlig destinasjon: ${inferred.code} · ${inferred.name}</div></div>`
           : `<div class="flight-route fallback"><div class="route-loading">${observedDeparture?observedDeparture+' · Destinasjon ikke bekreftet':(routeLookupLabel(shown)||'Avgang og destinasjon ikke bekreftet')}</div></div>`;
+    const aircraftDetailsKey=planeKey(shown);
+    const previousDetails=$('cards').querySelector('.aircraft-technical-details');
+    const keepAircraftDetails=Boolean($('cards').dataset.detailsKey===aircraftDetailsKey&&previousDetails?.open);
+    const restoreSummaryFocus=Boolean($('cards').dataset.detailsKey===aircraftDetailsKey&&previousDetails?.querySelector('summary')===document.activeElement);
     $('cards').innerHTML=`<div class="card aircraft-card ${localRelevant(shown)?'local-card':''}">
       <div class="aircraft-head">
         <div>
@@ -4893,23 +4897,26 @@ function render(autoFit=false){
       </div>
       ${ksuInfo?`<div class="ksu-flight"><b>${shown.ksuFlight?._inferredKsuMatch?'Mulig KSU-avgang':ksuInfo.direction}</b><span>${uncertainKsuRoute?'Rute ikke bekreftet':ksuInfo.route} · planlagt ${ksuInfo.time}${ksuInfo.status?' · '+ksuInfo.status:''}${shown.ksuFlight?._inferredKsuMatch?' · sannsynlig kobling, ikke bekreftet':''}</span></div>`:''}
       ${routeBlock}
-      ${pilot25LookupStatus(shown)?`<div class="route-pilot-note">${pilot25LookupStatus(shown)}</div>`:''}
+      <div class="movement-status ${shown.ksuFlight?'ksu':inferred?'inferred':''}">${shown.signalLost?signalStateText(shown):(shown.ksuFlight?ksuOperationalStatus(shown):(inferred?`Sannsynlig mot ${inferred.code}`:ksuOperationalStatus(shown)))}</div>
+      ${visibilityHint(shown)?`<div class="movement-status">${visibilityHint(shown)}</div>`:''}
       <div class="aircraft-metrics">
         <div><span>HØYDE</span><b>${f(shown.alt,' ft')}</b>${shown.alt!=null&&shown.alt!==''&&Number.isFinite(Number(shown.alt))?`<small>${Math.round(Number(shown.alt)*0.3048).toLocaleString('nb-NO')} m</small>`:''}</div>
         <div><span>FART</span><b>${f(shown.gs,' kt')}</b>${shown.gs!=null&&shown.gs!==''&&Number.isFinite(Number(shown.gs))?`<small>${Math.round(Number(shown.gs)*1.852)} km/t</small>`:''}</div>
         <div><span>KURS</span><b>${f(shown.track,'°')}</b></div>
         <div><span>VERT.</span><b>${f(shown.vr,' ft/min')}</b></div>
       </div>
+      <details class="aircraft-technical-details live-technical-details"${keepAircraftDetails?' open':''}><summary>Flere flydetaljer</summary>
+      ${pilot25LookupStatus(shown)?`<div class="route-pilot-note">${pilot25LookupStatus(shown)}</div>`:''}
       <div class="aircraft-foot">
         <span>${shown.reg?('REG. '+escapeVesselText(shown.reg)):''}</span>
         <span>${shown.hex?'ICAO HEX: '+escapeVesselText(shown.hex.toUpperCase()):''}</span>
       </div>
-      <div class="movement-status ${shown.ksuFlight?'ksu':inferred?'inferred':''}">${shown.signalLost?signalStateText(shown):(shown.ksuFlight?ksuOperationalStatus(shown):(inferred?`Sannsynlig mot ${inferred.code}`:ksuOperationalStatus(shown)))}</div>
-      ${visibilityHint(shown)?`<div class="movement-status">${visibilityHint(shown)}</div>`:''}
       <div class="movement hidden">${shown.signalLost?(signalStateText(shown).startsWith('Parkert')?'Siste kjente posisjon ved flyplass':signalStateText(shown).startsWith('Landet')?'Siste kjente posisjon etter landing':'Viser siste kjente posisjon'):movementText(shown)}</div>
       <div class="vessel-detail-fields">${!shown.signalLost&&!confirmedGround(shown)&&shown.vr!=null&&shown.vr!==''&&Number.isFinite(Number(shown.vr))?`<span>Høydeendring: ${Number(shown.vr)>300?'Stiger':Number(shown.vr)<-300?'Synker':'Omtrent stabil'}</span>`:''}${Number.isFinite(shown.reportedPositionAt)?`<span>Posisjonsalder: ${Math.max(0,Math.round((Date.now()-shown.reportedPositionAt)/1000))} sek</span>`:''}</div>
-      <div class="source">${shown.source||''}</div>
+      <div class="source">${escapeVesselText(shown.source||'')}</div></details>
     </div>`;
+    $('cards').dataset.detailsKey=aircraftDetailsKey;
+    if(restoreSummaryFocus)$('cards').querySelector('.aircraft-technical-details summary')?.focus({preventScroll:true});
     select(shown,false);
     updateTypeCard(shown);
     // Confirmed routes are already available in the detail card; do not
