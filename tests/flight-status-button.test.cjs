@@ -44,3 +44,22 @@ test('aircraft motion animation and existing smart-map targets remain intact',()
  assert.match(app,/function fitMap\(list,s\)/);
  assert.match(app,/if\(autoFit\) fitMap\(list,s\)/);
 });
+
+test('explicit Avinor departure or cancellation overrides a cached KSU arrival route',()=>{
+ const check=new Function('ksuFlightInfo','confirmedRouteDestination',section('function confirmedKsuArrival(','function kristiansundPoint(')+';return confirmedKsuArrival')(p=>p.info,()=>({code:'KSU'}));
+ assert.equal(check({info:{direction:'Avgang KSU',status:'Forsinket'}}),false);
+ assert.equal(check({info:{direction:'Ankomst KSU',status:'Innstilt'}}),false);
+ assert.equal(check({info:{direction:'Ankomst KSU',status:''}}),true);
+ assert.equal(check({info:{direction:'Ankomst KSU',status:''},ksuFlight:{_inferredKsuMatch:true}}),false);
+ assert.equal(check({}),true);
+});
+test('proximity banner agrees with matched aircraft detail and does not assume approach from destination alone',()=>{
+ const banner={textContent:'',classList:{toggle(){}}};
+ const c=vm.createContext({$:()=>banner,ksuDistanceNm:p=>p.d,isHelicopter:()=>true,ksuFlightInfo:p=>p.info,isGroundOrTaxi:()=>false,confirmedKsuArrival:()=>true,ksuOperationalStatus:p=>p.operational,ksuMovementStatus:p=>({label:p.movement}),Number,String});
+ vm.runInContext(section('function withinKsuAlertArea(','// Lightweight local diagnostics'),c);
+ const p={flight:'HKS417',type:'S92',d:7.1,alt:1600,gs:141,info:{direction:'Avgang KSU',status:'Forsinket'},operational:'Har forlatt Kvernberget'};
+ c.renderProximityAlert([p]);assert.match(banner.textContent,/Har forlatt Kvernberget/);assert.doesNotMatch(banner.textContent,/innflyging/);
+ c.renderProximityAlert([{...p,info:{direction:'Ankomst KSU',status:''},operational:'Planlagt ankomst KSU'}]);assert.match(banner.textContent,/Planlagt ankomst KSU/);
+ c.renderProximityAlert([{...p,info:null,movement:'Flyr nordover'}]);assert.match(banner.textContent,/Fly med destinasjon KSU/);
+ c.renderProximityAlert([{...p,info:null,movement:'Ser ut til å være på innflyging'}]);assert.match(banner.textContent,/På innflyging mot KSU/);
+});

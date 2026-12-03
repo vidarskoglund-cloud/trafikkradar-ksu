@@ -1766,7 +1766,8 @@ function focusIdleCandidate(list,advance=false){
 map.on('dragstart',()=>{manualMapUntil=cameraPopupOpen?Number.POSITIVE_INFINITY:Date.now()+120000;idleViewStartedAt=null;idleViewPhase=-1;updateMapFocusStatus();});
 function confirmedKsuArrival(p){
   const info=ksuFlightInfo(p);
-  if(info && info.direction==='Ankomst KSU' && info.status!=='Innstilt')return true;
+  // An explicit departure or cancellation takes precedence over an older route.
+  if(info)return info.direction==='Ankomst KSU'&&info.status!=='Innstilt'&&!p.ksuFlight?._inferredKsuMatch;
   const destination=confirmedRouteDestination(p);
   return Boolean(destination && destination.code==='KSU');
 }
@@ -4648,7 +4649,15 @@ function renderProximityAlert(list){
   }else if(onGroundAtKsu){
     title=moving?'Fly i bevegelse på KSU':'Fly registrert på bakken ved KSU';
   }else{
-    title=confirmedKsuArrival(p)?'På innflyging mot KSU':flight?.direction==='Avgang KSU'?'Avgang fra KSU':d<=10?(lowFlying?'Lavtflygende nær KSU':'Fly nær KSU'):'Fly innen 25 NM fra KSU';
+    // Use the same operational status as the detail card for matched flights.
+    // A destination alone is not evidence of an active approach.
+    if(flight&&flight.status!=='Innstilt'&&!p.ksuFlight?._inferredKsuMatch){
+      title=ksuOperationalStatus(p);
+    }else if(!flight&&confirmedKsuArrival(p)){
+      const movement=ksuMovementStatus(p).label;
+      title=['Ser ut til å være på innflyging','På innflyging mot KSU'].includes(movement)?'På innflyging mot KSU':
+        movement==='På vei til KSU'?'På vei til KSU':'Fly med destinasjon KSU';
+    }else title=d<=10?(lowFlying?'Lavtflygende nær KSU':'Fly nær KSU'):'Fly innen 25 NM fra KSU';
   }
   const type=String(p.type||'').trim().toUpperCase();
   const model={S92:'Sikorsky S-92',S76:'Sikorsky S-76',H145:'Airbus H145',H135:'Airbus H135',AW13:'Leonardo AW139',A139:'Leonardo AW139',AW16:'Leonardo AW169',A169:'Leonardo AW169'}[type]||'';
@@ -5221,7 +5230,8 @@ function showTrafficObject(kind,key){
  map.closePopup();
  map.getContainer().scrollIntoView?.({block:'start',behavior:'auto'});
  map.invalidateSize({pan:false});
- map.setView(marker.getLatLng(),Math.max(12,Math.min(14,map.getZoom())),{animate:false});
+ const zoom=layerKey==='aircraft'?Math.max(10,Math.min(11,map.getZoom())):Math.max(12,Math.min(14,map.getZoom()));
+ map.setView(marker.getLatLng(),zoom,{animate:false});
  if(layerKey==='vessels'){
   marker.fire('click');
   marker.openPopup();
