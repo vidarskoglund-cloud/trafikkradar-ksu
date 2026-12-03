@@ -408,11 +408,17 @@ async function resolvePoliceStreet(street){
 let policeResolved=[],policeGeneration=0;
 function renderPoliceAreaNotices(){
  policeNoticeLayer.clearLayers();
+ const now=Date.now();
  for(const {item,area} of policeResolved){
- const color=({brann:'#f59e0b',trafikk:'#ef4444',redning:'#64b5f6'})[item.category]||'#64b5f6';
+ const age=now-Date.parse(item.updated_at);
+ if(!Number.isFinite(age)||age<0||age>=(item.active?6:3)*3600000)continue;
+ const color=item.active?(({brann:'#f59e0b',trafikk:'#ef4444',redning:'#64b5f6'})[item.category]||'#64b5f6'):'#8b949e';
  const label=safeTrafficText(item.label||'Politihendelse');
  const time=new Date(item.updated_at).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'});
- L.circle([area.lat,area.lon],{pane:'policeNoticePane',radius:120,color,weight:2,dashArray:'5 5',fillOpacity:0.12}).bindPopup('<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><small>Omtrentlig plassering, ikke eksakt hendelsessted.</small><div><a href="https://www.politiet.no/politiloggen" target="_blank" rel="noopener noreferrer">Politiloggen</a></div>').addTo(policeNoticeLayer);
+ const id=String(item.id||'');
+ const url=/^[a-zA-Z0-9_-]{4,70}$/.test(id)?'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(id):'https://www.politiet.no/politiloggen';
+ const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><div>'+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div><small>Omtrentlig plassering, ikke eksakt hendelsessted.</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
+ L.circleMarker([area.lat,area.lon],{pane:'policeNoticePane',radius:9,color,weight:3,fillColor:color,fillOpacity:0.65}).bindPopup(popup).addTo(policeNoticeLayer);
  }
 }
 function focusPoliceNotice(){
@@ -438,6 +444,7 @@ window.KsuPoliceMap={async update(items){
  if(!policeResolved.length)policeFocusUntil=0;
  }};
 map.on('zoomend',renderPoliceAreaNotices);
+setInterval(renderPoliceAreaNotices,60000);
 
 
 
