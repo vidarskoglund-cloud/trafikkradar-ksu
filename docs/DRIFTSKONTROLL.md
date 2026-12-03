@@ -221,3 +221,12 @@ Fase 10 dokumentasjonscommit 9c7f667: Pages success (47079394543), CI 144/144. b
 - Toppfelt: høyprioritetsmeldinger får 3 av 4 12-sekunders visninger når ordinære meldinger også finnes; rotasjon innen gruppene. Avsluttede meldinger får ikke høyeste prioritet. Lokale hendelser sorteres etter samme sikkerhetsprioritet, inkludert identifisert nødtjenestefly uten å hevde at oppdrag pågår. Ordinære kvalifiserte trafikkmeldinger har lik grunnprioritet.
 - Strøm: prioritet klar for senere verifisert hendelsesfeed; ingen strømdata tilkoblet. Kildestatus viser Ikke tilkoblet. Ingen nye nettverksoppslag, Worker- eller kostnadsendring. Ikke påstå at strømbrudd er kjent uten data.
 - Fase 14 utviklingsgren ui/priority-emergency-local-events-20261203, avventer CI og PC-kontroll. Rollback: tilbakefør fase-PR. Prioritering, zoomgrenser og dataoppslag testes separat.
+
+### 03.12.2026 – fase 15: én skjermside på PC
+
+Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-visning, mål om én side uten rulling. Fase 14 PR #106: 154/154 smoke og 121/121 ordinære utvidede tester, seks tidligere motion-avvik. Merge 4463417. Fase 15 branch ui/one-screen-overview-20261203:
+- Normal desktop: vis to hendelser som utgangspunkt, men behold alle høyprioriterte sikkerhetsmeldinger. Sekundære meldingsdetaljer åpnes ved behov. Kildebegrensninger markeres i kildesammendrag; full forklaring beholdes.
+- Rekkefølge: hendelser, aktivt objekt, vær, rutetider. Behold kartstørrelse og rulling som sikkerhetsventil ved små vinduer eller åpne detaljer; faktisk skjermtilpasning må kontrolleres.
+- Fartøyfoto og flytypeinformasjon bak native details; AIS-tid og sentrale statusfelt beholdes. Bildelookup og identitetspolicy uendret. Værkort i sidepanelet beholder temperatur, vind og vindkast, måling/prognose skilt; øvrige mål og kilde bak detaljer, manglende data fortsatt synlig. Mobilens separate værseksjon uendret.
+- Neste to rutetider per transporttype som før; ekstra fly (inntil fire totalt) og hurtigbåt (inntil seks totalt) fra eksisterende datasett kan utvides. Ingen ekstra forespørsler. Bilde-/vær-/rutetidsdetaljer har native betjening. Enkelte detaljvalg gjelder også mobil/fullskjerm; disse må kontrolleres for regresjoner.
+- Ingen Worker-, kartprioritet-, API-intervall- eller kostnadsendring. Avventer CI, Pages og faktisk PC-visning. Rollback: revert fase-PR.
