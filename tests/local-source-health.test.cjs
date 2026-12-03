@@ -207,3 +207,20 @@ test('desktop combines object and timetable by mode and restores original card o
  assert.match(app,/window\.KsuPlaceTrafficCard\?\.\(vessel\?'vessel':p\?'aircraft':'none'\)/);
  assert.match(html,/\.live-schedule-heading\{display:none\}/);
 });
+
+test('only unavailable critical connected sources raise a compact warning',()=>{
+ const a=headline.indexOf('function criticalSourceGaps('),b=headline.indexOf('function renderSourceHealth(',a);
+ assert.ok(a>=0&&b>a);
+ const gaps=new Function(headline.slice(a,b)+';return criticalSourceGaps')();
+ assert.deepEqual(gaps([['Politiloggen','unavailable'],['Vannmeldinger','available'],['Lynobservasjoner','unavailable'],['Tordenvarsler','available'],['Strøm · Mellom','not-connected'],['Veitrafikk · DATEX','limited']]),['Politiloggen','Lynobservasjoner']);
+ assert.deepEqual(gaps([['Politiloggen','limited'],['Vannmeldinger','available'],['Strøm · Mellom','not-connected']]),[]);
+ const local=html.match(/<section id="local-events"[\s\S]*?<\/section>/)[0];
+ assert.match(local,/<div class="local-events-heading"><h2[^>]*>Lokale hendelser<\/h2><button id="local-events-more"/);
+ assert.doesNotMatch(local,/id="local-source-details"|id="live-source-health"/);
+ const dialog=html.match(/<dialog id="map-settings-panel"[\s\S]*?<\/dialog>/)[0];
+ assert.match(dialog,/id="local-source-details"/);
+ assert.match(dialog,/id="live-source-health"/);
+ assert.match(html,/id="source-warning" type="button" hidden/);
+ assert.match(headline,/warning\.hidden=!gaps\.length/);
+ assert.match(html,/details\.open=true;\s*details\.querySelector\('summary'\)\?\.focus/);
+});
