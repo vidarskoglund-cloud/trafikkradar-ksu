@@ -168,7 +168,7 @@ async function refreshWaterMap(){
    const link=document.createElement('a');link.href=n.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Les kommunens originalmelding';
    popup.append(heading,note,link);
    const icon=localEventIcon('water');
-   L.marker([area.lat,area.lon],{icon}).bindPopup(popup).addTo(waterNoticeLayer);
+   L.marker([area.lat,area.lon],{icon,title:area.name+' – kokeanbefaling',localEventId:String(n.id)}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(waterNoticeLayer);
   }
  }catch(_){waterMapRows=[];waterNoticeLayer.clearLayers();waterFocusUntil=0;}
  finally{waterMapPending=false;}
@@ -441,7 +441,7 @@ function renderPoliceAreaNotices(){
  const id=String(item.id||'');
  const url=/^[a-zA-Z0-9_-]{4,70}$/.test(id)?'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(id):'https://www.politiet.no/politiloggen';
  const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><div>'+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div><small>'+(area.landmark?'Markering av navngitt tunnel/bru (Kartverket), ikke hendelsens eksakte posisjon.':'Omtrentlig plassering, ikke eksakt hendelsessted.')+'</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
- L.marker([area.lat,area.lon],{pane:'policeNoticePane',icon:localEventIcon(kind),title:label+' – '+area.name}).bindPopup(popup).addTo(policeNoticeLayer);
+ L.marker([area.lat,area.lon],{pane:'policeNoticePane',icon:localEventIcon(kind),title:label+' – '+area.name,localEventId:id}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(policeNoticeLayer);
  }
 }
 function focusPoliceNotice(){
@@ -466,8 +466,39 @@ window.KsuPoliceMap={async update(items){
  policeResolved=resolved.filter(Boolean);renderPoliceAreaNotices();
  if(!policeResolved.length)policeFocusUntil=0;
  }};
-map.on('zoomend',renderPoliceAreaNotices);
+// These fixed-size police pins do not require reconstruction on zoom.
 setInterval(renderPoliceAreaNotices,60000);
+
+// Only existing resolved markers are eligible; never fabricate coordinates
+// or use a general area name as a precise event location.
+function localEventMarker(source,id){
+ if(id==null||String(id)==='')return null;
+ if(source==='water'&&Date.now()-waterMapCheckedAt>600000)return null;
+ const group=source==='police'?policeNoticeLayer:source==='water'?waterNoticeLayer:null;
+ if(!group)return null;
+ return group.getLayers().find(marker=>String(marker.options?.localEventId)===String(id))||null;
+}
+window.KsuLocalEventMap={
+ has(source,id){return Boolean(localEventMarker(source,id));},
+ show(source,id){
+  const marker=localEventMarker(source,id);
+  if(!marker||cameraPopupOpen)return false;
+  const checkbox=document.getElementById('map-layer-'+source);
+  if(checkbox&&!checkbox.checked){
+   checkbox.checked=true;
+   checkbox.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  if(!map.hasLayer(marker))return false;
+  if(autoMapTransition){map.stop();autoMapTransition=false;}
+  holdManualMapControl();
+  const container=map.getContainer();
+  container.scrollIntoView?.({block:'nearest',behavior:'auto'});
+  map.invalidateSize({pan:false});
+  map.setView(marker.getLatLng(),Math.max(13,Math.min(15,map.getZoom())),{animate:false});
+  marker.openPopup();
+  return true;
+ }
+};
 
 
 
