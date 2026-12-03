@@ -809,7 +809,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=4");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=5");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -857,7 +857,7 @@ export default {
             const messages=Array.isArray(row?.messages)?row.messages:[];
             const publicText=messages.map(m=>String(m?.text||m?.message||m?.content||'')).join(' ').slice(0,900);
             const avoidedCollision=/\b(?:hindre|unngå|avverge)\s+(?:en\s+)?kollisjon\b/i.test(publicText);
-            const dangerousOvertaking=/\b(?:farlig\s+forbikjøring|forbikjøring\b[^.!?]{0,100}\bfarlig)\b/i.test(publicText);
+            const dangerousOvertaking=/\b(?:farlig\s+forbikjøring(?:en)?|forbikjøring(?:en)?\b[^.!?]{0,100}\bfarlig)\b/i.test(publicText);
             const classification=/fartskontroll|trafikkontroll|laserkontroll|hastighetskontroll/i.test(publicText)
               ? 'Trafikkontroll'
               : kind==='trafikk'&&(/trafikkulykke|utforkjøring/i.test(publicText)||(!avoidedCollision&&/kollisjon/i.test(publicText)))
