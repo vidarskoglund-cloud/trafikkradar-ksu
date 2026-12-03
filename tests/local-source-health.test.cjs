@@ -302,8 +302,9 @@ test('notification toggle stops local alerts and unsubscribes background push, p
  fail=true;subscription={unsubscribe:async()=>{throw Error('test')}};
  await reopened.toggleNotifications();assert.equal(reopened.notificationsEnabled(),false);assert.match(button.textContent,/prøv stopp igjen/);assert.equal(note['data-warning'],'true');
  subscription=null;await reopened.toggleNotifications();assert.equal(button.textContent,'Varsling: av');assert.equal(note['data-warning'],'false');
- assert.match(app,/if\(!p \|\| !notificationsEnabled\(\)\)return/);
- assert.match(app,/if\(!notificationsEnabled\(\)\)return;\s*await reg.showNotification\('Fly innen 50 NM/);
+ assert.doesNotMatch(app,/function check50NmNotifications/);
+ assert.doesNotMatch(app,/function notifyAircraft/);
+ assert.match(app,/function proximityCrossings/);
  assert.match(html,/id="notify" type="button" aria-pressed="false"/);
  assert.match(html,/id="proximity-sound"/);
 });
@@ -353,7 +354,7 @@ test('shared settings preserve switches, touch targets, warnings and keyboard fo
 });
 
 test('iOS browser notification switch guides installation without permission or blocking alert',async()=>{
- const a=app.indexOf('const NOTIFICATION_PREF_KEY='),b=app.indexOf('async function notifyAircraft(',a);
+ const a=app.indexOf('const NOTIFICATION_PREF_KEY='),b=app.indexOf('// Flight alerts are sent by the server only.',a);
  assert.ok(a>=0&&b>a);
  const make=new Function('window','navigator','Notification','localStorage','$','alert','subscribeBackgroundPush',app.slice(a,b)+';return {renderNotificationButton,requestNotifications,notificationNeedsInstallation};');
  for(const ua of ['Mozilla/5.0 (iPhone) EdgiOS/143.0','Mozilla/5.0 (Macintosh)']){

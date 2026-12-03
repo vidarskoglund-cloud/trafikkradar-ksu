@@ -4,6 +4,7 @@ import { advanceVesselTrails, publicVesselTrails } from "./vessel-trails.js";
 import { rescueIdentity } from "./redningsselskapet-registry.js";
 import { ambulanceIdentity } from "./ambulance-vessels.js";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
+import { pushCategories, validPushSubscription, advanceAircraftPush, selectAircraftPush } from "./push-aircraft.js";
 
 const ADSB_PAUSE_UNTIL_MS = 0; // ADS-B tracking enabled.
 const KSU = { lat: 63.1118, lon: 7.8245, radiusNm: 150 };
@@ -90,7 +91,7 @@ function publicPoliceContext(messages,kind){
 function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Content-Type": "application/json; charset=utf-8",
   };
@@ -256,6 +257,13 @@ function mergeAircraft(...sources) {
   return [...byKey.values()];
 }
 
+function pushReady(env){return Boolean(env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT);}
+async function deliverPush(env,subscription,title,body,tag){
+ if(!pushReady(env)||!validPushSubscription(subscription))return 400;
+ const payload=await buildPushPayload({data:JSON.stringify({title,body,tag,url:"https://vidarskoglund-cloud.github.io/trafikkradar-ksu/"}),options:{ttl:120}},subscription,{subject:env.VAPID_SUBJECT,publicKey:env.VAPID_PUBLIC_KEY,privateKey:env.VAPID_PRIVATE_KEY});
+ const response=await fetch(subscription.endpoint,{...payload,redirect:"error",signal:AbortSignal.timeout(8000)});
+ return response.status;
+}
 export class TrackStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -440,63 +448,65 @@ export class TrackStore extends DurableObject {
     }
 
     if (request.method === "POST" && url.pathname === "/subscriptions") {
-      const subscription = await request.json();
-      if (!subscription?.endpoint) {
-        return new Response(JSON.stringify({ ok: false, error: "Invalid subscription" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json; charset=utf-8" },
-        });
-      }
-      const subscriptions = (await this.ctx.storage.get("subscriptions")) || {};
-      subscriptions[subscription.endpoint] = {
-        subscription,
-        updated_at: Date.now(),
-      };
-      await this.ctx.storage.put("subscriptions", subscriptions);
-      return new Response(JSON.stringify({ ok: true, count: Object.keys(subscriptions).length }), {
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-      });
+      const data=await request.json();
+      const subscription=data?.subscription||data;
+      if(!validPushSubscription(subscription))return Response.json({ok:false,error:"Invalid subscription"},{status:400});
+      const subscriptions=(await this.ctx.storage.get("subscriptions"))||{};
+      const old=subscriptions[subscription.endpoint];
+      if(old&&(old.subscription?.keys?.auth!==subscription.keys.auth||old.subscription?.keys?.p256dh!==subscription.keys.p256dh))
+        return Response.json({ok:false,error:"Subscription mismatch"},{status:403});
+      // Old clients may register, but never implicitly opt in to server alerts.
+      const categories=Array.isArray(data?.categories)?pushCategories(data.categories):pushCategories(old?.categories);
+      if(!old&&Object.keys(subscriptions).length>=200)return Response.json({ok:false,error:"Subscription limit"},{status:429});
+      subscriptions[subscription.endpoint]={subscription,categories,updated_at:Date.now(),last_test:old?.last_test||0};
+      await this.ctx.storage.put("subscriptions",subscriptions);
+      return Response.json({ok:true,categories});
+    }
+
+    if(request.method==="POST"&&url.pathname==="/subscriptions/test-claim"){
+      const subscription=await request.json();
+      if(!validPushSubscription(subscription))return Response.json({ok:false},{status:400});
+      const subscriptions=(await this.ctx.storage.get("subscriptions"))||{};
+      const row=subscriptions[subscription.endpoint];
+      if(!row||row.subscription?.keys?.auth!==subscription.keys.auth||row.subscription?.keys?.p256dh!==subscription.keys.p256dh)return Response.json({ok:false},{status:403});
+      const now=Date.now(),windowStart=Math.floor(now/60000)*60000;
+      const limit=(await this.ctx.storage.get("push-test-limit"))||{};
+      const count=limit.at===windowStart?limit.count:0;
+      if(now-(row.last_test||0)<60000||count>=10)return Response.json({ok:false},{status:429});
+      row.last_test=now;
+      await this.ctx.storage.put("subscriptions",subscriptions);
+      await this.ctx.storage.put("push-test-limit",{at:windowStart,count:count+1});
+      return Response.json({ok:true});
     }
 
     if (request.method === "GET" && url.pathname === "/subscriptions/status") {
-      const subscriptions = (await this.ctx.storage.get("subscriptions")) || {};
-      return new Response(JSON.stringify({ ok: true, count: Object.keys(subscriptions).length }), {
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-      });
+      const subscriptions=(await this.ctx.storage.get("subscriptions"))||{};
+      return Response.json({ok:true,count:Object.keys(subscriptions).length,opted_in:Object.values(subscriptions).filter(x=>pushCategories(x.categories).length).length});
     }
 
     if (request.method === "GET" && url.pathname === "/subscriptions") {
-      const subscriptions = (await this.ctx.storage.get("subscriptions")) || {};
-      return new Response(JSON.stringify({
-        ok: true,
-        subscriptions: Object.values(subscriptions).map((x) => x.subscription),
-      }), {
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-      });
+      const subscriptions=(await this.ctx.storage.get("subscriptions"))||{};
+      return Response.json({ok:true,subscriptions:Object.values(subscriptions).filter(x=>validPushSubscription(x.subscription)&&pushCategories(x.categories).length).map(x=>({subscription:x.subscription,categories:pushCategories(x.categories)}))});
     }
 
     if (request.method === "DELETE" && url.pathname === "/subscriptions") {
-      const endpoint = url.searchParams.get("endpoint") || "";
-      const subscriptions = (await this.ctx.storage.get("subscriptions")) || {};
-      if (endpoint && subscriptions[endpoint]) {
+      const endpoint=url.searchParams.get("endpoint")||"";
+      const subscriptions=(await this.ctx.storage.get("subscriptions"))||{};
+      if(endpoint&&subscriptions[endpoint]){
         delete subscriptions[endpoint];
-        await this.ctx.storage.put("subscriptions", subscriptions);
+        await this.ctx.storage.put("subscriptions",subscriptions);
       }
-      return new Response(JSON.stringify({ ok: true }), {
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-      });
+      return Response.json({ok:true});
     }
 
-    if (request.method === "POST" && url.pathname === "/push-state") {
-      const payload = await request.json();
-      const current = Array.isArray(payload?.inside) ? payload.inside : [];
-      const previous = (await this.ctx.storage.get("inside50")) || [];
-      const previousSet = new Set(previous);
-      const entered = current.filter((key) => !previousSet.has(key));
-      await this.ctx.storage.put("inside50", current);
-      return new Response(JSON.stringify({ ok: true, entered }), {
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-      });
+    if(request.method==="POST"&&url.pathname==="/aircraft-push-state"){
+      const data=await request.json();
+      const at=Number(data.at);
+      const previous=await this.ctx.storage.get("aircraft-push-state-v1");
+      if(!Number.isFinite(at)||at<=Number(previous?.at||0)||Date.now()-at>120000)return Response.json({ok:true,events:[]});
+      const result=advanceAircraftPush(previous,Array.isArray(data.observations)?data.observations:[],at);
+      await this.ctx.storage.put("aircraft-push-state-v1",result.state);
+      return Response.json({ok:true,events:result.events});
     }
 
     if ((request.method === "GET" || request.method === "POST") && url.pathname === "/flightaware-usage-cache") {
@@ -883,7 +893,7 @@ export default {
 
     const url = new URL(request.url);
 
-    const isPushSubscribe = url.pathname === "/push/subscribe" && request.method === "POST";
+    const isPushSubscribe = ["/push/subscribe","/push/test"].includes(url.pathname) && request.method === "POST";
     if (request.method !== "GET" && !isPushSubscribe) {
       return new Response(
         JSON.stringify({ error: "Method not allowed" }),
@@ -2101,7 +2111,7 @@ export default {
     }
 
     if (url.pathname === "/push/public-key") {
-      if (!env.VAPID_PUBLIC_KEY) {
+      if (!pushReady(env)) {
         return new Response(JSON.stringify({ ok: false, enabled: false }), {
           status: 503,
           headers: { ...corsHeaders(), "Cache-Control": "no-store" },
@@ -2136,6 +2146,21 @@ export default {
       }
     }
 
+    if(url.pathname==="/push/test"&&request.method==="POST"){
+      const headers={...corsHeaders(),"Cache-Control":"no-store"};
+      if(!pushReady(env))return Response.json({ok:false,error:"Push not configured"},{status:503,headers});
+      try{
+        const subscription=await request.json();
+        if(!validPushSubscription(subscription))return Response.json({ok:false},{status:400,headers});
+        const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
+        const claim=await stub.fetch("https://track-store/subscriptions/test-claim",{method:"POST",body:JSON.stringify(subscription)});
+        if(!claim.ok)return Response.json({ok:false},{status:claim.status,headers});
+        const status=await deliverPush(env,subscription,"Kristiansund Live – test","Dette er en testmelding sendt fra serveren.","ksu-server-test");
+        if(status===404||status===410)await stub.fetch("https://track-store/subscriptions?endpoint="+encodeURIComponent(subscription.endpoint),{method:"DELETE"});
+        return Response.json({ok:status>=200&&status<300},{status:status>=200&&status<300?200:502,headers});
+      }catch{return Response.json({ok:false},{status:502,headers});}
+    }
+
     if (url.pathname === "/push/status") {
       try {
         const id = env.TRACK_STORE.idFromName("ksu");
@@ -2146,6 +2171,7 @@ export default {
           ok: true,
           enabled: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT),
           subscriptions: data?.count || 0,
+          opted_in: data?.opted_in || 0,
         }), {
           headers: { ...corsHeaders(), "Cache-Control": "no-store" },
         });
@@ -2277,7 +2303,7 @@ export default {
     if (Date.now() < ADSB_PAUSE_UNTIL_MS) return;
 
     // Dedicated server-side AIS observation: operates without open web browsers.
-    // Preserve the prior decision to keep scheduled ADS-B polling and push checks disabled.
+    // Keep existing AIS and shared aircraft observation cadence.
     if(env.TRACK_STORE && ctx?.waitUntil){
       ctx.waitUntil((async()=>{
         try{
@@ -2286,92 +2312,44 @@ export default {
         }catch(error){console.warn("Scheduled harbour check failed",String(error?.message||error));}
       })());
     }
-    // Reuse the same shared snapshot and cooldown as browser requests.
+    // Use the existing once-per-minute shared aircraft request, not a second poll.
     if(env.TRACK_STORE&&ctx?.waitUntil)ctx.waitUntil((async()=>{
       try{
         const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
         const response=await stub.fetch("https://track-store/aircraft-shared");
-        if(!response.ok)console.warn("Scheduled coverage source unavailable",response.status);
-      }catch(error){console.warn("Scheduled coverage check failed",String(error?.message||error));}
-    })());
-    return; // Older scheduled push checks remain disabled.
-
-    ctx.waitUntil((async () => {
-      const sharedId = env.TRACK_STORE.idFromName("ksu");
-      const sharedStub = env.TRACK_STORE.get(sharedId);
-      const sharedResponse = await sharedStub.fetch("https://track-store/aircraft-shared");
-      if (!sharedResponse.ok) return;
-      const shared = await sharedResponse.json();
-      if (!shared?.ok || !Array.isArray(shared?.ac)) return;
-
-      const ac = shared.ac;
-
-      const inside = ac.filter((a) => {
-        const lat = Number(a?.lat);
-        const lon = Number(a?.lon);
-        return Number.isFinite(lat) && Number.isFinite(lon) &&
-          distanceNm(KSU.lat, KSU.lon, lat, lon) <= 50;
-      });
-
-      const byKey = new Map(inside.map((a) => [keyFor(a), a]));
-      const id = env.TRACK_STORE.idFromName("ksu");
-      const stub = env.TRACK_STORE.get(id);
-
-      const stateResponse = await stub.fetch("https://track-store/push-state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inside: [...byKey.keys()] }),
-      });
-      if (!stateResponse.ok) return;
-      const state = await stateResponse.json();
-      const entered = Array.isArray(state?.entered) ? state.entered : [];
-      if (!entered.length) return;
-
-      const subResponse = await stub.fetch("https://track-store/subscriptions");
-      if (!subResponse.ok) return;
-      const subData = await subResponse.json();
-      const subscriptions = Array.isArray(subData?.subscriptions) ? subData.subscriptions : [];
-      if (!subscriptions.length) return;
-
-      const vapid = {
-        subject: env.VAPID_SUBJECT,
-        publicKey: env.VAPID_PUBLIC_KEY,
-        privateKey: env.VAPID_PRIVATE_KEY,
-      };
-
-      for (const key of entered) {
-        const a = byKey.get(key);
-        if (!a) continue;
-        const d = distanceNm(KSU.lat, KSU.lon, Number(a.lat), Number(a.lon));
-        const alt = Number(a.alt_baro ?? a.alt_geom);
-        const body = Number.isFinite(alt)
-          ? `${aircraftLabel(a)} er ${d.toFixed(1)} NM fra KSU · ${Math.round(alt).toLocaleString("no-NO")} ft`
-          : `${aircraftLabel(a)} er ${d.toFixed(1)} NM fra KSU`;
-
-        const message = {
-          data: JSON.stringify({
-            title: "Fly innen 50 NM",
-            body,
-            tag: `flyradar-${key}`,
-            url: "https://vidarskoglund-cloud.github.io/trafikkradar-ksu/",
-          }),
-          options: { ttl: 120 },
-        };
-
-        for (const subscription of subscriptions) {
-          try {
-            const payload = await buildPushPayload(message, subscription, vapid);
-            const response = await fetch(subscription.endpoint, payload);
-            if (response.status === 404 || response.status === 410) {
-              await stub.fetch(
-                "https://track-store/subscriptions?endpoint=" +
-                  encodeURIComponent(subscription.endpoint),
-                { method: "DELETE" }
-              );
-            }
-          } catch (error) {}
+        if(!response.ok){console.warn("Scheduled coverage source unavailable",response.status);return;}
+        const shared=await response.json();
+        const at=Number(shared.generated_at_ms);
+        if(!shared.ok||!Array.isArray(shared.ac)||!Number.isFinite(at)||Date.now()-at>120000)return;
+        const observations=shared.ac.flatMap(a=>{
+          if(a.lat==null||a.lon==null||a.lat===""||a.lon===""||a.seen_pos==null)return [];
+          const lat=Number(a.lat),lon=Number(a.lon),age=Number(a.seen_pos);
+          const key=keyFor(a);
+          if(!/^[a-f0-9]{6}$/.test(key)||!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(age)||age<0||age>60)return [];
+          const distance=distanceNm(KSU.lat,KSU.lon,lat,lon);
+          return [{key,distance,label:aircraftLabel(a).slice(0,24)}];
+        });
+        // A valid baseline is maintained even without subscribers.
+        const state=await stub.fetch("https://track-store/aircraft-push-state",{method:"POST",body:JSON.stringify({at,observations})});
+        if(!state.ok||!pushReady(env))return;
+        const {events}=await state.json();
+        if(!events?.length)return;
+        const subs=await stub.fetch("https://track-store/subscriptions");
+        if(!subs.ok)return;
+        const {subscriptions}=await subs.json();
+        let sent=0;
+        for(const row of subscriptions||[]){
+          for(const event of selectAircraftPush(events,row.categories)){
+            if(sent>=20){console.warn("Aircraft push batch limit reached");return;}
+            sent++;
+            const radius=event.category==="aircraft25"?25:50;
+            try{
+              const status=await deliverPush(env,row.subscription,"Fly innen "+radius+" NM",event.label+" · "+event.distance.toFixed(1)+" NM fra KSU","ksu-"+event.key+"-"+radius);
+              if(status===404||status===410){await stub.fetch("https://track-store/subscriptions?endpoint="+encodeURIComponent(row.subscription.endpoint),{method:"DELETE"});break;}
+            }catch(error){console.warn("Aircraft push delivery failed",String(error?.name||"error"));}
+          }
         }
-      }
+      }catch(error){console.warn("Scheduled coverage/push check failed",String(error?.message||error));}
     })());
   }
 };
