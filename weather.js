@@ -81,6 +81,10 @@ async function update(){
  }
 }
 let alertSnapshot=[],alertCheckedAt=0;
+function mapAlerts(){
+ const now=Date.now();
+ return alertCheckedAt>0&&now-alertCheckedAt<25*60*1000?alertSnapshot.filter(a=>Date.parse(a.end)>now):[];
+}
 function localAlerts(){
  const now=Date.now();
  const available=alertCheckedAt>0&&now-alertCheckedAt<25*60*1000;
@@ -99,15 +103,16 @@ async function updateAlerts(){
  if(!data.ok||!Array.isArray(data.alerts))throw Error('Ugyldig farevarselrespons');
  alertSnapshot=data.alerts.filter(a=>a&&['red','orange'].includes(a.level)&&a.id&&typeof a.title==='string'&&typeof a.area==='string'&&Number.isFinite(Date.parse(a.start))&&Date.parse(a.end)>Date.now());
  alertCheckedAt=Date.now();
+ window.KsuWeatherMap?.refresh();
  for(const a of alertSnapshot){
  if(!['red','orange'].includes(a.level)||!a.id||!(Date.parse(a.end)>Date.now()))continue;
  window.KsuNews?.publish({id:'met:'+a.id,priority:a.level==='red'?0:1,category:a.level==='red'?'trafikk':'brann',source:'MET NORWAY',title:(a.level==='red'?'Rødt':'Oransje')+' farevarsel: '+a.title,area:a.area+' · fra '+timeLabel(a.start),updated_at:new Date().toISOString()});
  }
- }catch(e){alertSnapshot=[];alertCheckedAt=0;console.warn('Farevarsler utilgjengelige',e);}
+ }catch(e){alertSnapshot=[];alertCheckedAt=0;window.KsuWeatherMap?.refresh();console.warn('Farevarsler utilgjengelige',e);}
 }
 setTimeout(updateAlerts,1500);
 setInterval(updateAlerts,POLL_MS);
-window.KsuWeather={paint,observedFresh,update,localAlerts};
+window.KsuWeather={paint,observedFresh,update,localAlerts,mapAlerts};
 update();
 setInterval(update,POLL_MS);
 })();
