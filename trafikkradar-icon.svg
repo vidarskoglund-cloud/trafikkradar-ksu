@@ -1,9 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" role="img" aria-label="Kristiansund Trafikkradar">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" role="img" aria-label="Kristiansund Live">
+<title>Kristiansund Live</title>
 <rect width="180" height="180" rx="36" fill="#0d1b2e"/>
-<circle cx="90" cy="90" r="62" fill="none" stroke="#4d9dbc" stroke-width="5"/>
-<circle cx="90" cy="90" r="38" fill="none" stroke="#27516c" stroke-width="2"/>
-<path d="M90 28V152M28 90H152" stroke="#264861" stroke-width="3"/>
-<path d="M90 90L133 46" stroke="#68e6ce" stroke-width="10" stroke-linecap="round"/>
-<circle cx="90" cy="90" r="10" fill="#e1f5f8"/>
-<path d="M113 114L135 108L130 122Z" fill="#79d2e6"/>
+<circle cx="90" cy="90" r="63" fill="none" stroke="#31566b" stroke-width="3"/>
+<path d="M27 90h126M90 27v126" stroke="#223b4e" stroke-width="2"/>
+<path d="M38 91 53 73 69 76 79 63 94 73 89 90 73 100 59 98 46 110Z" fill="#4bb7b2"/>
+<path d="M99 80 115 64 137 76 146 94 129 106 112 101 104 91Z" fill="#7cd4ce"/>
+<path d="M72 113 88 103 105 111 111 126 98 140 82 134Z" fill="#329a9d"/>
+<path d="M40 124q15-9 30 0m43-8q13-9 26 0" fill="none" stroke="#6b9db5" stroke-width="4" stroke-linecap="round"/>
+<circle cx="90" cy="90" r="10" fill="#0d1b2e" stroke="#effcfb" stroke-width="3"/>
+<circle cx="90" cy="90" r="4" fill="#effcfb"/>
+<circle cx="142" cy="38" r="10" fill="#6ee7b7" stroke="#0d1b2e" stroke-width="4"/>
 </svg>
