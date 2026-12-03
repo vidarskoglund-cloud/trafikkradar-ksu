@@ -3878,6 +3878,25 @@ function renderVessels(){
 map.on('zoomend',renderVessels);
 let lastSuccessfulAisAt=0;
 let lastAisRefreshError='';
+function aisOverview(now=Date.now()){
+ const age=lastSuccessfulAisAt>0?now-lastSuccessfulAisAt:Infinity;
+ const available=age<90000&&!lastAisRefreshError;
+ if(available)return {state:'available',count:vessels.length,message:'AIS fra Kystverket · data mottatt'};
+ if(age<=600000&&vessels.length)return {state:'limited',count:vessels.length,message:'AIS forsinket · siste posisjoner ('+Math.max(1,Math.ceil(age/60000))+' min gamle)'};
+ if(!lastSuccessfulAisAt&&!lastAisRefreshError)return {state:'pending',count:null,message:'Kontrollerer AIS fra Kystverket…'};
+ return {state:'unavailable',count:null,message:'AIS-data er ikke tilgjengelige akkurat nå'};
+}
+function syncAisOverview(){
+ const info=aisOverview(),el=document.getElementById('vessel-live-status');
+ if(el){
+  const changed=el.dataset.state!==info.state;
+  el.dataset.state=info.state;
+  if(el.textContent!==info.message)el.textContent=info.message;
+  if(changed)requestAnimationFrame(()=>{map.invalidateSize({pan:false});});
+ }
+ return info;
+}
+window.KsuAisOverview=syncAisOverview;
 async function loadVessels(){
   try{
     const controller=new AbortController();
@@ -3902,22 +3921,17 @@ async function loadVessels(){
     if(selectedVesselTypeKey)updateTypeCard(selected);
     fitMap(planes,settings());
     queueImmersiveTargetVisibility();
-    const el=document.getElementById('vessel-live-status');
-    if(el)el.textContent=vessels.length
-      ?vessels.length+' fartøy registrert · AIS fra Kystverket'
-      :'Ingen fartøy registrert i valgt AIS-område';
+    syncAisOverview();
   }catch(e){
     console.warn('AIS fra Kystverket mislyktes:',e);
     lastAisRefreshError=String(e?.message||e);
     const age=Date.now()-lastSuccessfulAisAt;
     const recent=lastSuccessfulAisAt>0&&age<=10*60*1000&&vessels.length>0;
-    const el=document.getElementById('vessel-live-status');
     // An interrupted fetch is not evidence that vessels have disappeared.
     // Keep the last map snapshot briefly, but freeze all vessel animation.
     vesselAnimation.clear();
     if(recent){
-      const mins=Math.max(1,Math.ceil(age/60000));
-      if(el)el.textContent='AIS midlertidig utilgjengelig · viser siste posisjoner ('+mins+' min gamle)';
+      syncAisOverview();
       return;
     }
     // Too old: clear positions instead of silently presenting stale tracking.
@@ -3931,7 +3945,7 @@ async function loadVessels(){
       if($('cards'))$('cards').hidden=false;
       updateTypeCard(selected);
     }
-    if(el)el.textContent='AIS-data er ikke tilgjengelige akkurat nå';
+    syncAisOverview();
   }
 }
 
