@@ -323,9 +323,9 @@ test('ordinary mobile reuses one traffic overview with map first and no redundan
  for(const id of ['map','local-events','air-traffic-section','sea-traffic-section','weather-section']){
   assert.equal(html.split('id="'+id+'"').length,2,id+' unique');
  }
- assert.match(html,/matchMedia\('\(min-width:900px\) and \(min-height:640px\) and \(display-mode:browser\), \(max-width:899px\) and \(display-mode:browser\)'\)/);
- assert.match(app,/const desktopSidebar=window\.matchMedia\('\(min-width:900px\), \(max-width:899px\) and \(display-mode:browser\)'\)/);
- assert.match(headline,/const compact=window\.matchMedia\('\(display-mode:browser\)'\)/);
+ assert.match(html,/matchMedia\('\(min-width:900px\) and \(min-height:640px\) and \(display-mode:browser\), \(max-width:899px\) and \(display-mode:browser\), \(min-width:900px\) and \(min-height:640px\) and \(display-mode:standalone\), \(max-width:899px\) and \(display-mode:standalone\)'\)/);
+ assert.match(app,/const desktopSidebar=window\.matchMedia\('\(min-width:900px\), \(max-width:899px\) and \(display-mode:browser\), \(max-width:899px\) and \(display-mode:standalone\)'\)/);
+ assert.match(headline,/const compact=window\.matchMedia\('\(display-mode:browser\), \(display-mode:standalone\)'\)/);
  assert.match(headline,/const defaultRows=visibleLocalEvents\(items,false,compact\?2:4\)/);
  assert.match(html,/id="mobile-radar-toggle"/);
 });
@@ -375,4 +375,18 @@ test('iOS browser notification switch guides installation without permission or 
   await api.requestNotifications();
   assert.equal(requested,1);
  }
+});
+
+test('every browser layout rule also matches installed standalone mode without changing fullscreen rules',()=>{
+ const media=[...html.matchAll(/@media\s*([^{\n]+)\{/g)].map(m=>m[1].trim());
+ const browser=media.filter(q=>q.includes('(display-mode:browser)'));
+ assert.ok(browser.length>=30);
+ for(const q of browser){
+  const parts=q.split(',').map(x=>x.trim());
+  for(const part of parts.filter(x=>x.includes('(display-mode:browser)'))){
+   assert.ok(parts.includes(part.replace('(display-mode:browser)','(display-mode:standalone)')),q);
+  }
+ }
+ assert.ok(media.some(q=>q.includes('(display-mode:fullscreen)')&&!q.includes('(display-mode:standalone)')));
+ assert.match(html,/traffic-headline\.js\?v=21/);
 });
