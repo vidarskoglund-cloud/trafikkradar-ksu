@@ -379,7 +379,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 /* Compact desktop status row: vessel activity left, three flight counters right.
    Preserve the dedicated fullscreen grid and the existing narrow-screen layout. */
 .vessel-live-summary{margin:0 0 12px;font-size:13px;color:var(--m)}
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
   main{grid-template-areas:
     "rule stats"
     "map aircraft"
@@ -401,7 +401,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 /* Ordinary desktop: make the primary radar view fit the available viewport.
    The footer remains accessible; details beyond panel height scroll inside
    the aircraft panel, not on the whole page. Mobile/fullscreen are unchanged. */
-@media (min-width:900px) and (min-height:640px) and (display-mode:browser){
+@media (min-width:900px) and (min-height:640px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone){
   html{height:100%;overflow:hidden}
   body:not(.display-on){
     height:100vh;
@@ -571,7 +571,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 /* Fit all live information at 100% browser zoom on typical laptop/desktop heights.
    Keep controls readable; preserve internal scrolling as fallback for unusually
    small viewports or long incident lists. Does not affect narrow/mobile layouts. */
-@media (min-width:900px) and (max-height:1100px) and (display-mode:browser){
+@media (min-width:900px) and (max-height:1100px) and (display-mode:browser), (min-width:900px) and (max-height:1100px) and (display-mode:standalone){
   body:not(.display-on) header{padding:6px 14px}
   body:not(.display-on) header h1{font-size:17px}
   body:not(.display-on) main{padding:4px 12px;grid-template-rows:30px minmax(0,1fr) auto;gap:5px 10px}
@@ -615,7 +615,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
   body:not(.display-on) .weather-note{margin-top:1px;font-size:8px}
   body:not(.display-on) footer{padding:3px 10px}
 }
-@media (min-width:900px) and (max-height:800px) and (display-mode:browser){
+@media (min-width:900px) and (max-height:800px) and (display-mode:browser), (min-width:900px) and (max-height:800px) and (display-mode:standalone){
   body:not(.display-on) .type-photo-wrap{height:72px}
   body:not(.display-on) .type-illustration{height:72px}
   body:not(.display-on) .nearest-panel .fs-schedule,
@@ -656,7 +656,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
    sidebar. Compress optional detail groups if two or more are expanded.
    If a very small display cannot show everything legibly, only the sidebar
    scrolls; the page and radar map stay stationary. */
-@media (min-width:900px) and (min-height:640px) and (display-mode:browser){
+@media (min-width:900px) and (min-height:640px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone){
  body:not(.display-on) main{grid-template-rows:32px minmax(0,1fr) auto;gap:5px 10px}
  body:not(.display-on) .nearest-panel{overscroll-behavior:contain;padding:6px 9px}
  body:not(.display-on) .nearest-panel:has(.sidebar-fold) .type-info-inner .type-photo-wrap,
@@ -699,7 +699,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 /* Single-line headline in a reserved fixed-size header slot.
    Dynamic text never changes page or map position. */
 .traffic-headline{display:none}
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on) header{
    height:64px;min-height:64px;max-height:64px;padding:6px 14px;gap:14px
  }
@@ -736,7 +736,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 
 /* Unified header: three stable columns and shared vertical alignment.
    The live headline never changes the height or position of the map. */
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on) header{
   display:grid;
   grid-template-columns:minmax(185px,255px) minmax(0,1fr) minmax(165px,225px);
@@ -790,7 +790,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
  }
 }
-@media(min-width:900px) and (max-width:1160px) and (display-mode:browser){
+@media(min-width:900px) and (max-width:1160px) and (display-mode:browser), (min-width:900px) and (max-width:1160px) and (display-mode:standalone){
  body:not(.display-on) header{
   grid-template-columns:minmax(165px,205px) minmax(0,1fr) minmax(140px,180px);
   column-gap:8px;padding:6px 10px;
@@ -803,7 +803,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 
 /* Give the headline prominence; keep AIS count and flight counters in
    their existing second row, visually a little lower than the banner. */
-@media (min-width:900px) and (display-mode:browser){
+@media (min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on) header{
   height:78px;min-height:78px;max-height:78px;
   grid-template-columns:minmax(230px,300px) minmax(0,1fr) minmax(170px,225px);
@@ -833,7 +833,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on) #stats b{font-size:17px}
  body:not(.display-on) #stats .muted{font-size:10px}
 }
-@media (min-width:900px) and (max-width:1160px) and (display-mode:browser){
+@media (min-width:900px) and (max-width:1160px) and (display-mode:browser), (min-width:900px) and (max-width:1160px) and (display-mode:standalone){
  body:not(.display-on) header{
   grid-template-columns:minmax(180px,225px) minmax(0,1fr) minmax(145px,180px);
   column-gap:9px;padding:7px 10px;
@@ -847,7 +847,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 
 /* Align status strip precisely to the map and right-hand detail panel.
    A fixed row height prevents shifts during asynchronous AIS/ADS-B updates. */
-@media (min-width:900px) and (min-height:640px) and (display-mode:browser){
+@media (min-width:900px) and (min-height:640px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone){
  body:not(.display-on) main{
   grid-template-rows:42px minmax(0,1fr) auto;
   row-gap:6px;
@@ -890,7 +890,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 
 /* Final desktop alignment: the AIS caption and flight statistics share a
    vertical center; increase the rotating headline without expanding the bar. */
-@media (min-width:900px) and (min-height:640px) and (display-mode:browser){
+@media (min-width:900px) and (min-height:640px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone){
  body:not(.display-on) #vessel-live-status{
   align-items:center;justify-content:flex-start;
   padding:0 3px 2px;line-height:20px;
@@ -907,13 +907,13 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on) .traffic-headline-tag{font-size:10px;line-height:12px}
  body:not(.display-on) .traffic-headline-note{font-size:10px;line-height:12px}
 }
-@media (min-width:900px) and (max-width:1160px) and (min-height:640px) and (display-mode:browser){
+@media (min-width:900px) and (max-width:1160px) and (min-height:640px) and (display-mode:browser), (min-width:900px) and (max-width:1160px) and (min-height:640px) and (display-mode:standalone){
  body:not(.display-on) .traffic-headline-title{font-size:15px;line-height:19px}
 }
 
 /* Compact the permanently-open desktop sidebar without hiding the live
    sections. Leave scrolling available only as a fallback on short screens. */
-@media(min-width:900px) and (min-height:640px) and (display-mode:browser){
+@media(min-width:900px) and (min-height:640px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone){
  body:not(.display-on) .nearest-panel{
   padding:4px 8px;
   scrollbar-width:thin;
@@ -979,7 +979,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 }
 
 /* Restore a little photographic detail in the otherwise compact sidebar. */
-@media(min-width:900px) and (min-height:640px) and (display-mode:browser){
+@media(min-width:900px) and (min-height:640px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone){
  body:not(.display-on) .nearest-panel .type-photo-wrap,
  body:not(.display-on) .nearest-panel .type-illustration,
  body:not(.display-on) .nearest-panel .type-info-inner .type-photo-wrap,
@@ -1196,7 +1196,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 /* Safari iPhone browser: simple mobile-first reading order and clear tap targets.
    The installed homescreen version and wider layouts retain existing styles. */
 .mobile-quick-nav{display:none}
-@media(max-width:700px) and (display-mode:browser){
+@media(max-width:700px) and (display-mode:browser), (max-width:700px) and (display-mode:standalone){
  html{scroll-behavior:smooth}
  body:not(.display-on) main{padding:10px 12px 20px;max-width:540px;margin:0 auto}
  body:not(.display-on) header{
@@ -1265,7 +1265,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on) .settings-panel summary{font-size:13px}
  body:not(.display-on) .settings-grid button{font-size:12px;min-height:44px}
 }
-@media(max-width:360px) and (display-mode:browser){
+@media(max-width:360px) and (display-mode:browser), (max-width:360px) and (display-mode:standalone){
  body:not(.display-on) .mobile-quick-nav a{font-size:10px}
  body:not(.display-on) header h1{font-size:15px}
 }
@@ -1273,7 +1273,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 /* Mobile browser: police events are independent of the aircraft/vessel card.
    Preserve original sidebar flow on desktop and installed/fullscreen modes. */
 .mobile-target-card{display:contents}
-@media(max-width:700px) and (display-mode:browser){
+@media(max-width:700px) and (display-mode:browser), (max-width:700px) and (display-mode:standalone){
  body:not(.display-on) .nearest-panel{
    padding:0;margin-top:10px;border:0;background:transparent;
    box-shadow:none;border-radius:0;overflow:visible
@@ -1315,7 +1315,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 
 /* Reduce tall aircraft cards in the normal PC sidebar; keep the mobile
    and dedicated fullscreen variants unchanged. */
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on) .nearest-panel .type-photo-wrap,
  body:not(.display-on) .nearest-panel .type-illustration,
  body:not(.display-on) .nearest-panel .type-info-inner .type-photo-wrap,
@@ -1948,7 +1948,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .live-technical-details[open] .vessel-detail-fields{margin-top:4px}
 .vessel-detail [data-moving-ais],.vessel-detail [data-stationary-ais]{display:block;font-size:10px;color:#a9c2d5;margin:4px 0}
 @media(pointer:coarse){.live-technical-details summary{min-height:36px;display:list-item;box-sizing:border-box;padding:9px 0}}
-@media(display-mode:browser){
+@media(display-mode:browser), (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) .nearest-panel .aircraft-card .movement-status{margin:6px 0;font-size:12px}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .vessel-detail-head strong{font-size:16px;overflow-wrap:anywhere}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .vessel-detail-metrics b{font-size:17px}
@@ -1961,12 +1961,12 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .live-schedule-source{display:block;font-size:10px;color:#f0c66f;margin-top:5px}
 .speedboat-row.is-cancelled .speedboat-main small{color:#ff9a9a}
 .speedboat-row.is-cancelled .speedboat-clock strong{color:#ff9a9a;text-decoration:line-through}
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-group{display:block;border:1px solid #29445b;border-radius:9px;padding:8px;margin-top:7px;background:#102132}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-heading{display:block;font-size:14px;color:#e4eff8;margin:0 0 6px}
 }
 /* Weather: distinguish a city model forecast from airport measurements. */
-@media(display-mode:browser){
+@media(display-mode:browser), (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) .weather-widget{display:flex;flex-direction:column;gap:7px}
  body:not(.display-on):not(.radar-immersive) .weather-block{padding:9px!important;border:1px solid #29445b;border-radius:9px;background:#102132}
  body:not(.display-on):not(.radar-immersive) .weather-block[data-kind="forecast"]{order:-1}
@@ -2031,13 +2031,13 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .live-event-actions button{border:1px solid #35536b;background:#14283b;color:#d6edf8;border-radius:7px;font:inherit;font-size:12px;padding:7px 10px;min-height:36px;cursor:pointer}
 .live-event-actions button[hidden]{display:none!important}
 .live-source-note:empty{display:none}
-@media(display-mode:browser){
+@media(display-mode:browser), (display-mode:standalone){
  body.live-compact-ready:not(.live-source-details-open):not(.display-on):not(.radar-immersive) .police-side,
  body.live-compact-ready:not(.live-source-details-open):not(.display-on):not(.radar-immersive) .road-status-side,
  body.live-compact-ready:not(.live-source-details-open):not(.display-on):not(.radar-immersive) #mobile-road{display:none!important}
  body:not(.display-on):not(.radar-immersive) .live-event-actions button:focus-visible{outline:2px solid #6ee7ff;outline-offset:2px}
 }
-@media(max-width:899px) and (display-mode:browser){
+@media(max-width:899px) and (display-mode:browser), (max-width:899px) and (display-mode:standalone){
  .live-event-actions button{min-height:44px}
 }
  
@@ -2045,7 +2045,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
    the existing immersive and installed fullscreen layouts are retained. */
 .live-settings-link{display:none}
 .local-events-overview{display:none}
-@media(display-mode:browser){
+@media(display-mode:browser), (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) .live-settings-link{
   display:inline-flex;align-items:center;justify-content:center;gap:5px;
   color:#d6edf8;text-decoration:none;border:1px solid #34536b;border-radius:8px;
@@ -2071,7 +2071,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  .live-event-title a{color:inherit;text-decoration:underline;text-underline-offset:2px}
  .live-event-detail,.live-event-empty{font-size:11px;line-height:1.4;color:#a9c2d5;margin-top:3px;overflow-wrap:anywhere}
 }
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) .nearest-panel{display:flex;flex-direction:column}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .local-events-overview{order:-4;margin:0 0 6px}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side{order:-3}
@@ -2081,7 +2081,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-event-row{padding:6px 0}
  body:not(.display-on):not(.radar-immersive) .live-header-actions #status{font-size:10px;line-height:13px}
 }
-@media(max-width:899px) and (display-mode:browser){
+@media(max-width:899px) and (display-mode:browser), (max-width:899px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) header{
   position:static;display:grid;grid-template-columns:minmax(0,1fr) auto;
   gap:8px 10px;height:auto;min-height:0;max-height:none;padding:12px 12px 8px
@@ -2124,7 +2124,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .live-footer-sources summary:focus-visible{outline:2px solid #6ee7ff;outline-offset:2px}
 .live-footer-sources[open]{flex-basis:100%}
 .live-footer-sources .footer-line:first-of-type{margin-top:5px}
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) footer{padding:4px 12px}
  body:not(.display-on):not(.radar-immersive) .live-footer-sources[open]{max-height:min(22vh,180px);overflow-y:auto}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .local-events-overview{padding:7px 9px}
@@ -2141,14 +2141,14 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-primary b{font-size:17px}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-note{margin-top:3px}
 }
-@media(min-width:900px) and (display-mode:browser) and (pointer:coarse){
+@media(min-width:900px) and (display-mode:browser) and (pointer:coarse), (min-width:900px) and (display-mode:standalone) and (pointer:coarse){
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-event-locate,
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-event-actions button{min-height:44px}
 }
 /* Phase 15: one-screen ordinary desktop overview, expand for details. */
 .live-event-extra summary,.weather-extra summary,.schedule-more summary{cursor:pointer;color:#a9c2d5;font-size:11px;line-height:1.4}
 .live-event-extra summary:focus-visible,.weather-extra summary:focus-visible,.schedule-more summary:focus-visible{outline:2px solid #6ee7ff}
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) .nearest-panel #immersive-sheet-content{order:-3}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side{order:-2}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-group{order:-1;margin-top:4px;padding:6px 8px}
@@ -2169,7 +2169,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 /* Phase 15 follow-up: healthy AIS is technical status, not a headline. */
 #vessel-live-status[data-state="available"]{display:none!important}
 #vessel-live-status[data-state="limited"],#vessel-live-status[data-state="unavailable"]{color:#f0c66f!important}
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) main:has(>#vessel-live-status[data-state="available"]){
   grid-template-areas:"map stats" "map aircraft" "settings settings";
  }
@@ -2184,7 +2184,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .weather-overview-details summary{cursor:pointer;color:#b7d3e5;font-size:11px;line-height:1.4}
 .weather-overview-details summary:focus-visible{outline:2px solid #6ee7ff}
 .weather-overview-details[open] .weather-block{margin-top:4px}
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side{margin-top:3px!important;padding-top:3px!important}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side h3{margin-bottom:2px}
 }
@@ -2222,12 +2222,12 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  .map-settings-dialog .map-layer-grid,.map-settings-dialog .settings-grid{grid-template-columns:1fr}
  .map-settings-footer{gap:8px}.map-settings-footer span{font-size:11px}
 }
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) main{grid-template-rows:36px minmax(0,1fr);grid-template-areas:"rule stats" "map aircraft"}
  body:not(.display-on):not(.radar-immersive) main:has(>#vessel-live-status[data-state="available"]){grid-template-areas:"map stats" "map aircraft"}
 }
 /* Phase 16: combine each transport mode with its own timetable, on ordinary desktop. */
-@media(min-width:900px) and (min-height:640px) and (display-mode:browser){
+@media(min-width:900px) and (min-height:640px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-group{order:-3;display:flex;flex-direction:column;gap:5px;border:0;background:none;padding:0;margin:0}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-heading{display:none}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-group>.sidebar-fold{border:1px solid #29445b;border-radius:9px;background:#102132;padding:6px 8px!important;margin:0!important;max-height:none;overflow:visible}
@@ -2254,7 +2254,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .map-settings-sources>small{display:block;color:#a9c2d5;margin-top:6px;font-size:12px}
 @media(pointer:coarse){#local-events-more,#source-warning{min-height:44px}}
 /* Keep settings, source warning and tracking status in a bounded header. */
-@media(min-width:900px) and (display-mode:browser){
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) header>.live-header-actions{
   display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;
   align-items:center;justify-items:end;gap:3px 8px;min-width:0;max-height:100%;overflow:hidden;
@@ -2267,7 +2267,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 /* Consistent desktop traffic sections, without nested card frames. */
 .traffic-timetable-label{color:#a9c2d5;font-size:11px;font-weight:600;margin:3px 0}
 .traffic-section-heading small{font-size:10px;font-weight:400;color:#a9c2d5;text-transform:none}
-@media(min-width:900px) and (min-height:640px) and (display-mode:browser){
+@media(min-width:900px) and (min-height:640px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) .nearest-panel .traffic-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:13px!important;font-weight:700;color:#e3eff8;text-transform:uppercase!important;margin:0 0 5px}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side{border:1px solid #29445b;border-radius:9px;background:#102132;padding:6px 8px!important;margin:5px 0 0!important}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .mobile-target-card{margin:0 0 5px;border-bottom:1px solid #29445b;padding-bottom:5px!important}
@@ -2282,7 +2282,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 /* Only the focused vessel has a persistent name, at every zoom level. */
 .vessel-wrap:not(.is-focused) :is(.fast-ferry-label,.sundbat-label,.coastal-ship-label,.vessel-priority-label,.vessel-secondary-label,.vessel-focus-label){display:none!important}
 /* Mobile Live overview: reuse the same grouped live information as desktop. */
-@media(max-width:899px) and (display-mode:browser){
+@media(max-width:899px) and (display-mode:browser), (max-width:899px) and (display-mode:standalone){
  body:not(.display-on):not(.radar-immersive) header{padding:8px 10px 6px;gap:5px 8px;align-items:center}
  body:not(.display-on):not(.radar-immersive) header h1{font-size:clamp(16px,4.5vw,21px)}
  body:not(.display-on):not(.radar-immersive) header>div:first-child>.muted{display:none}
@@ -2511,11 +2511,11 @@ body.display-on .pwa-install-banner,body.radar-immersive .pwa-install-banner{dis
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261203-stable-focus-header"></script>
+<script src="app.js?v=20261203-shared-responsive"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=9"></script>
-<script src="traffic-headline.js?v=20"></script>
+<script src="traffic-headline.js?v=21"></script>
 
 
 <script>
@@ -2663,7 +2663,7 @@ body.display-on .pwa-install-banner,body.radar-immersive .pwa-install-banner{dis
   const air=document.getElementById('desktop-aircraft-target');
   const sea=document.getElementById('desktop-vessel-target');
   if(!target||!air||!sea)return;
-  const media=window.matchMedia('(min-width:900px) and (min-height:640px) and (display-mode:browser), (max-width:899px) and (display-mode:browser)');
+  const media=window.matchMedia('(min-width:900px) and (min-height:640px) and (display-mode:browser), (max-width:899px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone), (max-width:899px) and (display-mode:standalone)');
   let kind='none';
   function place(){
    const grouped=media.matches&&!document.body.classList.contains('display-on')&&!document.body.classList.contains('radar-immersive')&&!document.fullscreenElement;
