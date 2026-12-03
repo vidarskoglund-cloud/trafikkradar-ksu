@@ -9,7 +9,7 @@ const ksuLastKnownCache=new Map();
 const liveDistanceState=new Map();
 const LOST_SIGNAL_KEEP_MS=3*60*1000;
 const KSU_LOST_SIGNAL_KEEP_MS=2*60*1000;
-let notified50=new Set(), notificationBaselineReady=false;
+
 const WORKER_URL='https://flyradar-ksu.vidar-skoglund.workers.dev/aircraft';
 const mapAreas={
   airport:{label:'Kvernberget',lat:63.1118,lon:7.8245},
@@ -4423,14 +4423,11 @@ function base64UrlToUint8Array(base64Url){
   return Uint8Array.from([...raw].map(ch=>ch.charCodeAt(0)));
 }
 const PUSH_CATEGORIES_KEY='ksu-push-categories-v1';
-const PUSH_SERVER_KEY='ksu-push-server-v1';
 function chosenPushCategories(){
  try{const data=JSON.parse(localStorage.getItem(PUSH_CATEGORIES_KEY)||'[]');return ['aircraft50','aircraft25'].filter(x=>Array.isArray(data)&&data.includes(x));}catch{return [];}
 }
-function serverPushConnected(){try{return localStorage.getItem(PUSH_SERVER_KEY)==='on';}catch{return false;}}
-function setServerPushConnected(value){try{localStorage.setItem(PUSH_SERVER_KEY,value?'on':'off');}catch{}}
 async function subscribeBackgroundPush(){
-  if(!('serviceWorker' in navigator) || !('PushManager' in window))return false;
+  if(!('serviceWorker' in navigator) || !('PushManager' in window)||!notificationsEnabled())return false;
   try{
     const keyResp=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/push/public-key',{cache:'no-store'});
     if(!keyResp.ok)return false;
@@ -4446,6 +4443,7 @@ async function subscribeBackgroundPush(){
       });
     }
 
+    if(!notificationsEnabled())return false;
     const save=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/push/subscribe',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
@@ -4453,7 +4451,6 @@ async function subscribeBackgroundPush(){
     });
     const result=await save.json().catch(()=>null);
     const ok=save.ok&&result?.ok===true&&Array.isArray(result.categories);
-    setServerPushConnected(ok);
     return ok;
   }catch(e){
     return false;
@@ -4531,7 +4528,6 @@ async function requestNotifications(){
   if(permission==='granted'){
     setNotificationPreference(true);
     notificationStopFailed=false;
-    setServerPushConnected(false);
     const backgroundOk=await subscribeBackgroundPush();
     if(!notificationsEnabled()){notificationStopFailed=!(await stopBackgroundNotifications());return;}
     try{
@@ -4539,7 +4535,7 @@ async function requestNotifications(){
       await reg.showNotification('Kristiansund Live',{
         body:backgroundOk
           ?'Varsling er aktivert. Bakgrunnsvarsling er koblet til.'
-          :'Varsling er aktivert for fly innen 50 NM.',
+          :'Varsling er tillatt på enheten, men serveren er ikke tilkoblet. Prøv Lagre varsler.',
         tag:'ksu-notify-ready'
       });
     }catch(e){}
@@ -4547,35 +4543,7 @@ async function requestNotifications(){
     setNotificationPreference(false);
   }
 }
-async function notifyAircraft(p){
-  if(!p || !notificationsEnabled())return;
-  if(serverPushConnected()||!chosenPushCategories().includes('aircraft50')||p.signalLost)return;
-  const name=p.flight||p.reg||p.hex||'Fly';
-  const body=`${fNm(p.d)} · ${f(p.alt,' ft')}${specialService(p)?' · '+specialService(p):''}`;
-  try{
-    const reg=await navigator.serviceWorker.ready;
-    if(!notificationsEnabled())return;
-    await reg.showNotification('Fly innen 50 NM: '+name,{
-      body,
-      tag:'ksu-50-'+(p.hex||name),
-      renotify:false
-    });
-  }catch(e){}
-}
-function check50NmNotifications(list){
-  const inside=list.filter(p=>nm(p.d)<=50);
-  const current=new Set(inside.map(p=>p.hex||p.flight||p.reg).filter(Boolean));
-  if(!notificationBaselineReady){
-    notified50=new Set(current);
-    notificationBaselineReady=true;
-    return;
-  }
-  inside.forEach(p=>{
-    const key=p.hex||p.flight||p.reg;
-    if(key && !notified50.has(key))notifyAircraft(p);
-  });
-  notified50=current;
-}
+// Flight alerts are sent by the server only. The separate proximity tone is unchanged.
 // Proximity is always measured from KSU, independent of map centre and filters.
 const proximityState=new Map();
 const PROXIMITY_SOUND_PREF_KEY='flyradar-ksu-proximity-sound-v1';
@@ -4766,7 +4734,6 @@ async function refresh(){
     ingestSharedTracks(sharedTracks);
     window.KsuOffshoreCoverage?.observe(planes);
     // Only verified KSU flights and strong observed approaches receive automatic route lookup.
-    check50NmNotifications(planes);
     if(proximityCrossings(planes).length)playProximityTone();
     renderProximityAlert(planes);
     document.body.dataset.liveSource='direct';
@@ -5119,8 +5086,9 @@ if($('notify'))$('notify').onclick=toggleNotifications;
  function show(message){status.textContent=message;}
  function render(){
   const enabled=notificationsEnabled();
-  test.disabled=busy||!enabled;
-  save.disabled=busy||!enabled;
+  test.disabled=busy||notificationBusy||!enabled;
+  save.disabled=busy||notificationBusy||!enabled;
+  const toggle=$('notify');const disabled=busy||notificationBusy;if(toggle.disabled!==disabled)toggle.disabled=disabled;
   for(const {input} of boxes)input.disabled=busy;
  }
  for(const {input} of boxes)input.addEventListener('change',()=>{
@@ -5137,7 +5105,7 @@ if($('notify'))$('notify').onclick=toggleNotifications;
   if(busy||!notificationsEnabled())return;
   busy=true;render();show('Sender test fra serveren…');
   try{
-   if(!(await subscribeBackgroundPush()))throw Error('registration');
+   if(!(await subscribeBackgroundPush())||!notificationsEnabled())throw Error('registration');
    const reg=await navigator.serviceWorker.ready;
    const sub=await reg.pushManager.getSubscription();
    if(!sub)throw Error('subscription');
