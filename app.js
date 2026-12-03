@@ -429,12 +429,19 @@ async function resolvePoliceLandmark(name){
  const result=await task;if(!result)policeLandmarkCache.delete(name);return result;
 }
 let policeResolved=[],policeGeneration=0;
+let policeRenderKey='';
 function renderPoliceAreaNotices(){
- policeNoticeLayer.clearLayers();
  const now=Date.now();
- for(const {item,area} of policeResolved){
- const age=now-Date.parse(item.updated_at);
- if(!Number.isFinite(age)||age<0||age>=(item.active?6:3)*3600000)continue;
+ const current=policeResolved.filter(({item})=>{
+  const age=now-Date.parse(item.updated_at);
+  return Number.isFinite(age)&&age>=0&&age<(item.active?6:3)*3600000;
+ });
+ // Do not close a user's open popup on unchanged minute refreshes.
+ const key=JSON.stringify(current);
+ if(key===policeRenderKey)return;
+ policeRenderKey=key;
+ policeNoticeLayer.clearLayers();
+ for(const {item,area} of current){
  const kind=item.active?(({brann:'fire',trafikk:'police',redning:'rescue'})[item.category]||'info'):'ended';
  const label=safeTrafficText(item.label||'Politihendelse');
  const time=new Date(item.updated_at).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'});
@@ -474,6 +481,10 @@ setInterval(renderPoliceAreaNotices,60000);
 function localEventMarker(source,id){
  if(id==null||String(id)==='')return null;
  if(source==='water'&&Date.now()-waterMapCheckedAt>600000)return null;
+ if(source==='police'&&!policeResolved.some(({item})=>{
+  const age=Date.now()-Date.parse(item.updated_at);
+  return String(item.id)===String(id)&&Number.isFinite(age)&&age>=0&&age<(item.active?6:3)*3600000;
+ }))return null;
  const group=source==='police'?policeNoticeLayer:source==='water'?waterNoticeLayer:null;
  if(!group)return null;
  return group.getLayers().find(marker=>String(marker.options?.localEventId)===String(id))||null;
