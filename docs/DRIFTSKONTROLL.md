@@ -150,3 +150,6 @@ Neste: verifiser Pages-deploy og de nye karttestene, deretter faktisk kartvisnin
 - Brukerbekreftet API 08.35.25 CET: label=Farlig forbikjøring, landmark=Atlanterhavstunnelen, active=false, street=null. Kildeuttrekket er fortsatt partial=true.
 - Kartkode 915b831 og d0746d8: grå markering for avsluttede hendelser i tre timer, Kartverket-oppslag for navngitt tunnel/bru; ikke eksakt hendelsessted. Cacheversjon 20261203-police-landmarks. Ingen automatisk zoom for avsluttet hendelse.
 - Gjenstår: bekrefte faktisk Kartverket-oppslag og synlig kartmarkering. Regresjonstester fortsatt ikke samlet grønne.
+
+
+**Verifisert 03.12.2026 kl. 08.39 CET:** Brukers skjermbilde fra mobil/fullskjerm viser grå politimarkering ved Atlanterhavstunnelen og åpnet popup med «Farlig forbikjøring», 08.09, avsluttet, Kartverket-forbehold og lenke til originalmelding. Stedsoppslag og visning er dermed bekreftet for hendelse 26k4lw. Det er ikke bekreftet at markeringen forsvinner etter tre timer, eller at aktive hendelser får riktig automatisk fokus. Oppdateringsbanneret viste fortsatt gammelt navn; teksten er korrigert i site-update.js, commit cf38bca. Publisering av bannerendring gjenstår å verifisere.
