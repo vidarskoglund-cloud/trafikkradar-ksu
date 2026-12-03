@@ -76,4 +76,14 @@ test('cached additional timetables may be expanded without changing the default 
  assert.equal(sched.toRows(rows,when,6).length,3);
  assert.match(file,/Flere båttider/);
  assert.match(file,/rows\.slice\(0,2\)/);
+ assert.match(file,/compact\?nextBoatPair\(rows\)/);
+});
+
+test('compact boat summary includes a next arrival and departure even with several earlier arrivals',()=>{
+ const a=file.indexOf('function nextBoatPair('),b=file.indexOf('function rowHtml(',a);
+ assert.ok(a>=0&&b>a);
+ const choose=new Function(file.slice(a,b)+';return nextBoatPair')();
+ const rows=[{direction:'ANK',when:1},{direction:'ANK',when:2},{direction:'AVG',when:3}];
+ assert.deepEqual(choose(rows),[rows[0],rows[2]]);
+ assert.deepEqual(choose(rows.slice(0,2)),rows.slice(0,2));
 });

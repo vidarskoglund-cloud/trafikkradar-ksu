@@ -182,3 +182,28 @@ test('settings open a native modal outside the map grid and preserve every exist
  handlers.click();handlers.click();assert.equal(opened,1);
  handlers.close();assert.equal(focused,1);
 });
+
+test('desktop combines object and timetable by mode and restores original card outside desktop',()=>{
+ assert.match(html,/<div id="desktop-aircraft-target"><\/div><div id="avinor-list-side"/);
+ assert.match(html,/<div id="desktop-vessel-target"><\/div><div id="speedboat-list-side"/);
+ const a=html.indexOf("  const home=document.getElementById('immersive-sheet-content');"),b=html.indexOf(' })();',a);
+ assert.ok(a>=0&&b>a);
+ const target={dataset:{},parentElement:null};
+ const make=()=>({append(node){node.parentElement=this;}});
+ const home=make(),air=make(),sea=make();home.querySelector=()=>target;target.parentElement=home;
+ const media={matches:true,addEventListener(k,fn){this.change=fn;}},classes=new Set();
+ const doc={body:{classList:{contains:key=>classes.has(key)}},fullscreenElement:null,
+ getElementById:id=>({'immersive-sheet-content':home,'desktop-aircraft-target':air,'desktop-vessel-target':sea,'type-info':{dataset:{photoIdentity:'aircraft:test'}}})[id],addEventListener(){}};
+ const win={matchMedia:()=>media};
+ let changeClass;class Observer{constructor(fn){changeClass=fn;}observe(){}}
+ new Function('document','window','MutationObserver',html.slice(a,b))(doc,win,Observer);
+ assert.equal(target.parentElement,air);
+ win.KsuPlaceTrafficCard('vessel');assert.equal(target.parentElement,sea);
+ media.matches=false;media.change();assert.equal(target.parentElement,home);
+ media.matches=true;media.change();assert.equal(target.parentElement,sea);
+ classes.add('radar-immersive');changeClass();assert.equal(target.parentElement,home);
+ classes.clear();changeClass();assert.equal(target.parentElement,sea);
+ win.KsuPlaceTrafficCard('none');assert.equal(target.dataset.kind,'none');
+ assert.match(app,/window\.KsuPlaceTrafficCard\?\.\(vessel\?'vessel':p\?'aircraft':'none'\)/);
+ assert.match(html,/\.live-schedule-heading\{display:none\}/);
+});

@@ -75,10 +75,18 @@ test('tracked aircraft is prioritized and revised times have clear labels',()=>{
  assert.match(html,/Ny tid/);
  assert.match(html,/Følges nå/);
  assert.match(html,/12 NM fra KSU/);
- assert.match(html,/class="schedule-time-label">Planlagt/);
+ assert.match(html,/class="schedule-time-label" data-unchanged="true">Planlagt/);
 });
 test('Avinor source and polling remain unchanged',()=>{
  assert.match(app,/data\/avinor-ksu\.json/);
  assert.match(app,/setInterval\(loadAvinor,600000\)/);
  assert.match(page,/schedule-time-label/);
+});
+
+test('compact board selects one next arrival and one next departure from all eligible rows',()=>{
+ const {ctx}=setup(Date.parse(at),[]);
+ const rows=[{f:flight('A1','2026-11-22T20:15:00Z')},{f:flight('A2','2026-11-22T20:20:00Z')},{f:{...flight('D1','2026-11-22T21:00:00Z'),arr_dep:'D'}}];
+ assert.deepEqual(Array.from(ctx.nextAvinorPair(rows),x=>x.f.flight_id),['A1','D1']);
+ assert.deepEqual(Array.from(ctx.nextAvinorPair(rows.slice(0,2)),x=>x.f.flight_id),['A1','A2']);
+ assert.deepEqual(Array.from(ctx.nextAvinorPair([])),[]);
 });
