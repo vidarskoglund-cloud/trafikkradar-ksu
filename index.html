@@ -1956,6 +1956,22 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .live-source-note{font-size:11px;line-height:1.4;color:#a9c2d5;margin-top:6px}
 @media(max-width:899px){.live-brand-heading img{width:27px;height:27px}}
 
+/* Keep source-specific panels accessible on demand without duplicating the overview.
+   Progressive enhancement: the original panels remain visible if scripts fail. */
+.live-event-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.live-event-actions button{border:1px solid #35536b;background:#14283b;color:#d6edf8;border-radius:7px;font:inherit;font-size:12px;padding:7px 10px;min-height:36px;cursor:pointer}
+.live-event-actions button[hidden]{display:none!important}
+.live-source-note:empty{display:none}
+@media(display-mode:browser){
+ body.live-compact-ready:not(.live-source-details-open):not(.display-on):not(.radar-immersive) .police-side,
+ body.live-compact-ready:not(.live-source-details-open):not(.display-on):not(.radar-immersive) .road-status-side,
+ body.live-compact-ready:not(.live-source-details-open):not(.display-on):not(.radar-immersive) #mobile-road{display:none!important}
+ body:not(.display-on):not(.radar-immersive) .live-event-actions button:focus-visible{outline:2px solid #6ee7ff;outline-offset:2px}
+}
+@media(max-width:899px) and (display-mode:browser){
+ .live-event-actions button{min-height:44px}
+}
+ 
 /* Kristiansund Live – map-first overview. Scoped to ordinary browsing;
    the existing immersive and installed fullscreen layouts are retained. */
 .live-settings-link{display:none}
@@ -2058,7 +2074,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  <span class="immersive-sheet-grip" aria-hidden="true"></span>
  <span class="immersive-sheet-line"><strong id="immersive-sheet-name">Velg fly eller fartøy</strong><span id="immersive-sheet-facts">Trykk for detaljer</span><span class="immersive-sheet-chevron" aria-hidden="true">⌃</span></span>
 </button>
-<section id="local-events" class="local-events-overview" aria-labelledby="local-events-title"><h2 id="local-events-title">Lokale hendelser</h2><p class="local-events-caption">Siste meldinger fra tilgjengelige kilder</p><div id="local-event-list"><div class="live-event-empty">Kontrollerer datakildene…</div></div></section>
+<section id="local-events" class="local-events-overview" aria-labelledby="local-events-title"><h2 id="local-events-title">Lokale hendelser</h2><p class="local-events-caption">Aktuelle og nylig avsluttede meldinger</p><div id="local-event-list"><div class="live-event-empty">Kontrollerer datakildene…</div></div><div class="live-event-actions"><button id="local-events-more" type="button" aria-controls="local-event-list" aria-expanded="false" hidden>Vis flere</button><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis kildedetaljer</button></div><div id="local-source-status" class="live-source-note"></div></section>
 <div id="immersive-sheet-content"><div class="mobile-target-card"><h2 id="aircraft-panel-title">Fly i området</h2><div id="cards" class="cards"></div><div id="type-info"></div></div></div><section class="fs-schedule sidebar-fold always-visible"><h3>Flyavganger og ankomster · KSU</h3><div id="avinor-list-side"></div></section>
 <section class="speedboat-side sidebar-fold always-visible"><h3>Hurtigbåt · Kristiansund</h3><div id="speedboat-list-side" aria-live="polite"><div class="schedule-empty">Henter rutetider fra Entur…</div></div>
 <small class="speedboat-credit">AtB rute 800 · <a href="https://entur.no/" target="_blank" rel="noopener noreferrer">Entur</a></small></section>
@@ -2299,6 +2315,17 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 </script>
 <script>
  document.querySelector(".live-settings-link")?.addEventListener("click",()=>{const panel=document.getElementById("map-settings-panel");if(panel)panel.open=true;});
+ (function(){
+  const button=document.getElementById('local-source-details');
+  if(!button)return;
+  button.hidden=false;
+  document.body.classList.add('live-compact-ready');
+  button.addEventListener('click',()=>{
+   const open=document.body.classList.toggle('live-source-details-open');
+   button.setAttribute('aria-expanded',String(open));
+   button.textContent=open?'Skjul kildedetaljer':'Vis kildedetaljer';
+  });
+ })();
 </script>
 <script src="site-update.js?v=2"></script>
 </body></html>
