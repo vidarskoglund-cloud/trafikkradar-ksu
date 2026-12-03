@@ -4429,6 +4429,51 @@ async function subscribeBackgroundPush(){
     return false;
   }
 }
+const NOTIFICATION_PREF_KEY='flyradar-ksu-notifications-v1';
+let notificationPreference=null,notificationBusy=false,notificationStopFailed=false;
+try{notificationPreference=localStorage.getItem(NOTIFICATION_PREF_KEY);}catch(e){}
+function notificationsEnabled(){
+ let pref=notificationPreference;
+ try{pref=localStorage.getItem(NOTIFICATION_PREF_KEY)??pref;}catch(e){}
+ return 'Notification' in window&&Notification.permission==='granted'&&pref!=='off';
+}
+function setNotificationPreference(enabled){
+ notificationPreference=enabled?'on':'off';
+ try{localStorage.setItem(NOTIFICATION_PREF_KEY,notificationPreference);}catch(e){}
+}
+function renderNotificationButton(){
+ const b=$('notify');if(!b)return;
+ const enabled=notificationsEnabled();
+ b.disabled=notificationBusy;
+ b.setAttribute('aria-pressed',String(enabled));
+ b.textContent=notificationBusy?'Endrer varsling…':notificationStopFailed?'Varsling av · prøv stopp igjen':enabled?'Varsling: på':'Varsling: av';
+ const note=$('notification-note');
+ if(note)note.textContent=notificationStopFailed?'Varsler på siden er av. Bakgrunnsvarsling kunne ikke stoppes. Trykk igjen for å forsøke på nytt.':
+  enabled?'Nettleservarsler er på. Trykk for å slå av.':'Nettleservarsler er av. Trykk for å aktivere.';
+}
+async function stopBackgroundNotifications(){
+ if(!('serviceWorker' in navigator))return true;
+ try{
+  const reg=await navigator.serviceWorker.getRegistration();
+  if(!reg)return true;
+  const sub=await reg.pushManager?.getSubscription();
+  if(sub&&!(await sub.unsubscribe())&&await reg.pushManager.getSubscription())return false;
+  if(reg.getNotifications)for(const n of await reg.getNotifications())n.close();
+  return true;
+ }catch(e){return false;}
+}
+async function toggleNotifications(){
+ if(notificationBusy)return;
+ notificationBusy=true;renderNotificationButton();
+ try{
+  if(notificationsEnabled()||notificationStopFailed){
+   setNotificationPreference(false);
+   notificationStopFailed=!(await stopBackgroundNotifications());
+  }else{
+   await requestNotifications();
+  }
+ }finally{notificationBusy=false;renderNotificationButton();}
+}
 async function requestNotifications(){
   const standalone=window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
   const isiOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -4444,11 +4489,11 @@ async function requestNotifications(){
   }
 
   const permission=await Notification.requestPermission();
-  const b=$('notify');
-
   if(permission==='granted'){
+    setNotificationPreference(true);
+    notificationStopFailed=false;
     const backgroundOk=await subscribeBackgroundPush();
-    if(b)b.textContent=backgroundOk?'Bakgrunnsvarsling aktiv':'Varsling aktiv';
+    if(!notificationsEnabled()){notificationStopFailed=!(await stopBackgroundNotifications());return;}
     try{
       const reg=await navigator.serviceWorker.ready;
       await reg.showNotification('Flyradar KSU',{
@@ -4458,16 +4503,17 @@ async function requestNotifications(){
         tag:'ksu-notify-ready'
       });
     }catch(e){}
-  }else if(b){
-    b.textContent='Aktiver varsling';
+  }else{
+    setNotificationPreference(false);
   }
 }
 async function notifyAircraft(p){
-  if(!p || !('Notification' in window) || Notification.permission!=='granted')return;
+  if(!p || !notificationsEnabled())return;
   const name=p.flight||p.reg||p.hex||'Fly';
   const body=`${fNm(p.d)} · ${f(p.alt,' ft')}${specialService(p)?' · '+specialService(p):''}`;
   try{
     const reg=await navigator.serviceWorker.ready;
+    if(!notificationsEnabled())return;
     await reg.showNotification('Fly innen 50 NM: '+name,{
       body,
       tag:'ksu-50-'+(p.hex||name),
@@ -5000,7 +5046,9 @@ function toggleDisplay(){
   if(!display)setTimeout(()=>map.invalidateSize(),50);
 }
 if($('mode'))$('mode').onclick=toggleDisplay;
-if($('notify'))$('notify').onclick=requestNotifications;
+if($('notify'))$('notify').onclick=toggleNotifications;
+renderNotificationButton();
+window.addEventListener('storage',event=>{if(event.key===NOTIFICATION_PREF_KEY){notificationPreference=event.newValue;renderNotificationButton();}});
 if($('proximity-sound'))$('proximity-sound').onclick=toggleProximitySound;
 renderProximitySoundButton();
 document.addEventListener('pointerdown',()=>{if(proximitySound)void unlockProximityAudio();},{once:true});
@@ -5230,7 +5278,7 @@ document.addEventListener('fullscreenchange',()=>{
     }catch(e){}
   },120);
 });
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(async()=>{if(notificationPreference==='off'&&!notificationBusy){notificationStopFailed=!(await stopBackgroundNotifications());renderNotificationButton();}}).catch(()=>{});}
 
 
 // Explicit read-only snapshot for opt-in local photo identification.
