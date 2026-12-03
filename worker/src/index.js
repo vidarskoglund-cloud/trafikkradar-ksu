@@ -809,7 +809,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=2");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=3");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -864,7 +864,13 @@ export default {
             // Per the official feed, we only have textual area labels.
             // Never fabricate latitude/longitude from place names.
             // Extract only a public street name, never house numbers or narratives.
-            const streetMatch=publicText.match(/\b(?:i|ved|på)\s+([A-ZÆØÅ][\p{L}-]+(?:\s+[\p{L}-]+){0,3}\s+(?:gate|gata|vei|veien|veg|vegen|allé))(?=\s|[.,;]|$)/u);
+            // Accept both compound street names (Langveien, Dalegata)
+            // and multiword names (Helsings gate). The frontend must confirm
+            // an exact street-name match in the municipal address register.
+            const suffix='(?:gate|gata|vei|veien|veg|vegen|allé|alleen)';
+            const streetPattern=new RegExp('\\b(?:i|ved|på)\\s+([A-ZÆØÅ][\\p{L}-]*(?:\\s+[\\p{L}-]+){0,3}\\s'+suffix+'|[A-ZÆØÅ][\\p{L}-]*'+suffix+')(?=\\s|[.,;:()]|$)','u');
+            const areaPattern=new RegExp('^(?:Kristiansund\\s*[,–-]\\s*)?([\\p{L} -]{2,65}'+suffix+')$','iu');
+            const streetMatch=area.match(areaPattern)||publicText.match(streetPattern);
             const street=classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
             records.set(id, { id, category:kind, label:classification,
               area, street, updated_at:new Date(timestamp).toISOString(), active });
