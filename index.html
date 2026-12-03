@@ -1937,17 +1937,94 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body.radar-immersive .nearest-panel .vessel-detail-fields{gap:4px!important;}
  body.radar-immersive .nearest-panel .vessel-detail-fields span{padding:4px 6px!important;}
 }
+
+/* Kristiansund Live – map-first overview. Scoped to ordinary browsing;
+   the existing immersive and installed fullscreen layouts are retained. */
+.live-settings-link{display:none}
+.local-events-overview{display:none}
+@media(display-mode:browser){
+ body:not(.display-on):not(.radar-immersive) .live-settings-link{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  color:#d6edf8;text-decoration:none;border:1px solid #34536b;border-radius:8px;
+  background:#13283b;padding:6px 9px;min-height:32px;font-size:12px;
+ }
+ body:not(.display-on):not(.radar-immersive) .live-header-actions{min-width:0}
+ body:not(.display-on):not(.radar-immersive) #adsb-source-label{display:none}
+ body:not(.display-on):not(.radar-immersive) .local-events-overview{
+  display:block;min-width:0;flex-shrink:0;padding:10px 12px;
+  border:1px solid #29445b;border-radius:12px;background:#101f30;
+ }
+ .local-events-overview h2{font-size:15px;line-height:1.3;color:#e3eff8;margin:0 0 4px}
+ .local-events-caption{font-size:11px;color:#a8c1d4;margin:0 0 6px}
+ .live-event-row{display:grid;grid-template-columns:9px minmax(0,1fr);gap:9px;align-items:start;padding:9px 0;border-top:1px solid #263b4f}
+ .live-event-dot{width:8px;height:8px;border-radius:50%;background:#94a3b8;margin-top:5px}
+ .live-event-row[data-kind="VANN OG AVLØP"] .live-event-dot{background:#62b9f0}
+ .live-event-row[data-kind="LYN OG TORDEN"] .live-event-dot,.live-event-row[data-kind="VEGARBEID"] .live-event-dot{background:#f4c64f}
+ .live-event-row[data-kind="VEITRAFIKK"] .live-event-dot{background:#f19c61}
+ .live-event-row[data-state="active"] .live-event-dot{background:#ef8d63}
+ .live-event-row[data-state="ended"] .live-event-dot{background:#94a3b8}
+ .live-event-tag{color:#9db8cc;font-size:10px;font-weight:650;letter-spacing:.035em}
+ .live-event-title{font-size:13px;line-height:1.35;font-weight:650;color:#e9f4fc;overflow-wrap:anywhere}
+ .live-event-title a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+ .live-event-detail,.live-event-empty{font-size:11px;line-height:1.4;color:#a9c2d5;margin-top:3px;overflow-wrap:anywhere}
+}
+@media(min-width:900px) and (display-mode:browser){
+ body:not(.display-on):not(.radar-immersive) .nearest-panel{display:flex;flex-direction:column}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .local-events-overview{order:-4;margin:0 0 6px}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side{order:-3}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .police-side{order:-2}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .road-status-side{order:-1}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .local-events-overview h2{font-size:14px;margin:0 0 4px}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .live-event-row{padding:6px 0}
+ body:not(.display-on):not(.radar-immersive) .live-header-actions #status{font-size:10px;line-height:13px}
+}
+@media(max-width:899px) and (display-mode:browser){
+ body:not(.display-on):not(.radar-immersive) header{
+  position:static;display:grid;grid-template-columns:minmax(0,1fr) auto;
+  gap:8px 10px;height:auto;min-height:0;max-height:none;padding:12px 12px 8px
+ }
+ body:not(.display-on):not(.radar-immersive) header h1{font-size:21px;line-height:1.2;margin:0}
+ body:not(.display-on):not(.radar-immersive) header>div:first-child .muted{font-size:11px;line-height:1.3}
+ body:not(.display-on):not(.radar-immersive) .live-header-actions{grid-column:2;grid-row:1;display:flex;align-items:flex-end;flex-direction:column;gap:3px}
+ body:not(.display-on):not(.radar-immersive) .live-header-actions #status{font-size:10px;line-height:1.2;max-width:135px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ body:not(.display-on):not(.radar-immersive) .traffic-headline{
+  grid-column:1/-1;grid-row:2;display:flex;align-items:center;min-width:0;min-height:63px;height:63px;
+  margin:0;padding:7px 11px;border:1px solid #30485e;border-radius:10px;background:#142638;text-align:left;overflow:hidden
+ }
+ body:not(.display-on):not(.radar-immersive) .traffic-headline-content{min-width:0;width:100%}
+ body:not(.display-on):not(.radar-immersive) .traffic-headline-tag{font-size:10px;line-height:12px;font-weight:700;color:#9ccce1}
+ body:not(.display-on):not(.radar-immersive) .traffic-headline-title{font-size:13px;line-height:17px;color:#f0f7fc;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ body:not(.display-on):not(.radar-immersive) .traffic-headline-note{font-size:10px;line-height:13px;color:#b2c8d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ body:not(.display-on):not(.radar-immersive) main{display:flex;flex-direction:column;max-width:680px;width:100%;padding:8px 12px 20px;gap:9px}
+ body:not(.display-on):not(.radar-immersive) main>#map{order:0;height:49svh;min-height:290px;max-height:540px;border-radius:12px}
+ body:not(.display-on):not(.radar-immersive) .mobile-quick-nav{order:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;gap:5px}
+ body:not(.display-on):not(.radar-immersive) .mobile-quick-nav a{display:flex;align-items:center;justify-content:center;min-height:42px;border:1px solid #31506b;border-radius:9px;background:#14283e;color:#d6f4ff;font-size:12px;font-weight:650;text-decoration:none;text-align:center}
+ body:not(.display-on):not(.radar-immersive) main>.local-events-overview{order:2}
+ body:not(.display-on):not(.radar-immersive) main>.police-side{order:3}
+ body:not(.display-on):not(.radar-immersive) main>#mobile-road{order:4}
+ body:not(.display-on):not(.radar-immersive) main>#mobile-weather{order:5}
+ body:not(.display-on):not(.radar-immersive) main>#vessel-live-status{order:6;margin:0;padding:0 2px;color:#a8c1d4;font-size:11px}
+ body:not(.display-on):not(.radar-immersive) main>#stats{order:7;margin:0;padding:6px}
+ body:not(.display-on):not(.radar-immersive) main>.nearest-panel{order:8}
+ body:not(.display-on):not(.radar-immersive) main>#mobile-departures{order:9}
+ body:not(.display-on):not(.radar-immersive) main>.speedboat-regular{order:10}
+ body:not(.display-on):not(.radar-immersive) main>.settings-panel{order:11}
+ body:not(.display-on):not(.radar-immersive) main>.schedule,body:not(.display-on):not(.radar-immersive) main>.police-side{margin-top:0!important}
+ body:not(.display-on):not(.radar-immersive) #hero,body:not(.display-on):not(.radar-immersive) .fullscreen-strip{display:none!important}
+ body.radar-immersive main>.local-events-overview,body.radar-immersive main>.police-side.mobile-police-position{display:none!important}
+}
+
 </style>
 </head>
 <body>
-<header><div><h1>Kristiansund Live</h1><div class="muted">Trafikk, vær og hendelser i Kristiansund og omegn</div></div><div id="traffic-headline" class="traffic-headline" aria-label="Aktuell trafikkinformasjon"><div class="traffic-headline-content"><div id="traffic-headline-tag" class="traffic-headline-tag">OVERSIKT</div><div id="traffic-headline-title" class="traffic-headline-title">Trafikkbildet oppdateres automatisk</div><div id="traffic-headline-note" class="traffic-headline-note">Fly, fartøy og vegtrafikk</div></div></div><div style="text-align:right"><div id="status" class="muted">Starter…</div><div id="adsb-source-label" class="muted" style="font-size:10px;max-width:350px;margin-top:3px">Flydata: kontrollerer kilder…</div></div></header>
+<header><div><h1>Kristiansund Live</h1><div class="muted">Trafikk, vær og hendelser i Kristiansund og omegn</div></div><div id="traffic-headline" class="traffic-headline" aria-label="Aktuelle lokale hendelser"><div class="traffic-headline-content"><div id="traffic-headline-tag" class="traffic-headline-tag">OVERSIKT</div><div id="traffic-headline-title" class="traffic-headline-title">Lokaloversikten oppdateres automatisk</div><div id="traffic-headline-note" class="traffic-headline-note">Trafikk, vær og lokale meldinger</div></div></div><div class="live-header-actions" style="text-align:right"><a class="live-settings-link" href="#map-settings-panel" aria-label="Åpne kartlag og innstillinger">⚙ Innstillinger</a><div id="status" class="muted">Starter…</div><div id="adsb-source-label" class="muted" style="font-size:10px;max-width:350px;margin-top:3px">Flydata: kontrollerer kilder…</div></div></header>
 <main>
 
 
 <div id="vessel-live-status" class="vessel-live-summary" role="status">Kontrollerer AIS-fartøy innen 25 NM …</div>
 
 <div id="stats" class="stats" aria-label="Oppdatert flystatus"><div><b id="count">0</b><span class="muted">fly innen 50 NM</span></div><div><b id="closest">–</b><span class="muted">nærmeste</span></div><div><b id="updated">–</b><span class="muted">oppdatert</span></div></div>
-<nav class="mobile-quick-nav" aria-label="Hopp til informasjon"><a href="#map">Kart</a><a href="#aircraft-panel-title">Fly og fartøy</a><a href="#mobile-departures">Rutetider</a><a href="#mobile-road">Trafikk og vær</a></nav>
+<nav class="mobile-quick-nav" aria-label="Hopp til informasjon"><a href="#map">Kart</a><a href="#local-events">Hendelser</a><a href="#mobile-weather">Vær</a><a href="#mobile-departures">Rutetider</a></nav>
 <section id="hero" class="hero"><div class="top"><div><div id="hcall" class="call">Ingen fly</div><div id="hmeta" class="muted">–</div><div id="hroute" class="route">Rute ikke tilgjengelig</div></div><div id="hdist" class="dist">–</div></div>
 <div class="grid"><div><span>HØYDE</span><b id="halt">–</b></div><div><span>FART</span><b id="hspd">–</b></div><div><span>KURS</span><b id="htrk">–</b></div><div><span>VERTIKAL</span><b id="hvr">–</b></div></div></section>
 <div id="map"><button id="mobile-radar-toggle" type="button" aria-pressed="false">Fullskjerm</button><div id="proximity-alert" role="status" aria-live="polite" aria-atomic="true" hidden></div></div>
@@ -1963,6 +2040,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  <span class="immersive-sheet-grip" aria-hidden="true"></span>
  <span class="immersive-sheet-line"><strong id="immersive-sheet-name">Velg fly eller fartøy</strong><span id="immersive-sheet-facts">Trykk for detaljer</span><span class="immersive-sheet-chevron" aria-hidden="true">⌃</span></span>
 </button>
+<section id="local-events" class="local-events-overview" aria-labelledby="local-events-title"><h2 id="local-events-title">Lokale hendelser</h2><p class="local-events-caption">Siste meldinger fra tilgjengelige kilder</p><div id="local-event-list"><div class="live-event-empty">Kontrollerer datakildene…</div></div></section>
 <div id="immersive-sheet-content"><div class="mobile-target-card"><h2 id="aircraft-panel-title">Fly i området</h2><div id="cards" class="cards"></div><div id="type-info"></div></div></div><section class="fs-schedule sidebar-fold always-visible"><h3>Flyavganger og ankomster · KSU</h3><div id="avinor-list-side"></div></section>
 <section class="speedboat-side sidebar-fold always-visible"><h3>Hurtigbåt · Kristiansund</h3><div id="speedboat-list-side" aria-live="polite"><div class="schedule-empty">Henter rutetider fra Entur…</div></div>
 <small class="speedboat-credit">AtB rute 800 · <a href="https://entur.no/" target="_blank" rel="noopener noreferrer">Entur</a></small></section>
@@ -1982,7 +2060,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <div class="road-status-list" id="road-status"></div>
 <small class="road-status-credit">DATEX fra Statens vegvesen · <a href="https://www.vegvesen.no/trafikk/" target="_blank" rel="noopener noreferrer">Kontroller hos Vegvesenet</a></small>
 </section>
-<section class="schedule weather-regular"><h2>Vær · Kristiansund</h2><div id="weather-regular" class="weather-widget" aria-live="polite">Henter vær fra Kvernberget og MET…</div></section>
+<section id="mobile-weather" class="schedule weather-regular"><h2>Vær · Kristiansund</h2><div id="weather-regular" class="weather-widget" aria-live="polite">Henter vær fra Kvernberget og MET…</div></section>
 
 <details id="photo-identify" class="settings-panel photo-identify-panel" style="margin-top:12px">
 <summary>Identifiser fly eller båt fra bilde (test)</summary>
@@ -2007,7 +2085,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <button id="notify">Nettleservarsler</button>
 <button id="proximity-sound" aria-pressed="true">Nærhetslyd: på</button>
 <small id="sound-note" style="grid-column:1/-1;color:var(--m)">Lyd er på som standard. Nettleseren kan kreve ett trykk før lyd spilles.</small>
-</div><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og torden</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label></div><small>Valgene lagres automatisk. Fly, fartøy og lyn kan styre automatisk kartfokus.</small><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small></fieldset><button type="button" class="map-settings-done" onclick="this.closest('details').open=false">Ferdig</button></details>
+</div><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og torden</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label></div><small>Valgene lagres automatisk. Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small></fieldset><button type="button" class="map-settings-done" onclick="this.closest('details').open=false">Ferdig</button></details>
 </main>
 <footer aria-label="Datakilder og nyttige lenker">
   <div class="footer-line">Fly:
@@ -2184,12 +2262,16 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  const desktopAnchor=document.querySelector('.nearest-panel .weather-side');
  if(!police||!road||!desktopAnchor)return;
  const media=window.matchMedia('(max-width:899px)');
+ const events=document.getElementById('local-events');
+ const detail=document.getElementById('immersive-sheet-content');
  function place(){
   if(media.matches){
    road.insertAdjacentElement('afterend',police);
+   if(events)document.querySelector('main').insertBefore(events,road);
    police.classList.add('mobile-police-position');
   }else{
    desktopAnchor.insertAdjacentElement('beforebegin',police);
+   if(events&&detail)detail.insertAdjacentElement('beforebegin',events);
    police.classList.remove('mobile-police-position');
   }
  }
@@ -2197,5 +2279,8 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  media.addEventListener?.('change',place);
 })();
 </script>
-<script src="site-update.js?v=1"></script>
+<script>
+ document.querySelector(".live-settings-link")?.addEventListener("click",()=>{const panel=document.getElementById("map-settings-panel");if(panel)panel.open=true;});
+</script>
+<script src="site-update.js?v=2"></script>
 </body></html>
