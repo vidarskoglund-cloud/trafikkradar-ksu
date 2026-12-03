@@ -673,10 +673,14 @@ function updateHomeAirportMarker(){
   if(!map.hasLayer(home))home.addTo(map);
   home.setIcon(airportIcon('KSU','Kvernberget','home',true));
 }
-map.on('zoomend',()=>{document.getElementById('map').classList.toggle('wide-map',map.getZoom()<9);try{updateRangeRings(settings());renderNorwayAirports();updateHomeAirportMarker()}catch(e){}});
+function updateVesselLabelDensity(){
+  document.getElementById('map').classList.toggle('compact-vessel-labels',map.getZoom()<14);
+}
+map.on('zoomend',()=>{document.getElementById('map').classList.toggle('wide-map',map.getZoom()<9);updateVesselLabelDensity();try{updateRangeRings(settings());renderNorwayAirports();updateHomeAirportMarker()}catch(e){}});
 renderNorwayAirports();
 updateHomeAirportMarker();
 document.getElementById('map').classList.toggle('wide-map',map.getZoom()<9);
+updateVesselLabelDensity();
 
 const rad=x=>x*Math.PI/180;
 const nm=km=>km/1.852;
