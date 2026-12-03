@@ -40,3 +40,12 @@ test('aircraft route and movement remain visible and technical disclosure persis
  assert.match(app,/field\.hidden=value==null\|\|value===''\;/);
  assert.match(html,/\.live-technical-details summary:focus-visible/);
 });
+
+test('photos and secondary information are accessible but collapsed by default',()=>{
+ const card=fixture()({name:'Angvik',speed:5.6,course:160});
+ const details=card.indexOf('<details class="vessel-compact-details live-technical-details">');
+ assert.ok(details>=0&&card.indexOf('id="vessel-photo-slot"')>details);
+ assert.match(card,/Flere detaljer og bilde/);
+ assert.match(app,/<details class="type-info aircraft-type-disclosure live-technical-details"><summary>Flytype og bilde/);
+ assert.match(app,/Flere flytider/);
+});

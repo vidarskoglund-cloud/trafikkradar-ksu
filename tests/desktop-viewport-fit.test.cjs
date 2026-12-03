@@ -62,5 +62,5 @@ test('current grouped schedules, weather and road sections retain their data con
   assert.match(match[3],/<h3>/,klass+' has a heading');
   assert.ok(match[3].includes('id="'+child+'"'),klass+' retains data container');
  }
- assert.match(html,/<details class="live-source-health-details"><summary>Datakilder og tilgjengelighet/);
+ assert.match(html,/<details class="live-source-health-details"><summary id="local-source-summary">Datakilder og tilgjengelighet/);
 });
