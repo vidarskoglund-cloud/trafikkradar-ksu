@@ -52,13 +52,14 @@ test('realtime ship rendering retains markers and 30-second polling',()=>{
  assert.match(app,/setInterval\(loadVessels,30000\)/);
  assert.match(app,/vesselMotionFrame\(now\)/);
 });
-test('roads show unknown rather than false open or closed without DATEX registration',()=>{
- assert.match(road,/DATEX II v3\.1 requires registration/);
+test('DATEX road notices never interpret absent or partial registrations as open roads',()=>{
+ assert.match(road,/An empty result is not proof that a road is open/);
  assert.match(road,/Freifjordtunnelen/);
  assert.match(road,/Atlanterhavstunnelen/);
  assert.match(road,/Nordsundbrua/);
  assert.match(road,/Omsundbrua/);
- assert.match(road,/Ikke kontrollert/);
+ assert.match(road,/ingen treff betyr ikke åpen vei/);
+ assert.match(road,/DATEX · status ikke tilgjengelig/);
  assert.doesNotMatch(road,/status\.textContent='Åpen'/);
  assert.match(html,/id="road-status-side"/);
  assert.match(html,/id="road-status"/);
