@@ -1745,7 +1745,7 @@ function hasMapTraffic(list){
   return list.some(p=>!p.signalLost && !remoteGround(p) && (ksuDistanceNm(p)<=50 || confirmedKsuArrival(p)));
 }
 function focusIdleCandidate(list,advance=false){
-  if(cameraPopupOpen)return true;
+  if(cameraPopupOpen||manualGestureActive||Date.now()<manualMapUntil)return true;
   if(hasMapTraffic(list)){
     idleViewStartedAt=null;idleViewPhase=-1;
     return false;
@@ -1763,7 +1763,7 @@ function focusIdleCandidate(list,advance=false){
   }
   return true;
 }
-map.on('dragstart',()=>{manualMapUntil=cameraPopupOpen?Number.POSITIVE_INFINITY:Date.now()+120000;idleViewStartedAt=null;idleViewPhase=-1;updateMapFocusStatus();});
+map.on('dragstart',()=>{holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}});
 function confirmedKsuArrival(p){
   const info=ksuFlightInfo(p);
   // An explicit departure or cancellation takes precedence over an older route.
@@ -1877,6 +1877,7 @@ function focusKsuApproach(p,ctx){
 }
 
 function followNearest(list,s){
+  if(cameraPopupOpen||manualGestureActive||Date.now()<manualMapUntil)return;
   if(focusIdleCandidate(list))return;
   const sorted=list.filter(p=>!remoteGround(p)&&((!p.signalLost&&ksuDistanceNm(p)<=50)||confirmedKsuArrival(p))).sort((a,b)=>a.d-b.d);
   const priority=priorityKsuAircraft(sorted);
@@ -2050,7 +2051,7 @@ const IDLE_GLIMPSE_TO_MS=75000;
 let idleGlimpseSince=null;
 const smartGroundStillSince=new Map();
 const SMART_MAP_HOLD_MS=30000;
-const SMART_MAP_MANUAL_MS=120000;
+const SMART_MAP_MANUAL_MS=300000;
 function smartPlaneIdentity(p){
   return 'fly:'+(planeKey(p)||p.hex||p.flight||p.reg||'ukjent');
 }
@@ -2218,7 +2219,7 @@ function idleAircraftGlimpse(list,now){
 // Pan only when hidden/near the covered edge; leave ordinary map focus intact.
 let immersiveVisibilityPending=false;
 function ensureImmersiveTargetVisible(){
- if(cameraPopupOpen)return;
+ if(cameraPopupOpen||manualGestureActive||Date.now()<manualMapUntil)return;
  if(!document.body.classList.contains('radar-immersive'))return;
  const panel=document.querySelector('.nearest-panel');
  const mapElement=map.getContainer();
@@ -2227,7 +2228,7 @@ function ensureImmersiveTargetVisible(){
  const target=vessel?(mapTrafficLayerEnabled('vessels')?vessel:null):(mapTrafficLayerEnabled('aircraft')?selected:null);
  if(!target||target.signalLost||target.lat==null||target.lon==null)return;
   // The detail panel must not pull the automatic map toward a remote target.
-  if(Date.now()>=manualMapUntil&&smartMapTarget?.key!==(vessel?'bat:'+vesselKey(vessel):smartPlaneIdentity(target)))return;
+  if(smartMapTarget?.key!==(vessel?'bat:'+vesselKey(vessel):smartPlaneIdentity(target)))return;
   if(!vessel&&ksuDistanceNm(target)>MAX_AIRCRAFT_FOCUS_NM)return;
  const lat=Number(target.lat),lon=Number(target.lon);
  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
@@ -2249,7 +2250,7 @@ function ensureImmersiveTargetVisible(){
  const dx=point.x-destX,dy=point.y-destY;
  if(Math.abs(dx)<3&&Math.abs(dy)<3)return;
  const city=map.latLngToContainerPoint(kristiansundPoint());
-  if(Date.now()>=manualMapUntil&&(city.x-dx<left||city.x-dx>right||city.y-dy<top||city.y-dy>bottom))return;
+  if(city.x-dx<left||city.x-dx>right||city.y-dy<top||city.y-dy>bottom)return;
   map.panBy([dx,dy],{animate:false});
 }
 function queueImmersiveTargetVisibility(){
@@ -2365,10 +2366,10 @@ function fitMap(list,s){
   if(reduced)map.fitBounds(bounds,opts);
   else map.flyToBounds(bounds,opts);
 }
-// User map gestures take precedence for two minutes after the LAST gesture.
+// User map gestures take precedence for five minutes after the LAST gesture.
 // Touch events are needed because Leaflet may not emit zoomstart/dragstart
 // while an automatic flyToBounds transition is already in progress.
-// Explicit map controls use the same two-minute pause as a map gesture.
+// Explicit map controls use the same five-minute pause as a map gesture.
 function localMapControlAction(action){
  if(cameraPopupOpen||manualGestureActive||!['center','resume'].includes(action))return false;
  if(autoMapTransition){map.stop();autoMapTransition=false;}
@@ -2379,6 +2380,7 @@ function localMapControlAction(action){
   map.fitBounds(areaBounds(lat,lon,3),{padding:[28,28],maxZoom:14,animate:false});
  }else{
   manualMapUntil=0;
+  manualVesselSelectionUntil=0;manualAircraftKey='';
   idleViewStartedAt=null;idleViewPhase=-1;idleGlimpseSince=null;
   overflightIntroUntil=0;smartMapTarget={key:'normal',rank:0};
   smartMapChangedAt=0;smartMapLastTrafficAt=0;smartMapLastMoveAt=0;
@@ -3887,6 +3889,8 @@ function renderVessels(){
    if(window.loadVesselPopupPhoto)void window.loadVesselPopupPhoto(current,event.popup.getElement());
   });
   marker.on('click',()=>{
+   holdManualMapControl();
+   if(autoMapTransition){map.stop();autoMapTransition=false;}
    const current=vessels.find(item=>vesselKey(item)===key)||v;
    selectedVesselTypeKey=key;
    manualAircraftKey='';
@@ -4850,6 +4854,8 @@ function highlightSelectedAircraft(){
 function select(p,lookupRoute=true){
   if(!p)return;
   if(lookupRoute){
+    holdManualMapControl();
+    if(autoMapTransition){map.stop();autoMapTransition=false;}
     // An explicit aircraft click should replace, not coexist with, vessel details.
     manualAircraftKey=planeKey(p);
     selectedVesselTypeKey='';
@@ -5073,7 +5079,7 @@ function toggleDisplay(){
   $('stats').classList.toggle('hidden',display);
   $('mode').textContent=display?'Tilbake':'Displaymodus';
   if(display && selected)select(selected);
-  if(!display)setTimeout(()=>map.invalidateSize(),50);
+  if(!display)setTimeout(()=>map.invalidateSize({pan:false}),50);
 }
 if($('mode'))$('mode').onclick=toggleDisplay;
 if($('notify'))$('notify').onclick=toggleNotifications;
@@ -5416,7 +5422,7 @@ window.KsuHeadlineData=()=>{
 document.addEventListener('fullscreenchange',()=>{
   setTimeout(()=>{
     try{
-      map.invalidateSize(true);
+      map.invalidateSize({pan:false});
       // Preserve manual map position when entering or leaving fullscreen.
     }catch(e){}
   },120);
@@ -5487,7 +5493,7 @@ window.KsuTrafficHealth=()=>{
   const root=L.DomUtil.create('div','leaflet-bar live-map-controls');
   root.setAttribute('role','group');root.setAttribute('aria-label','Kartstyring');
   center=L.DomUtil.create('button','live-map-center',root);
-  center.type='button';center.textContent='Sentrum';center.title='Vis Kristiansund sentrum og pause automatisk kartstyring i to minutter';
+  center.type='button';center.textContent='Sentrum';center.title='Vis Kristiansund sentrum og pause automatisk kartstyring i fem minutter';
   auto=L.DomUtil.create('button','live-map-auto',root);auto.type='button';
   center.addEventListener('click',()=>{localMapControlAction('center');paint();});
   auto.addEventListener('click',()=>{localMapControlAction('resume');paint();});
