@@ -2038,8 +2038,9 @@ function updateMapFocusStatus(now=Date.now()){
   if(document.body.dataset.liveSource!=='direct')return;
   const value=mapFocusStatusText(now)+' · '+
     new Date(now).toLocaleTimeString('no-NO',{hour:'2-digit',minute:'2-digit'});
-  if($('status')){$('status').textContent=value;$('status').className='ok';}
-  if($('fs-status'))$('fs-status').textContent=value;
+  const header=$('status'),fullscreen=$('fs-status');
+  if(header){if(header.textContent!==value)header.textContent=value;if(header.className!=='ok')header.className='ok';}
+  if(fullscreen&&fullscreen.textContent!==value)fullscreen.textContent=value;
 }
 
 // A brief, low-priority view of a distant aircraft when local traffic is quiet.
@@ -4714,7 +4715,11 @@ async function refresh(){
     return;
   }
   let s=settings();
-  $('status').textContent='Henter…';$('status').className='muted';
+  // Only show loading before the first result. During background refresh,
+  // keep the actual map focus or last source warning until a new result exists.
+  if(!document.body.dataset.liveSource){
+    $('status').textContent='Henter…';$('status').className='muted';
+  }
   home.setLatLng([s.lat,s.lon]);
   updateRangeRings(s);
   let phase='datakilde';
