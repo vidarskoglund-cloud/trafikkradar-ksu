@@ -29,7 +29,7 @@ function ctx(){
    smartPlaneIdentity:p=>'fly:'+p.hex,
    nm:x=>x,dist:()=>0,
    movingHarborVessel:v=>v,
-   specialFlightCategory:()=>null,
+   specialFlightCategory:p=>p.role||null,
    VESSEL_HARBOR_CENTER:[63.1115,7.7600]
  });
  vm.runInContext('const IDLE_GLIMPSE_CYCLE_MS=90000,IDLE_GLIMPSE_FROM_MS=60000,IDLE_GLIMPSE_TO_MS=75000;let idleGlimpseSince=null;const mapAreas={city:{lat:63.11,lon:7.74}};',c);
@@ -53,13 +53,14 @@ test('local traffic gets moderate focus at 10-25 NM',()=>{
 test('aircraft under 10 NM gets closer focus',()=>{
  const c=ctx(),target=c.smartMapCandidate([plane(7)])[0];
  assert.equal(target.maxZoom,12);
- assert.ok(target.rank>3);
+ assert.equal(target.rank,3);
 });
 test('confirmed KSU arrival remains a candidate at 38 NM, but not beyond 50 NM',()=>{
  const c=ctx();
  c.vessels=[{key:'boat',lat:63.12,lon:7.7,d:1,rank:2.8,inHarbor:true}];
  const result=c.smartMapCandidate([plane(38,{ksuFlight:'Ankomst KSU'}),plane(7,{alt:3000}),plane(51,{ksuFlight:'Ankomst KSU'})]);
- assert.equal(result[0].d,38);
+ assert.ok(result.some(item=>item.d===38));
+ assert.ok(result.every(item=>item.rank===3));
  assert.ok(!result.some(item=>item.d===51));
  assert.ok(result.some(item=>item.key==='bat:boat'));
 });
@@ -172,4 +173,15 @@ test('regional focus is bounded, returns to KSU, and does not override selected 
  assert.match(source,/if\(!bounds\.contains\(focusedPoint\)\)bounds\.extend\(focusedPoint\)/);
  assert.match(source,/maxZoom:8,secondary:'ksu-inbound'/);
  assert.match(source,/if\(phase<IDLE_GLIMPSE_FROM_MS\|\|phase>=IDLE_GLIMPSE_TO_MS\)return null/);
+});
+
+test('all routine traffic candidates are equal; recognized emergency helicopters bypass ordinary passing filter',()=>{
+ const c=ctx();
+ c.vessels=[{key:'boat',lat:63.12,lon:7.7,d:1,rank:2.8,inHarbor:true}];
+ const aircraft=plane(8),rescue=plane(35,{hex:'sar',role:{id:'rescue',rank:4.8},alt:5000});
+ const items=c.smartMapCandidate([aircraft,rescue]);
+ assert.equal(items[0].key,'fly:sar');
+ assert.equal(items[0].rank,20);
+ assert.equal(items.find(x=>x.key==='bat:boat').rank,3);
+ assert.equal(items.find(x=>x.key==='fly:aircraft8').rank,3);
 });
