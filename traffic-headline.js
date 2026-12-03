@@ -96,6 +96,12 @@ function renderSourceHealth(police,road,alerts,thunder){
   row.append(label,value);root.append(row);
  }
 }
+function visibleLocalEvents(items,expanded,limit){
+ if(expanded)return items;
+ // All high-priority events remain visible even if they exceed the normal limit.
+ const urgent=items.filter(x=>headlinePriority(x)===0);
+ return [...urgent,...items.filter(x=>headlinePriority(x)!==0).slice(0,Math.max(0,limit-urgent.length))];
+}
 function renderLocalEvents(){
  if(!localList)return;
  const police=window.KsuPoliceStatus?.localEvents?.();
@@ -109,10 +115,12 @@ function renderLocalEvents(){
  const items=[...(alerts?.items||[]),...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather,...priorityTraffic].sort((a,b)=>headlinePriority(a)-headlinePriority(b));
  const unavailable=[!police?.available?'Politiloggen':null,(!road||road.stale)?'Veitrafikk':null,Date.now()-waterCheckedAt>600000?'Vannmeldinger':null,!alerts?.available?'MET farevarsler':null,!thunder?.lightning?'Lynobservasjoner':null].filter(Boolean);
  const limited=[road&&!road.complete?'Veitrafikk':null,police?.available&&police.partial?'Politiloggen':null].filter(Boolean);
- const shown=showAllLocal?items:items.slice(0,4);
- if(localMore){localMore.hidden=items.length<=4;localMore.setAttribute('aria-expanded',String(showAllLocal));localMore.textContent=showAllLocal?'Vis færre':'Vis alle '+items.length+' meldinger';}
+ const compact=window.matchMedia('(min-width:900px) and (display-mode:browser)').matches&&!document.body.classList.contains('radar-immersive');
+ const defaultRows=visibleLocalEvents(items,false,compact?2:4);
+ const shown=visibleLocalEvents(items,showAllLocal,compact?2:4);
+ if(localMore){localMore.hidden=items.length<=defaultRows.length;localMore.setAttribute('aria-expanded',String(showAllLocal));localMore.textContent=showAllLocal?'Vis færre':'Vis flere hendelser ('+(items.length-defaultRows.length)+')';}
  const mapAvailable=shown.map(x=>Boolean(x.mapSource&&window.KsuLocalEventMap?.has(x.mapSource,x.mapId)));
- const key=JSON.stringify([shown,unavailable,limited,mapAvailable]);
+ const key=JSON.stringify([shown,unavailable,limited,mapAvailable,compact]);
  if(key===localListKey)return;
  localListKey=key;localList.replaceChildren();
  for(const [index,x] of shown.entries()){
@@ -127,7 +135,12 @@ function renderLocalEvents(){
    const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.message;heading.append(a);
   }else heading.textContent=x.message;
   const detail=document.createElement('div');detail.className='live-event-detail';detail.textContent=x.detail||'';
-  content.append(label,heading,detail);
+  content.append(label,heading);
+  if(compact&&headlinePriority(x)!==0&&x.detail){
+   const more=document.createElement('details');more.className='live-event-extra';
+   const summary=document.createElement('summary');summary.textContent='Meldingsdetaljer';
+   more.append(summary,detail);content.append(more);
+  }else content.append(detail);
   if(mapAvailable[index]){
    const locate=document.createElement('button');locate.type='button';locate.className='live-event-locate';locate.textContent=x.mapSource==='warning'?'Vis varselområde':x.mapSource==='lightning'?'Vis siste lyn':'Vis på kart';
    locate.setAttribute('aria-label',locate.textContent+': '+x.message);
@@ -146,6 +159,8 @@ function renderLocalEvents(){
   localList.append(info);
  }
  document.body.classList.add('live-compact-ready');
+ const sourceSummary=document.getElementById('local-source-summary');
+ if(sourceSummary)sourceSummary.textContent=unavailable.length||limited.length?'Datakilder · begrenset dekning':'Datakilder og tilgjengelighet';
  if(localSourceStatus)localSourceStatus.textContent=[unavailable.length?'Ikke bekreftet oppdatert: '+unavailable.join(', ')+'.':null,limited.length?'Delvis datasett: '+limited.join(', ')+'.':null].filter(Boolean).join(' ');
 }
 function show(x){
