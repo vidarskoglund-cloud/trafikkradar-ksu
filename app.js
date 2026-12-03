@@ -3568,9 +3568,9 @@ function vesselMovementContext(v){
  if(record?.observed>=1 && Date.now()-record.at<=100000 &&
     Number.isFinite(speed)&&speed>=1.5){
    if(record.trend==='inn')
-     return {title:'Fartøy nærmer seg havneområdet',detail:'AIS-posisjonene viser kortere avstand til havneområdet · havneanløp ikke bekreftet'};
+     return {title:'Fartøy nærmer seg havneområdet',detail:'Nærmer seg havneområdet · anløp ikke bekreftet'};
    if(record.trend==='ut')
-     return {title:'Fartøy beveger seg bort fra havneområdet',detail:'AIS-posisjonene viser økende avstand til havneområdet'};
+     return {title:'Fartøy beveger seg bort fra havneområdet',detail:'Beveger seg bort fra havneområdet'};
  }
  return {title:'Fartøy i farvannet ved Kristiansund',detail:'Passasje eller havneanløp er ikke bekreftet'};
 }
@@ -3635,15 +3635,25 @@ function vesselTypeCard(v){
  (stationary?
    '<small id="vessel-motion-note">Ligger stille i havneområdet</small>'+
    compactStayMarkup(v)+
-   '<small data-stationary-ais>Siste AIS-posisjon: '+escapeVesselText(formatAisTime(v.msgtime))+'</small>'
+   '<small data-stationary-ais data-ais-freshness="'+vesselPositionStatus(v.msgtime).state+'">'+escapeVesselText(vesselPositionStatus(v.msgtime).text)+'</small>'
   :'<small id="vessel-motion-note">'+escapeVesselText(vesselMovementContext(v).detail)+'</small>'+
    '<div class="vessel-detail-metrics"><div><small>FART</small><b data-vessel-speed>'+escapeVesselText(speed)+'</b></div><div><small>KURS</small><b data-vessel-course>'+escapeVesselText(course)+'</b></div></div>')+
- (!stationary?'<small data-moving-ais>Siste AIS-posisjon: '+escapeVesselText(formatAisTime(v.msgtime)||'Ukjent')+'</small>':'')+
+ (!stationary?'<small data-moving-ais data-ais-freshness="'+vesselPositionStatus(v.msgtime).state+'">'+escapeVesselText(vesselPositionStatus(v.msgtime).text)+'</small>':'')+
  '<details class="vessel-compact-details live-technical-details"><summary>Flere detaljer og bilde</summary><div id="vessel-photo-slot"></div><div id="vessel-photo-fallback">'+vesselDimensionIllustration(v)+'</div>'+
  '<small id="vessel-photo-note" role="status">Søker etter skipsfoto · AIS fra Kystverket</small><div class="vessel-detail-fields">'+fieldHtml+'</div></details>'+
  '</section>';
 }
 
+// Keep an explicit warning when the received position itself is old or undated.
+function vesselPositionStatus(value,now=Date.now()){
+ const raw=String(value??'').trim().replace(' ','T');
+ const dated=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw);
+ const time=dated?Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)?raw:raw+'Z'):NaN;
+ if(!Number.isFinite(time)||time>now+60000)return {state:'unknown',text:'AIS-posisjonsalder ukjent'};
+ const age=now-time;
+ if(age>120000)return {state:'old',text:'AIS-posisjon · '+Math.ceil(age/60000)+' min gammel'};
+ return {state:'fresh',text:'Siste AIS-posisjon: '+(formatAisTime(value)||'Ukjent')};
+}
 let lastTypeCardIdentity='',lastTypeCardSignature='';
 function updateTypeCard(p){
  const el=$('type-info');
@@ -3663,7 +3673,7 @@ function updateTypeCard(p){
    if(stayNode)stayNode.textContent=sharedHarbourStay(vessel)?
      sharedHarbourStayLabel(sharedHarbourStay(vessel)):'Ligger stille · oppholdstid beregnes';
    const aisNode=el.querySelector('[data-stationary-ais], [data-moving-ais]');
-   if(aisNode)aisNode.textContent='Siste AIS-posisjon: '+(formatAisTime(vessel.msgtime)||'Ukjent');
+   if(aisNode){const status=vesselPositionStatus(vessel.msgtime);aisNode.dataset.aisFreshness=status.state;aisNode.textContent=status.text;}
    const berth=sharedHarbourStay(vessel);
   const fields={'Observert opphold':berth?sharedHarbourStayLabel(berth)+(berth.kind==='quay'?' (AIS-estimat)':''):null,MMSI:vessel.mmsi,IMO:/^[1-9]\d{6}$/.test(String(vessel.imo))?vessel.imo:null,'Oppgitt AIS-destinasjon':vessel.destination,Lengde:vessel.length&&vessel.length+' m',Bredde:vessel.width&&vessel.width+' m','Siste AIS-posisjon':formatAisTime(vessel.msgtime)};
    let berthField=el.querySelector('[data-vessel-field="Observert opphold"]');
