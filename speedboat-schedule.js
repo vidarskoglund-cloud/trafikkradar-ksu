@@ -122,6 +122,12 @@ function toRows(calls,now=Date.now(),limit=2){
   .filter((row,i,all)=>all.findIndex(r=>r.direction===row.direction&&r.when===row.when&&r.label===row.label)===i)
   .slice(0,limit);
 }
+function nextBoatPair(rows){
+ const arrival=rows.find(x=>x.direction==='ANK'),departure=rows.find(x=>x.direction==='AVG');
+ const chosen=[arrival,departure].filter(Boolean);
+ for(const row of rows){if(chosen.length>=2)break;if(!chosen.includes(row))chosen.push(row);}
+ return chosen.sort((a,b)=>a.when-b.when);
+}
 function rowHtml(row){
  const tag=row.direction==='ANK'?'Ankomst':'Avgang';
  const note=row.cancelled?'Innstilt':row.changed
@@ -132,18 +138,20 @@ function rowHtml(row){
   <div class="speedboat-main"><strong>${escapeHtml(row.code)}</strong> <small>${escapeHtml(tag)} · ${escapeHtml(row.label)}</small>
   <small>${escapeHtml(note)}</small></div>
   <div class="speedboat-clock"><strong>${clock(row.when)}</strong>
-   <small>${row.changed?'Ny tid':'Planlagt'}</small></div>
+   <small${!row.changed?' data-unchanged="true"':''}>${row.changed?'Ny tid':'Planlagt'}</small></div>
  </div>`;
 }
 function render(){
  const nodes=['speedboat-list-side','speedboat-list'].map(id=>document.getElementById(id)).filter(Boolean);
  if(!nodes.length)return;
- const rows=toRows(lastCalls||[],Date.now(),6);
+ const rows=toRows(lastCalls||[],Date.now(),Infinity);
  const state=health();
- const html=state==='pending'?'<div class="schedule-empty">Henter rutetider fra Entur…</div>':state==='unavailable'?'<div class="schedule-empty">Oppdaterte rutetider fra Entur er ikke tilgjengelige.</div>':(rows.length?rows.slice(0,2).map(rowHtml).join(''):'<div class="schedule-empty">Ingen kommende avganger eller ankomster for rute 800/805 i mottatt rutetabell.</div>')+(state==='limited'?'<small class="live-schedule-source" data-state="limited">Siste rutetider kan være utdaterte.</small>':'');
  for(const node of nodes){
+ const compact=node.id==='speedboat-list-side';
+ const chosen=compact?nextBoatPair(rows):rows.slice(0,2);
+ const html=state==='pending'?'<div class="schedule-empty">Henter rutetider fra Entur…</div>':state==='unavailable'?'<div class="schedule-empty">Oppdaterte rutetider fra Entur er ikke tilgjengelige.</div>':(chosen.length?chosen.map(rowHtml).join(''):'<div class="schedule-empty">Ingen kommende avganger eller ankomster for rute 800/805 i mottatt rutetabell.</div>')+(state==='limited'?'<small class="live-schedule-source" data-state="limited">Siste rutetider kan være utdaterte.</small>':'');
   const expanded=Boolean(node.querySelector?.('.schedule-more')?.open);
-  const extra=state==='available'||state==='limited'?rows.slice(2):[];
+  const extra=state==='available'||state==='limited'?rows.filter(row=>!chosen.includes(row)).slice(0,4):[];
   node.innerHTML=html+(extra.length?'<details class="schedule-more"'+(expanded?' open':'')+'><summary>Flere båttider ('+extra.length+')</summary>'+extra.map(rowHtml).join('')+'</details>':'');
  }
 }
