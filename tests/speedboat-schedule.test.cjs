@@ -21,20 +21,19 @@ function call(options={}){
   expectedDepartureTime:'2026-11-22T19:30:00+01:00',
   destinationDisplay:{frontText:'Trondheim'},...options};
 }
-test('field appears directly beneath flights in desktop and mobile',()=>{
- assert.match(html,/<div id="avinor-list-side"><\/div><\/details>\s*<details class="speedboat-side sidebar-fold">/);
- assert.match(html,/<section class="schedule speedboat-regular">/);
- assert.match(html,/id="speedboat-list"/);
- assert.match(html,/id="speedboat-list-side"/);
- assert.match(html,/speedboat-schedule\.js\?v=2/);
+test('flight and speedboat boards are grouped on desktop and mobile',()=>{
+ assert.match(html,/<div class="live-schedule-group">[\s\S]*?id="avinor-list-side"[\s\S]*?id="speedboat-list-side"/);
+ assert.match(html,/<section id="mobile-departures" class="schedule">[\s\S]*?id="avinor-list"[\s\S]*?id="speedboat-list"/);
+ assert.match(html,/speedboat-schedule\.js\?v=\d+/);
 });
-test('only AtB speedboat route 800 is shown, not bus or another line',()=>{
+test('only AtB speedboat routes 800/805 are shown, not bus or another line',()=>{
  const rows=sched.toRows([call(),call({serviceJourney:{line:{publicCode:'801',transportMode:'water'}}}),
   call({serviceJourney:{line:{publicCode:'800',transportMode:'bus'}}})],when);
  assert.equal(rows.length,1);
  assert.equal(rows[0].code,'800');
  assert.equal(rows[0].direction,'AVG');
  assert.equal(rows[0].changed,false);
+ assert.equal(sched.toRows([call({serviceJourney:{line:{publicCode:'805',transportMode:'water'}}})],when)[0].code,'805');
 });
 test('a revised time is shown as such only for realtime and actual change',()=>{
  const revised='2026-11-22T19:45:00+01:00';
@@ -45,17 +44,17 @@ test('a revised time is shown as such only for realtime and actual change',()=>{
  rows=sched.toRows([call({realtime:true,expectedDepartureTime:revised,predictionInaccurate:true})],when);
  assert.equal(rows[0].changed,false);
 });
-test('arrival-only calls are supported; cancelled and completed calls are ignored',()=>{
+test('arrival-only calls and confirmed cancelled departures are supported; completed calls are ignored',()=>{
  const arr=call({forBoarding:false,forAlighting:true,aimedArrivalTime:'2026-11-22T19:15:00+01:00',expectedArrivalTime:'2026-11-22T19:15:00+01:00'});
  const rows=sched.toRows([arr,call({cancellation:true}),call({actualDepartureTime:'2026-11-22T19:30:00+01:00'})],when);
- assert.equal(rows.length,1);assert.equal(rows[0].direction,'ANK');
+ assert.equal(rows.length,2);assert.equal(rows[0].direction,'ANK');assert.equal(rows[1].cancelled,true);assert.equal(rows[1].direction,'AVG');
 });
 test('no vessel identity or timetable is guessed from AIS',()=>{
  assert.doesNotMatch(file,/\bTR?ANEN\b/);
  assert.match(file,/No ship\/vessel assignment is inferred/);
  assert.match(file,/ET-Client-Name/);
  assert.match(file,/geocoder\/v3\/autocomplete/);
- assert.match(file,/journey-planner\/v3\/graphql/);
+ assert.match(file,/workers\.dev\/speedboat/);
 });
 test('only exact named Kristiansund speedboat stop is accepted',()=>{
  const valid={properties:{id:'NSR:StopPlace:999',names:{default:'Kristiansund hurtigbåtkai'}},geometry:{coordinates:[7.73,63.11]}};
