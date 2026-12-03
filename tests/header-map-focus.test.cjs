@@ -71,3 +71,28 @@ test('verified remote Oslo or Bergen KSU flight is labeled as an arrival during 
  const t=setup({target:{key:'glimt:fly:a1'},plane:p});
  assert.equal(t.ctx.mapFocusStatusText(t.now),'Viser KSU-ankomst fra BGO: WIF576');
 });
+
+test('background refresh preserves current focus or source warning instead of flashing loading text',()=>{
+ const a=src.indexOf('  let s=settings();',src.indexOf('async function refresh(){'));
+ const b=src.indexOf('  home.setLatLng',a);
+ assert.ok(a>=0&&b>a);
+ const prepare=new Function('document','$','settings',src.slice(a,b));
+ for(const state of ['direct','stale','unavailable','render-error']){
+  const header={textContent:'Existing status',className:'ok'};
+  prepare({body:{dataset:{liveSource:state}}},()=>header,()=>({}));
+  assert.equal(header.textContent,'Existing status');
+  assert.equal(header.className,'ok');
+ }
+ const header={textContent:'Starter…',className:'muted'};
+ prepare({body:{dataset:{}}},()=>header,()=>({}));
+ assert.equal(header.textContent,'Henter…');
+});
+test('unchanged map focus does not rewrite the header text',()=>{
+ const t=setup({target:{key:'bat:123'},vessel:{mmsi:'123',name:'AMALIE',lat:63.1,lon:7.7}});
+ t.ctx.updateMapFocusStatus(t.now);
+ const original=t.header.textContent;
+ let writes=0;
+ Object.defineProperty(t.header,'textContent',{get:()=>original,set:()=>{writes++}});
+ t.ctx.updateMapFocusStatus(t.now+1000);
+ assert.equal(writes,0);
+});
