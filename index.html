@@ -2235,10 +2235,23 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-group .speedboat-clock small[data-unchanged="true"]{display:none}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-group .speedboat-credit{font-size:10px}
 }
+/* Keep local events about events; source diagnostics belong in settings. */
+.local-events-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.local-events-heading h2{margin:0}
+#local-events-more{border:0;background:transparent;color:#a8d9f1;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:11px;padding:4px 2px;cursor:pointer;white-space:nowrap}
+#local-events-more[hidden],#source-warning[hidden]{display:none!important}
+#local-events-more:focus-visible,#source-warning:focus-visible{outline:2px solid #6ee7ff;outline-offset:2px}
+#source-warning{border:0;background:none;color:#f0c66f;padding:2px 0;font:inherit;font-size:10px;text-decoration:underline;cursor:pointer}
+.map-settings-sources{margin-top:20px}
+.map-settings-sources .live-source-health-details{margin:0;padding:10px;border:1px solid #34536b;border-radius:8px}
+.map-settings-sources .live-source-health-details summary{font-size:14px;padding:5px 0}
+.map-settings-sources .live-source-row{font-size:13px}
+.map-settings-sources>small{display:block;color:#a9c2d5;margin-top:6px;font-size:12px}
+@media(pointer:coarse){#local-events-more,#source-warning{min-height:44px}}
 </style>
 </head>
 <body>
-<header><div><div class="live-brand-heading"><img src="trafikkradar-icon.svg?v=2" alt="" width="32" height="32"><h1>Kristiansund Live</h1></div><div class="muted">Trafikk, vær og hendelser i Kristiansund og omegn</div></div><div id="traffic-headline" class="traffic-headline" aria-label="Aktuelle lokale hendelser"><div class="traffic-headline-content"><div id="traffic-headline-tag" class="traffic-headline-tag">OVERSIKT</div><div id="traffic-headline-title" class="traffic-headline-title">Lokaloversikten oppdateres automatisk</div><div id="traffic-headline-note" class="traffic-headline-note">Trafikk, vær og lokale meldinger</div></div></div><div class="live-header-actions" style="text-align:right"><button type="button" class="live-settings-link" aria-haspopup="dialog" aria-controls="map-settings-panel">⚙ Innstillinger</button><div id="status" class="muted">Starter…</div><div id="adsb-source-label" class="muted" style="font-size:10px;max-width:350px;margin-top:3px">Flydata: kontrollerer kilder…</div></div></header>
+<header><div><div class="live-brand-heading"><img src="trafikkradar-icon.svg?v=2" alt="" width="32" height="32"><h1>Kristiansund Live</h1></div><div class="muted">Trafikk, vær og hendelser i Kristiansund og omegn</div></div><div id="traffic-headline" class="traffic-headline" aria-label="Aktuelle lokale hendelser"><div class="traffic-headline-content"><div id="traffic-headline-tag" class="traffic-headline-tag">OVERSIKT</div><div id="traffic-headline-title" class="traffic-headline-title">Lokaloversikten oppdateres automatisk</div><div id="traffic-headline-note" class="traffic-headline-note">Trafikk, vær og lokale meldinger</div></div></div><div class="live-header-actions" style="text-align:right"><button type="button" class="live-settings-link" aria-haspopup="dialog" aria-controls="map-settings-panel">⚙ Innstillinger</button><div role="status" class="source-warning-wrap"><button id="source-warning" type="button" hidden aria-haspopup="dialog" aria-controls="map-settings-panel">Kildeavvik</button></div><div id="status" class="muted">Starter…</div><div id="adsb-source-label" class="muted" style="font-size:10px;max-width:350px;margin-top:3px">Flydata: kontrollerer kilder…</div></div></header>
 <main>
 
 
@@ -2261,7 +2274,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  <span class="immersive-sheet-grip" aria-hidden="true"></span>
  <span class="immersive-sheet-line"><strong id="immersive-sheet-name">Velg fly eller fartøy</strong><span id="immersive-sheet-facts">Trykk for detaljer</span><span class="immersive-sheet-chevron" aria-hidden="true">⌃</span></span>
 </button>
-<section id="local-events" class="local-events-overview" aria-labelledby="local-events-title"><h2 id="local-events-title">Lokale hendelser</h2><p class="local-events-caption">Aktuelle og nylig avsluttede meldinger</p><div id="local-event-list"><div class="live-event-empty">Kontrollerer datakildene…</div></div><div class="live-event-actions"><button id="local-events-more" type="button" aria-controls="local-event-list" aria-expanded="false" hidden>Vis flere</button><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis kildedetaljer</button></div><details class="live-source-health-details"><summary id="local-source-summary">Datakilder og tilgjengelighet</summary><div id="local-source-status" class="live-source-note"></div><div id="live-source-health"><div class="live-event-empty">Kontrollerer datakildene…</div></div><p>Status gjelder mottatte data, ikke garanti for full dekning eller fravær av hendelser.</p></details></section>
+<section id="local-events" class="local-events-overview" aria-labelledby="local-events-title"><div class="local-events-heading"><h2 id="local-events-title">Lokale hendelser</h2><button id="local-events-more" type="button" aria-controls="local-event-list" aria-expanded="false" hidden>Vis flere</button></div><p class="local-events-caption">Aktuelle og nylig avsluttede meldinger</p><div id="local-event-list"><div class="live-event-empty">Kontrollerer datakildene…</div></div></section>
 <div id="immersive-sheet-content"><div class="mobile-target-card"><h2 id="aircraft-panel-title">Fly i området</h2><div id="cards" class="cards"></div><div id="type-info"></div></div></div><div class="live-schedule-group"><h2 class="live-schedule-heading">Rutetider</h2><section class="fs-schedule sidebar-fold always-visible"><h3>Kvernberget · Fly</h3><div id="desktop-aircraft-target"></div><div id="avinor-list-side"></div></section>
 <section class="speedboat-side sidebar-fold always-visible"><h3>Hurtigbåt · Kristiansund</h3><div id="desktop-vessel-target"></div><div id="speedboat-list-side" aria-live="polite"><div class="schedule-empty">Henter rutetider fra Entur…</div></div>
 <small class="speedboat-credit">AtB rute 800/805 · <a href="https://entur.no/" target="_blank" rel="noopener noreferrer">Entur</a></small></section></div>
@@ -2290,7 +2303,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <button id="notify">Nettleservarsler</button>
 <button id="proximity-sound" aria-pressed="true">Nærhetslyd: på</button>
 <small id="sound-note" style="grid-column:1/-1;color:var(--m)">Lyd er på som standard. Nettleseren kan kreve ett trykk før lyd spilles.</small>
-</div></section><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og farevarsler</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label></div><small>Valgene lagres automatisk. Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small></fieldset><section class="map-settings-tools" aria-label="Ekstra verktøy"><details id="photo-identify" class="photo-identify-panel">
+</div></section><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og farevarsler</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label></div><small>Valgene lagres automatisk. Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small></fieldset><section class="map-settings-sources" aria-labelledby="map-settings-sources-title"><h3 id="map-settings-sources-title">Datakilder</h3><details class="live-source-health-details"><summary id="local-source-summary">Datakilder og tilgjengelighet</summary><div id="local-source-status" class="live-source-note"></div><div id="live-source-health"><div class="live-event-empty">Kontrollerer datakildene…</div></div><p>Status gjelder mottatte data, ikke garanti for full dekning eller fravær av hendelser.</p></details><div class="live-event-actions"><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis utvidede vei- og politimeldinger</button></div><small>Utvidede meldinger vises på hovedsiden etter at innstillingene lukkes.</small></section><section class="map-settings-tools" aria-label="Ekstra verktøy"><details id="photo-identify" class="photo-identify-panel">
 <summary>Identifiser fly eller båt fra bilde (test)</summary>
 <p class="muted">Velg et originalt JPEG-bilde. EXIF, GPS og kompassretning leses kun på denne enheten. Ingen bilder eller posisjoner lastes opp eller lagres.</p>
 <div class="photo-id-fields">
@@ -2362,7 +2375,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=9"></script>
-<script src="traffic-headline.js?v=17"></script>
+<script src="traffic-headline.js?v=18"></script>
 
 
 <script>
@@ -2534,13 +2547,22 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
   panel.addEventListener('close',()=>{trigger.focus({preventScroll:true});});
  })();
  (function(){
+  const warning=document.getElementById('source-warning');
+  warning?.addEventListener('click',()=>{
+   const panel=document.getElementById('map-settings-panel');
+   const details=panel?.querySelector('.live-source-health-details');
+   if(!panel||!details)return;
+   if(!panel.open)panel.showModal();
+   details.open=true;
+   details.querySelector('summary')?.focus();
+  });
   const button=document.getElementById('local-source-details');
   if(!button)return;
   button.hidden=false;
   button.addEventListener('click',()=>{
    const open=document.body.classList.toggle('live-source-details-open');
    button.setAttribute('aria-expanded',String(open));
-   button.textContent=open?'Skjul kildedetaljer':'Vis kildedetaljer';
+   button.textContent=open?'Skjul utvidede vei- og politimeldinger':'Vis utvidede vei- og politimeldinger';
   });
  })();
 </script>
