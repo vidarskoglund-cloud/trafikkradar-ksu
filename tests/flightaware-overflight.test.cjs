@@ -25,26 +25,23 @@ test('overflight is prioritized for FlightAware, still hard-capped monthly',()=>
  assert.match(worker,/const overflight = faScope === "overflight"/);
  assert.match(worker,/alt >= 25000/);
  assert.match(worker,/speed >= 300/);
- assert.ok(worker.indexOf('if (overflight) {')<worker.indexOf('adsbLolAttempted = true'));
+ assert.ok(worker.indexOf('if (overflight && !freeOnly) {')>=0);
+ assert.ok(worker.indexOf('if (overflight && !freeOnly) {')<worker.indexOf('adsbLolAttempted = true'));
  assert.match(worker,/FLIGHTAWARE_MONTHLY_BUDGET_USD = 4\.50/);
  assert.match(worker,/overflight-route-cache/);
  assert.match(worker,/flightAwareRoute\(env,callsign,true\)/);
 });
-test('confirmed overflight route is displayed once, holds briefly and returns locally',()=>{
- assert.match(app,/if\(!fromResult\|\|!toResult\)return/);
- assert.match(app,/overflightShown\.add\(key\)/);
- assert.match(app,/now<overflightIntroUntil/);
- assert.match(app,/OVERFLIGHT_ROUTE_HOLD_MS=12000/);
- assert.match(app,/overflightLocalReturnUntil=Date\.now\(\)\+25000/);
- assert.match(app,/areaBounds\(mapAreas\.city\.lat,mapAreas\.city\.lon,22\)/);
- assert.match(app,/higherPriorityOverflightTraffic\(planes\)/);
- assert.match(app,/if\(isHighOverflight\(shown\)&&shown\.routeData\)void showOverflightRouteIntro\(shown\)/);
- assert.match(app,/prefers-reduced-motion: reduce/);
- assert.match(app,/planeKey\(selected\)!==planeKey\(p\)/);
- assert.doesNotMatch(app,/p\.routeLookupSource!=="flightaware"/);
+test('local-first policy does not automatically zoom out to the full overflight route',()=>{
+ assert.equal((app.match(/showOverflightRouteIntro\(/g)||[]).length,1);
+ const fit=app.slice(app.indexOf('function fitMap(list,s){'),app.indexOf('function localMapControlAction('));
+ assert.match(fit,/overflightIntroUntil=0/);
+ assert.match(fit,/bounds\.extend\(kristiansundPoint\(\)\)/);
+ assert.match(app,/MAX_AIRCRAFT_FOCUS_NM=50/);
+ assert.match(app,/LOCAL_FOCUS_NM=25/);
+ assert.match(app,/if\(!fromResult\|\|!toResult\|\|!mapTrafficLayerEnabled\('aircraft'\)\)return/);
 });
 test('automatic paid lookup is scoped to the selected plane',()=>{
- assert.match(app,/const p=selected;\s*if\(!isHighOverflight\(p\)/);
+ assert.match(app,/const p=selected;\s*if\(!p\|\|!isHighOverflight\(p\)/);
  assert.match(app,/autoOverflightLookups\.has\(key\)/);
  assert.match(app,/queueOverflightRouteLookup\(\);/);
 });
