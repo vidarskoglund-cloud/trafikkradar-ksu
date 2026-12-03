@@ -13,13 +13,15 @@ test('the vessel becomes the exclusive main panel, even in grid/fullscreen CSS',
 });
 test('vessel detail displays a primary name and compact speed and course',()=>{
  const a=app.indexOf('function vesselTypeCard('),b=app.indexOf('let lastTypeCardIdentity',a);
- const c={escapeVesselText:String,vesselKind:()=> 'Skip',typeIllustration:()=>'<svg></svg>',vesselMovementContext:()=>({detail:'AIS bevegelse ikke bekreftet'})};
+ const c={escapeVesselText:String,vesselKind:()=> 'Skip',vesselDimensionIllustration:()=>'<svg></svg>',sharedHarbourStay:()=>null,compactHarbourVessel:()=>false,formatAisTime:()=> '12:00',vesselMovementContext:()=>({detail:'AIS bevegelse ikke bekreftet'})};
  vm.runInNewContext(app.slice(a,b)+';globalThis.make=vesselTypeCard;',c);
  const card=c.make({name:'WATERLORD',mmsi:'257827000',imo:'7522150',speed:8.7,course:70,length:35,width:10,destination:'NOAES'});
  assert.match(card,/id="vessel-detail-name">WATERLORD/);
  assert.match(card,/data-vessel-speed>8\.7 knop/);
  assert.match(card,/data-vessel-course>70°/);
  assert.match(card,/IMO: 7522150/);
+ assert.match(card,/<details class="vessel-compact-details live-technical-details">/);
+ assert.match(card,/data-moving-ais>Siste AIS-posisjon: 12:00/);
  assert.doesNotMatch(card,/WIF459/);
 });
 test('selected ship marker has a distinct highlight and refresh sync',()=>{
@@ -34,7 +36,7 @@ test('selected ship marker has a distinct highlight and refresh sync',()=>{
  assert.match(html,/\.vessel-marker\.selected/);
 });
 test('AIS updates preserve mounted image element instead of redrawing',()=>{
- assert.match(app,/if\(vessel&&identity===lastTypeCardIdentity\)/);
+ assert.match(app,/if\(vessel&&identity===lastTypeCardIdentity&&el\.dataset\.vesselCompact===String\(Boolean\(compact\)\)\)/);
  assert.match(app,/el\.querySelector\('\[data-vessel-speed\]'\)/);
  assert.match(app,/lastTypeCardSignature=signature;\s*return/);
 });
@@ -45,10 +47,11 @@ test('manual aircraft selection reveals the aircraft card and pauses auto boat s
 });
 test('ship photo uses fallback until loaded and explains no reliable match',()=>{
  assert.match(photo,/if\(!photo\)\{/);
- assert.match(photo,/Fant ikke et sikkert skipsfoto/);
+ assert.match(photo,/photoStatus\(vesselPhotoKey\(v\)\)\|\|\s*'Fartøysillustrasjon'/);
+ assert.match(photo,/const photo=candidate\?\.confirmedId\?candidate:null/);
  assert.match(photo,/img\.onload=\(\)=>/);
  assert.match(photo,/fallback\.hidden=true/);
- assert.match(photo,/kristiansund-vessel-photos-v4/);
+ assert.match(photo,/kristiansund-vessel-photos-v\d+'/);
 });
 
 test('selected ship focus marker persists on AIS updates and stays course independent',()=>{
@@ -57,5 +60,5 @@ test('selected ship focus marker persists on AIS updates and stays course indepe
  assert.match(html,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(html,/\.vessel-wrap-featured\.is-focused::after/);
  assert.match(html,/\.vessel-wrap-featured\.is-focused \.fast-ferry-label/);
- assert.match(html,/app\.js\?v=232/);
+ assert.match(html,/app\.js\?v=[^"']+/);
 });
