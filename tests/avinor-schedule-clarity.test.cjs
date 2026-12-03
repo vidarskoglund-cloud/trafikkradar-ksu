@@ -35,7 +35,8 @@ const flight=(id,time,code='',revised='')=>({
  schedule_time:time,status_code:code,status_time:revised
 });
 test('heading names arrivals and departures clearly',()=>{
- assert.equal((page.match(/<h3>Kvernberget · Fly<\/h3>/g)||[]).length,2);
+ assert.equal((page.match(/<h3>Kvernberget · Fly<\/h3>/g)||[]).length,1);
+ assert.match(page,/<h3 class="traffic-section-heading">Flytrafikk <small>Kvernberget<\/small><\/h3>/);
  assert.match(app,/dep\?'AVG':'ANK'/);
  assert.match(app,/dep\?'Til':'Fra'/);
  assert.doesNotMatch(page,/<h[23]>Neste på KSU<\/h[23]>/);
