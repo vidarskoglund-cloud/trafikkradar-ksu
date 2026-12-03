@@ -3973,19 +3973,28 @@ function updateOffshoreLabels(){
  });
 }
 map.on('zoomend',updateOffshoreLabels);
+let avinorGeneratedAt=0,avinorFetchFailed=false,avinorAttempted=false;
+function avinorBoardHealth(now=Date.now()){
+ if(!avinorAttempted)return 'pending';
+ if(!avinorGeneratedAt||now-avinorGeneratedAt>2*3600000||avinorGeneratedAt>now+5*60000)return 'unavailable';
+ return avinorFetchFailed||now-avinorGeneratedAt>25*60000?'limited':'available';
+}
 async function loadAvinor(){
   try{
     const bucket=Math.floor(Date.now()/600000);
     const r=await fetch('data/avinor-ksu.json?v='+bucket,{cache:'no-store',signal:AbortSignal.timeout(12000)});
     if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();
-    avinorFlights=Array.isArray(j.flights)?j.flights:[];
+    if(!Array.isArray(j.flights)||j.status==='unavailable'||!Number.isFinite(Date.parse(j.generated_at)))throw Error('Ugyldig Avinor-rutetabell');
+    avinorFlights=j.flights;
+    avinorGeneratedAt=Date.parse(j.generated_at);avinorFetchFailed=false;avinorAttempted=true;
     renderAvinor();
     await updateRemoteKsuTracking();
     attachAvinorMatches();
     renderAvinor();
     render(true);
   }catch(e){
+    avinorFetchFailed=true;avinorAttempted=true;
     // Behold siste gode Avinor-data ved midlertidige nett-/filfeil.
     // Ikke nullstill KSU-match eller "Neste på KSU" mens live ADS-B fortsatt går.
     attachAvinorMatches();
@@ -4017,7 +4026,7 @@ function avinorTimeInfo(f){
     &&Math.abs(revised-scheduled)>=60000;
   const display=changed?revised:scheduled;
   const format=t=>Number.isFinite(t)
-    ?new Date(t).toLocaleTimeString('no-NO',{hour:'2-digit',minute:'2-digit'}):'–';
+    ?new Date(t).toLocaleTimeString('nb-NO',{timeZone:'Europe/Oslo',hour:'2-digit',minute:'2-digit'}):'–';
   return {changed,delayed:changed&&revised>scheduled,
     time:format(display),scheduled:format(scheduled)};
 }
@@ -4028,9 +4037,10 @@ function avinorLivePlane(f){
 function renderAvinor(){
   const el=$('avinor-list'),side=$('avinor-list-side');
   if(!el&&!side)return;
-  if(!avinorFlights.length){
-    if(el)el.innerHTML='<div class="schedule-empty">Ingen flytider fra Avinor tilgjengelig akkurat nå.</div>';
-    if(side)side.innerHTML='<div class="schedule-empty">Ingen flytider fra Avinor tilgjengelig.</div>';
+  const health=avinorBoardHealth();
+  if(health==='pending'||health==='unavailable'){
+    const message=health==='pending'?'Henter Avinor-data…':'Oppdaterte flytider fra Avinor er ikke tilgjengelige.';
+    for(const node of [el,side])if(node)node.innerHTML='<div class="schedule-empty">'+message+'</div>';
     return;
   }
   const now=Date.now();
@@ -4085,14 +4095,15 @@ function renderAvinor(){
       </div>
     </div>`;
   };
-  if(el)el.innerHTML=rows.map((row,index)=>rowHtml(row,index,false)).join('')||
-    '<div class="schedule-empty">Ingen kommende flyvninger.</div>';
+  const sourceNote=health==='limited'?'<small class="live-schedule-source" data-state="limited">Siste rutetider kan være utdaterte.</small>':'';
+  if(el)el.innerHTML=(rows.map((row,index)=>rowHtml(row,index,false)).join('')||
+    '<div class="schedule-empty">Ingen kommende flyvninger i mottatt rutetabell.</div>')+sourceNote;
   // Two relevant flights in the PC sidebar, also in ordinary browser mode.
   // The separate mobile schedule retains its full list.
   const desktopSidebar=window.matchMedia('(min-width:900px)').matches;
   const sideRows=desktopSidebar?rows.slice(0,2):rows;
-  if(side)side.innerHTML=sideRows.map((row,index)=>rowHtml(row,index,true)).join('')||
-    '<div class="schedule-empty">Ingen kommende flyvninger.</div>';
+  if(side)side.innerHTML=(sideRows.map((row,index)=>rowHtml(row,index,true)).join('')||
+    '<div class="schedule-empty">Ingen kommende flyvninger i mottatt rutetabell.</div>')+sourceNote;
 }
 
 function compactFlightId(value){
@@ -5193,6 +5204,7 @@ window.KsuPhotoCandidates=function(){
 window.KsuTrafficHealth=()=>{
  const now=Date.now(),mode=document.body.dataset.liveSource;
  return {
+  flightSchedule:avinorBoardHealth(now),
   aircraft:mode==='direct'&&fiRescueLastSuccess>0&&now-fiRescueLastSuccess<180000?'available':
     mode==='render-error'?'limited':mode==='stale'?'limited':mode==='paused'?'paused':
     !fiRescueLastAttempt?'pending':'unavailable',
