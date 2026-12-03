@@ -3548,10 +3548,10 @@ function aircraftTypeCard(p){
  const heli=isHelicopter(p);
  const name=info?.[0]||p.desc||(heli?'Helikopter':'Flytype ukjent');
  const label=info?.[1]||(heli?'Helikopter':'Fly');
- return '<section class="type-info"><div class="type-heading">Om flytypen</div><div class="type-info-inner">'+
+ return '<details class="type-info aircraft-type-disclosure live-technical-details"><summary>Flytype og bilde</summary><div class="type-info-inner">'+
  '<div id="aircraft-photo-slot">'+aircraftPhotoMarkup(p,'<div class="aircraft-no-photo">'+escapeVesselText(name)+' · Foto ikke tilgjengelig</div>')+'</div><strong>'+escapeVesselText(name)+'</strong>'+
  '<span>'+escapeVesselText(label)+(code?' · '+escapeVesselText(code):'')+'</span>'+
- '<small id="aircraft-photo-note">'+(AIRCRAFT_REG_PHOTOS[String(p.reg||'').trim().toUpperCase()]?'Foto av registreringen '+escapeVesselText(p.reg):'Typebilde eller illustrasjon – ikke nødvendigvis samme fly')+'</small>'+aircraftSpecs(code)+'</div></section>';
+ '<small id="aircraft-photo-note">'+(AIRCRAFT_REG_PHOTOS[String(p.reg||'').trim().toUpperCase()]?'Foto av registreringen '+escapeVesselText(p.reg):'Typebilde eller illustrasjon – ikke nødvendigvis samme fly')+'</small>'+aircraftSpecs(code)+'</div></details>';
 }
 function vesselMovementContext(v){
  const lat=Number(v?.lat),lon=Number(v?.lon);
@@ -3636,9 +3636,8 @@ function vesselTypeCard(v){
   :'<small id="vessel-motion-note">'+escapeVesselText(vesselMovementContext(v).detail)+'</small>'+
    '<div class="vessel-detail-metrics"><div><small>FART</small><b data-vessel-speed>'+escapeVesselText(speed)+'</b></div><div><small>KURS</small><b data-vessel-course>'+escapeVesselText(course)+'</b></div></div>')+
  (!stationary?'<small data-moving-ais>Siste AIS-posisjon: '+escapeVesselText(formatAisTime(v.msgtime)||'Ukjent')+'</small>':'')+
- '<div id="vessel-photo-slot"></div><div id="vessel-photo-fallback">'+vesselDimensionIllustration(v)+'</div>'+
- '<small id="vessel-photo-note" role="status">Søker etter skipsfoto · AIS fra Kystverket</small>'+
- '<details class="vessel-compact-details live-technical-details"><summary>Flere detaljer</summary><div class="vessel-detail-fields">'+fieldHtml+'</div></details>'+
+ '<details class="vessel-compact-details live-technical-details"><summary>Flere detaljer og bilde</summary><div id="vessel-photo-slot"></div><div id="vessel-photo-fallback">'+vesselDimensionIllustration(v)+'</div>'+
+ '<small id="vessel-photo-note" role="status">Søker etter skipsfoto · AIS fra Kystverket</small><div class="vessel-detail-fields">'+fieldHtml+'</div></details>'+
  '</section>';
 }
 
