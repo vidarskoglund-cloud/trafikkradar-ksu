@@ -476,12 +476,14 @@ let policeRenderKey='';
 function policePublicContextMarkup(item){
  const context=typeof item.event_context==='string'&&item.event_context.length<=120?item.event_context:'';
  const latest=typeof item.latest_context==='string'&&item.latest_context.length<=120?item.latest_context:'';
+ const firstAt=Date.parse(item.event_context_at||'');
+ const firstTime=context&&Number.isFinite(firstAt)&&firstAt<=Date.now()+300000?new Date(firstAt).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'}):'';
  const at=Date.parse(item.latest_context_at||'');
  const validLatest=latest&&Number.isFinite(at)&&at<=Date.now()+300000;
  const time=validLatest?new Date(at).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'}):'';
  if(!context&&!validLatest)return '';
  return '<div class="police-public-context">'+
-  (context?'<div>'+safeTrafficText(context)+'</div>':'')+
+  (context?'<div>'+(firstTime?'<b>'+firstTime+':</b> ':'')+safeTrafficText(context)+'</div>':'')+
   (validLatest?'<div><b>Siste oppdatering '+time+':</b> '+safeTrafficText(latest)+'</div>':'')+
   '<small>Kortversjon basert på Politiloggen</small></div>';
 }
