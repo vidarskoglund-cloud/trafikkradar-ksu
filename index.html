@@ -2261,6 +2261,21 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on):not(.radar-immersive) .source-warning-wrap button{white-space:nowrap;min-height:24px}
  body:not(.display-on):not(.radar-immersive) .live-header-actions #status{grid-column:1/-1;grid-row:2;min-width:0;max-width:100%;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+/* Consistent desktop traffic sections, without nested card frames. */
+.traffic-timetable-label{color:#a9c2d5;font-size:11px;font-weight:600;margin:3px 0}
+.traffic-section-heading small{font-size:10px;font-weight:400;color:#a9c2d5;text-transform:none}
+@media(min-width:900px) and (min-height:640px) and (display-mode:browser){
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .traffic-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:13px!important;font-weight:700;color:#e3eff8;text-transform:uppercase!important;margin:0 0 5px}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side{border:1px solid #29445b;border-radius:9px;background:#102132;padding:6px 8px!important;margin:5px 0 0!important}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .mobile-target-card{margin:0 0 5px;border-bottom:1px solid #29445b;padding-bottom:5px!important}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .mobile-target-card[data-kind="vessel"] h2{display:none}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .vessel-detail{border:0;background:transparent;padding:0;gap:5px;margin:0}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .vessel-detail-metrics>div{border:0;background:transparent;padding:0}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .vessel-detail-metrics b{font-size:17px}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .vessel-detail [data-ais-freshness="fresh"]{display:none}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .vessel-detail [data-ais-freshness="old"],
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .vessel-detail [data-ais-freshness="unknown"]{color:#f0c66f}
+}
 </style>
 </head>
 <body>
@@ -2288,8 +2303,8 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  <span class="immersive-sheet-line"><strong id="immersive-sheet-name">Velg fly eller fartøy</strong><span id="immersive-sheet-facts">Trykk for detaljer</span><span class="immersive-sheet-chevron" aria-hidden="true">⌃</span></span>
 </button>
 <section id="local-events" class="local-events-overview" aria-labelledby="local-events-title"><div class="local-events-heading"><h2 id="local-events-title">Lokale hendelser</h2><button id="local-events-more" type="button" aria-controls="local-event-list" aria-expanded="false" hidden>Vis flere</button></div><p class="local-events-caption">Aktuelle og nylig avsluttede meldinger</p><div id="local-event-list"><div class="live-event-empty">Kontrollerer datakildene…</div></div></section>
-<div id="immersive-sheet-content"><div class="mobile-target-card"><h2 id="aircraft-panel-title">Fly i området</h2><div id="cards" class="cards"></div><div id="type-info"></div></div></div><div class="live-schedule-group"><h2 class="live-schedule-heading">Rutetider</h2><section class="fs-schedule sidebar-fold always-visible"><h3>Kvernberget · Fly</h3><div id="desktop-aircraft-target"></div><div id="avinor-list-side"></div></section>
-<section class="speedboat-side sidebar-fold always-visible"><h3>Hurtigbåt · Kristiansund</h3><div id="desktop-vessel-target"></div><div id="speedboat-list-side" aria-live="polite"><div class="schedule-empty">Henter rutetider fra Entur…</div></div>
+<div id="immersive-sheet-content"><div class="mobile-target-card"><h2 id="aircraft-panel-title">Fly i området</h2><div id="cards" class="cards"></div><div id="type-info"></div></div></div><div class="live-schedule-group"><h2 class="live-schedule-heading">Rutetider</h2><section class="fs-schedule sidebar-fold always-visible"><h3 class="traffic-section-heading">Flytrafikk <small>Kvernberget</small></h3><div id="desktop-aircraft-target"></div><div id="avinor-list-side"></div></section>
+<section class="speedboat-side sidebar-fold always-visible"><h3 class="traffic-section-heading">Sjøtrafikk <small>Kristiansund</small></h3><div id="desktop-vessel-target"></div><div class="traffic-timetable-label">Hurtigbåt</div><div id="speedboat-list-side" aria-live="polite"><div class="schedule-empty">Henter rutetider fra Entur…</div></div>
 <small class="speedboat-credit">AtB rute 800/805 · <a href="https://entur.no/" target="_blank" rel="noopener noreferrer">Entur</a></small></section></div>
 <section class="road-status-side always-visible">
 <h3>Veitrafikk · Kristiansund <small id="datex-panel-update">DATEX · kontrollerer</small></h3>
@@ -2300,7 +2315,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <h3>Politi og brann · Kristiansund <small id="police-update">Politiloggen</small></h3>
 <div id="police-incidents" class="police-list" aria-live="polite"></div>
 </section>
-<section class="weather-side sidebar-fold always-visible"><h3>Vær · Kristiansund</h3><div id="weather-side" class="weather-widget" aria-live="polite">Henter vær fra Kvernberget og MET…</div></section></section>
+<section class="weather-side sidebar-fold always-visible"><h3 class="traffic-section-heading">Vær <small>Kristiansund</small></h3><div id="weather-side" class="weather-widget" aria-live="polite">Henter vær fra Kvernberget og MET…</div></section></section>
 <section id="mobile-departures" class="schedule"><h2>Rutetider</h2><section class="live-schedule-part"><h3>Kvernberget · Fly</h3><div id="avinor-list"><div class="schedule-empty">Henter Avinor-data…</div></div><small class="speedboat-credit">Kilde: Avinor</small></section><section class="live-schedule-part speedboat-regular"><h3>Hurtigbåt · Kristiansund</h3><div id="speedboat-list"><div class="schedule-empty">Henter rutetider fra Entur…</div></div><small class="speedboat-credit">AtB rute 800/805 · <a href="https://entur.no/" target="_blank" rel="noopener noreferrer">Entur</a></small></section></section>
 <section id="mobile-road" class="schedule road-status-regular"><h2>Veitrafikk · Kristiansund</h2>
 <div class="road-status-list" id="road-status"></div>
@@ -2384,7 +2399,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261203-polish-ais-sync"></script>
+<script src="app.js?v=20261203-consistent-panel"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=9"></script>

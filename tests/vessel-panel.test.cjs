@@ -21,7 +21,7 @@ test('vessel detail displays a primary name and compact speed and course',()=>{
  assert.match(card,/data-vessel-course>70°/);
  assert.match(card,/IMO: 7522150/);
  assert.match(card,/<details class="vessel-compact-details live-technical-details">/);
- assert.match(card,/data-moving-ais>Siste AIS-posisjon: 12:00/);
+ assert.match(card,/data-moving-ais data-ais-freshness="unknown">AIS-posisjonsalder ukjent/);
  assert.doesNotMatch(card,/WIF459/);
 });
 test('selected ship marker has a distinct highlight and refresh sync',()=>{

@@ -23,7 +23,7 @@ test('incoming movement is described cautiously and does not imply harbor call',
  const v={mmsi:'257041670',lat:63.1,lon:7.6,distance:4.2,speed:10.4};
  const status=motion(v,[['257041670',{observed:1,at:Date.now(),trend:'inn'}]]);
  assert.match(status.title,/nærmer seg havneområdet/);
- assert.match(status.detail,/havneanløp ikke bekreftet/);
+ assert.match(status.detail,/anløp ikke bekreftet/);
 });
 test('close, unknown and stale vessel observations stay neutral',()=>{
  let v={mmsi:'1',lat:63.1,lon:7.7,distance:2.0,speed:5};

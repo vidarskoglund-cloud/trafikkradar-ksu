@@ -185,7 +185,7 @@ test('settings open a native modal outside the map grid and preserve every exist
 
 test('desktop combines object and timetable by mode and restores original card outside desktop',()=>{
  assert.match(html,/<div id="desktop-aircraft-target"><\/div><div id="avinor-list-side"/);
- assert.match(html,/<div id="desktop-vessel-target"><\/div><div id="speedboat-list-side"/);
+ assert.match(html,/<div id="desktop-vessel-target"><\/div><div class="traffic-timetable-label">Hurtigbåt<\/div><div id="speedboat-list-side"/);
  const a=html.indexOf("  const home=document.getElementById('immersive-sheet-content');"),b=html.indexOf(' })();',a);
  assert.ok(a>=0&&b>a);
  const target={dataset:{},parentElement:null};
@@ -268,4 +268,15 @@ test('header diagnostics and tracking status occupy separate bounded rows',()=>{
  assert.match(css,/\.source-warning-wrap\{grid-column:1;grid-row:1/);
  assert.match(css,/#status\{grid-column:1\/-1;grid-row:2/);
  assert.match(css,/max-height:100%;overflow:hidden/);
+});
+
+test('desktop sections have consistent headings without nested vessel frames',()=>{
+ assert.match(html,/<h3 class="traffic-section-heading">Flytrafikk <small>Kvernberget/);
+ assert.match(html,/<h3 class="traffic-section-heading">Sjøtrafikk <small>Kristiansund/);
+ assert.match(html,/<h3 class="traffic-section-heading">Vær <small>Kristiansund/);
+ const css=html.slice(html.indexOf('/* Consistent desktop traffic sections'),html.lastIndexOf('</style>'));
+ assert.match(css,/\.vessel-detail\{border:0;background:transparent/);
+ assert.match(css,/\[data-ais-freshness="fresh"\]\{display:none\}/);
+ assert.match(css,/\[data-ais-freshness="unknown"\]\{color:/);
+ assert.match(app,/Nærmer seg havneområdet · anløp ikke bekreftet/);
 });
