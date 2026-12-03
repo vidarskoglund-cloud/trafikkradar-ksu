@@ -114,7 +114,14 @@ function eventLine(event,key,placeLabel){
  const body=document.createElement('div');
  body.className='road-event-body';
  body.textContent=detailsText(event);
- details.append(body);
+ const mapId=window.KsuLocalEventMap?.roadId(event);
+ if(mapId&&window.KsuLocalEventMap?.has('traffic',mapId)){
+  const button=document.createElement('button');
+  button.type='button';button.className='traffic-map-link';
+  button.textContent='Vis på kart';
+  button.addEventListener('click',()=>{if(!window.KsuLocalEventMap?.show('traffic',mapId))button.hidden=true;});
+  details.append(body,button);
+ }else details.append(body);
  return details;
 }
 function paint(){
