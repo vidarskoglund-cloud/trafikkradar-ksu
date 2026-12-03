@@ -809,7 +809,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=3");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=4");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -856,11 +856,24 @@ export default {
             // narrative/person details or guess a road from a broad area.
             const messages=Array.isArray(row?.messages)?row.messages:[];
             const publicText=messages.map(m=>String(m?.text||m?.message||m?.content||'')).join(' ').slice(0,900);
+            const avoidedCollision=/\b(?:hindre|unngå|avverge)\s+(?:en\s+)?kollisjon\b/i.test(publicText);
+            const dangerousOvertaking=/\b(?:farlig\s+forbikjøring|forbikjøring\b[^.!?]{0,100}\bfarlig)\b/i.test(publicText);
             const classification=/fartskontroll|trafikkontroll|laserkontroll|hastighetskontroll/i.test(publicText)
               ? 'Trafikkontroll'
-              : /trafikkulykke|kollisjon|utforkjøring/i.test(publicText)
+              : kind==='trafikk'&&(/trafikkulykke|utforkjøring/i.test(publicText)||(!avoidedCollision&&/kollisjon/i.test(publicText)))
                 ? 'Trafikkulykke'
+                : kind==='trafikk'&&dangerousOvertaking?'Farlig forbikjøring'
                 : kind==='brann'?'Brannmelding':kind==='redning'?'Redningsmelding':'Trafikkmelding';
+            // Explicit named road structures only; no inferred position along them.
+            const structures=[
+              ['Atlanterhavstunnelen',/\batlanterhavstunnel(?:en)?\b/i],
+              ['Freifjordtunnelen',/\bfreifjordtunnel(?:en)?\b/i],
+              ['Nordsundbrua',/\bnordsundbru(?:a|en)?\b/i],
+              ['Omsundbrua',/\bomsundbru(?:a|en)?\b/i],
+              ['Bergsøysundbrua',/\bbergsøysundbru(?:a|en)?\b/i],
+              ['Sørsundbrua',/\bsørsundbru(?:a|en)?\b/i]
+            ].filter(([,pattern])=>pattern.test(area+' '+publicText));
+            const landmark=classification!=='Trafikkontroll'&&structures.length===1?structures[0][0]:null;
             // Per the official feed, we only have textual area labels.
             // Never fabricate latitude/longitude from place names.
             // Extract only a public street name, never house numbers or narratives.
@@ -873,7 +886,7 @@ export default {
             const streetMatch=area.match(areaPattern)||publicText.match(streetPattern);
             const street=classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
             records.set(id, { id, category:kind, label:classification,
-              area, street, updated_at:new Date(timestamp).toISOString(), active });
+              area, street, landmark, updated_at:new Date(timestamp).toISOString(), active });
           }
           if (!body.hasMoreResults || !body.messageThreads.length) break;
         }
