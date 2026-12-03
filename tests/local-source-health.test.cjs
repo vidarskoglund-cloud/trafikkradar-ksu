@@ -158,3 +158,27 @@ test('weather summary keeps measured and forecast values separate, with gusts an
  assert.match(weather,/details\.append\(summary,\.\.\.cards\)/);
  assert.match(html,/\.weather-overview-details summary:focus-visible/);
 });
+
+test('settings open a native modal outside the map grid and preserve every existing control',()=>{
+ const dialog=html.match(/<dialog id="map-settings-panel"[^>]*>([\s\S]*?)<\/dialog>/);
+ assert.ok(dialog);
+ assert.ok(html.indexOf('</main>')<dialog.index);
+ assert.match(html,/<button type="button" class="live-settings-link" aria-haspopup="dialog" aria-controls="map-settings-panel">/);
+ for(const id of ['notify','proximity-sound','map-layer-aircraft','map-layer-vessels','map-layer-cameras','map-layer-aquaculture','map-layer-traffic','map-layer-police','map-layer-thunder','map-layer-water','photo-identify']){
+  assert.ok(dialog[1].includes('id="'+id+'"'),id);
+  assert.equal(html.split('id="'+id+'"').length,2,id+' is unique');
+ }
+ assert.equal((dialog[1].match(/<form method="dialog">/g)||[]).length,2);
+ assert.match(html,/\.map-settings-dialog::backdrop/);
+ assert.match(html,/\.map-settings-body\{[^}]*overflow-y:auto/);
+ assert.match(html,/grid-template-areas:"map stats" "map aircraft"\}/);
+ const begin=html.indexOf("  const panel=document.getElementById('map-settings-panel');");
+ const end=html.indexOf(' })();',begin);
+ assert.ok(begin>=0&&end>begin);
+ const handlers={};let opened=0,focused=0;
+ const panel={open:false,showModal(){this.open=true;opened++;},addEventListener(k,fn){handlers[k]=fn;}};
+ const trigger={addEventListener(k,fn){handlers[k]=fn;},focus(){focused++;}};
+ new Function('document',html.slice(begin,end))({getElementById:()=>panel,querySelector:()=>trigger});
+ handlers.click();handlers.click();assert.equal(opened,1);
+ handlers.close();assert.equal(focused,1);
+});
