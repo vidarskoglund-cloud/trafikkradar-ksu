@@ -88,7 +88,7 @@ function localAlerts(){
   level:a.level==='red'?0:1,category:'FAREVARSEL',severity:a.level,
   message:(a.level==='red'?'Rødt':'Oransje')+' farevarsel: '+a.title,
   detail:'MET · '+a.area+' · '+(Date.parse(a.start)>now?'Fra ':'Gjelder til ')+new Date(Date.parse(a.start)>now?a.start:a.end).toLocaleString('nb-NO',{timeZone:'Europe/Oslo',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),
-  state:Date.parse(a.start)>now?'planned':'active'
+  state:Date.parse(a.start)>now?'planned':'active',mapSource:'warning',mapId:a.id
  })):[]};
 }
 async function updateAlerts(){
