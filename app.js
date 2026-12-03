@@ -5198,9 +5198,9 @@ function trafficObjectTarget(kind,key){
  if(kind==='flight'){
   const flight=avinorFlights.find(f=>avinorFlightKey(f)===key);
   if(!flight||String(flight.status_code||'').toUpperCase()==='C'||!upcomingSchedule(flight,Date.now()))return null;
-  const aircraft=avinorLivePlane(flight);
-  if(!aircraft||aircraft.ksuFlight?._inferredKsuMatch)return null;
-  key=planeKey(aircraft);
+  const matches=planes.filter(p=>!p.signalLost&&p.ksuFlight&&!p.ksuFlight._inferredKsuMatch&&avinorFlightKey(p.ksuFlight)===key);
+  if(matches.length!==1)return null;
+  key=planeKey(matches[0]);
  }else if(kind!=='aircraft')return null;
  const object=planes.find(p=>!p.signalLost&&planeKey(p)===key);
  const marker=motionMarkers.get(key)?.marker;
