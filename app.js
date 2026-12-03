@@ -5189,6 +5189,19 @@ window.KsuPhotoCandidates=function(){
 ;(()=>{const layers={aircraft:[layer,routeLayer,trackLayer],vessels:[vesselLayer,vesselGuideLayer],thunder:[thunderLayer,weatherAlertLayer],water:[waterNoticeLayer],cameras:[harborCameraLayer],aquaculture:[aquacultureLayer],traffic:[trafficNoticeLayer],police:[policeNoticeLayer]};for(const [key,groups] of Object.entries(layers)){const input=document.getElementById('map-layer-'+key);if(!input)continue;try{input.checked=localStorage.getItem('ksu-map-layer-'+key)!=='off';}catch(e){}function apply(){for(const group of groups){if(input.checked){if(!map.hasLayer(group))group.addTo(map);}else if(map.hasLayer(group))map.removeLayer(group);}}input.addEventListener('change',()=>{apply();try{localStorage.setItem('ksu-map-layer-'+key,input.checked?'on':'off');}catch(e){}if(key==='aircraft'||key==='vessels'){if(autoMapTransition){map.stop();autoMapTransition=false;}overflightIntroUntil=0;smartMapTarget={key:'normal',rank:0};smartMapLastTrafficAt=0;smartMapLastMoveAt=0;fitMap(planes,settings());}});apply();}})();
 
 
+// Status of received snapshots, not a guarantee of complete traffic coverage.
+window.KsuTrafficHealth=()=>{
+ const now=Date.now(),mode=document.body.dataset.liveSource;
+ return {
+  aircraft:mode==='direct'&&fiRescueLastSuccess>0&&now-fiRescueLastSuccess<180000?'available':
+    mode==='render-error'?'limited':mode==='stale'?'limited':mode==='paused'?'paused':
+    !fiRescueLastAttempt?'pending':'unavailable',
+  vessels:lastSuccessfulAisAt>0&&now-lastSuccessfulAisAt<90000&&!lastAisRefreshError?'available':
+    lastSuccessfulAisAt>0&&now-lastSuccessfulAisAt<=600000?'limited':
+    !lastSuccessfulAisAt&&!lastAisRefreshError?'pending':'unavailable'
+ };
+};
+
 // Compact controls beside Leaflet's zoom buttons, also available in fullscreen.
 (function(){
  const control=L.control({position:'topleft'});
