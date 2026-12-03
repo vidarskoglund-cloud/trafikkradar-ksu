@@ -230,3 +230,10 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 - Fartøyfoto og flytypeinformasjon bak native details; AIS-tid og sentrale statusfelt beholdes. Bildelookup og identitetspolicy uendret. Værkort i sidepanelet beholder temperatur, vind og vindkast, måling/prognose skilt; øvrige mål og kilde bak detaljer, manglende data fortsatt synlig. Mobilens separate værseksjon uendret.
 - Neste to rutetider per transporttype som før; ekstra fly (inntil fire totalt) og hurtigbåt (inntil seks totalt) fra eksisterende datasett kan utvides. Ingen ekstra forespørsler. Bilde-/vær-/rutetidsdetaljer har native betjening. Enkelte detaljvalg gjelder også mobil/fullskjerm; disse må kontrolleres for regresjoner.
 - Ingen Worker-, kartprioritet-, API-intervall- eller kostnadsendring. Avventer CI, Pages og faktisk PC-visning. Rollback: revert fase-PR.
+
+### 03.12.2026 – mobiltilpasning etter godkjent PC-oversikt
+
+- PC-hovedvisning og justert kameramarkør i Vågen visuelt godkjent av bruker. Kartposisjon er omtrentlig, ikke et verifisert kamerastativ. PR #118 er slått sammen.
+- PR #119: av/på for nettleservarsler, uavhengig av nærhetslyd. Begge CI-jobber godkjent, merge 242f60d. Reell push-avmelding og påmelding i nettleser gjenstår å verifisere.
+- Ny mobilvisning på samme URL, vanlig nettleser under 900 px. Kart med flystatus øverst, snarveier Kart/Hendelser/Fly/Sjø/Vær, to ordinære hendelser som utgangspunkt (alle høyprioriterte beholdes), samme aktive objekt og rutetidsgrupper som PC, kompakt vær, stor innstillingsdialog. Skjul duplikate rutetids-/værpaneler, behold utvidede vei- og politidata via innstillinger. Fullskjermmodus og installert app har fortsatt tidligere egne oppsett.
+- Ingen endringer i Worker, kilder, kartprioritet eller oppdateringsintervall. Avventer CI og faktisk mobiltest (stående/liggende, berøring, snarveier, fullskjerm, varsler og dialog). PC-regresjon må kontrolleres. Rollback: revert fase-PR.

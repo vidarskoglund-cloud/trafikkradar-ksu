@@ -4136,7 +4136,7 @@ function renderAvinor(){
     '<div class="schedule-empty">Ingen kommende flyvninger i mottatt rutetabell.</div>')+sourceNote;
   // Two relevant flights in the PC sidebar, also in ordinary browser mode.
   // The separate mobile schedule retains its full list.
-  const desktopSidebar=window.matchMedia('(min-width:900px)').matches;
+  const desktopSidebar=window.matchMedia('(min-width:900px), (max-width:899px) and (display-mode:browser)').matches&&!window.document?.body?.classList.contains('radar-immersive');
   const sideRows=desktopSidebar?nextAvinorPair(rows):rows.slice(0,4);
   if(side){
     const expanded=Boolean(side.querySelector?.('.schedule-more')?.open);
