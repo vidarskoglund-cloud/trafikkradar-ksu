@@ -49,3 +49,15 @@ test('photos and secondary information are accessible but collapsed by default',
  assert.match(app,/<details class="type-info aircraft-type-disclosure live-technical-details"><summary>Flytype og bilde/);
  assert.match(app,/Flere flytider/);
 });
+
+test('AIS freshness warns for old, missing and implausibly future observations',()=>{
+ const a=app.indexOf('function vesselPositionStatus('),b=app.indexOf('let lastTypeCardIdentity=',a);
+ assert.ok(a>=0&&b>a);
+ const status=new Function('formatAisTime',app.slice(a,b)+';return vesselPositionStatus')(x=>x);
+ const now=Date.parse('2026-12-03T13:20:00Z');
+ assert.equal(status('2026-12-03 13:19:00',now).state,'fresh');
+ assert.deepEqual(status('2026-12-03T13:17:00Z',now),{state:'old',text:'AIS-posisjon · 3 min gammel'});
+ assert.equal(status(null,now).state,'unknown');
+ assert.equal(status('2026-12-03T13:25:00Z',now).state,'unknown');
+ assert.match(app,/aisNode\.dataset\.aisFreshness=status\.state/);
+});
