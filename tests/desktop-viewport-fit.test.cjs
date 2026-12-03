@@ -59,7 +59,7 @@ test('current grouped schedules, weather and road sections retain their data con
   const tag=new RegExp('<section class="([^"]*\\b'+klass+'\\b[^"]*)"([^>]*)>([\\s\\S]*?)<\\/section>');
   const match=html.match(tag);
   assert.ok(match,klass+' is a section');
-  assert.match(match[3],/<h3>/,klass+' has a heading');
+  assert.match(match[3],/<h3(?:\s[^>]*)?>/,klass+' has a heading');
   assert.ok(match[3].includes('id="'+child+'"'),klass+' retains data container');
  }
  assert.match(html,/<details class="live-source-health-details"><summary id="local-source-summary">Datakilder og tilgjengelighet/);
