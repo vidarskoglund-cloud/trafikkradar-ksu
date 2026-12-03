@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
-const start=app.indexOf('function renderTrafficNotices(){');
+const start=app.indexOf('function roadEventId(e){');
 const end=app.indexOf('window.KsuTrafficMap=',start);
 assert.ok(start>=0&&end>start);
 function render({mobile,zoom,events,inside=()=>true}){
@@ -13,7 +13,7 @@ function render({mobile,zoom,events,inside=()=>true}){
  const window={matchMedia:()=>({matches:mobile})};
  const L={divIcon:props=>props,marker:(point)=>({bindPopup(){return this},addTo(){markers.push(point)}})};
  const ctx=vm.createContext({window,map,L,trafficNoticeLayer,currentTrafficNotices:events,
-  Number,String,trafficKind:()=> 'work',safeTrafficText:x=>x,formatDatexDate:x=>x});
+  Number,String,trafficKind:()=> 'work',localEventIcon:()=>({}),safeTrafficText:x=>x,formatDatexDate:x=>x});
  vm.runInContext(app.slice(start,end),ctx);
  ctx.renderTrafficNotices();return markers;
 }
@@ -35,4 +35,9 @@ test('road overlay never changes map zoom or automatically moves the camera',()=
  const s=app.slice(start,end);
  assert.doesNotMatch(s,/setView\(|flyTo\(|fitBounds\(|setZoom\(/);
  assert.match(app,/map\.on\('zoomend moveend',renderTrafficNotices\)/);
+});
+
+test('expired notices are not rendered',()=>{
+ const expired={...event,end:new Date(Date.now()-1000).toISOString()};
+ assert.equal(render({mobile:true,zoom:10,events:[expired]}).length,0);
 });
