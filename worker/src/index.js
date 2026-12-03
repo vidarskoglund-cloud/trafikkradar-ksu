@@ -53,13 +53,23 @@ function publicPoliceContext(messages,kind){
  };
  const entryTime=m=>Date.parse(m?.updatedOn||m?.createdOn||m?.publishedOn||'');
  const found=new Set();
+ const reportTimes=[];
+ const boardLabel='Funn av mulig surfebrett i fjæra';
+ const boardReport=/^(?:det er funnet|politiet har fått melding om funn av) (?:et )?surfebrett(?: eller lignende)? i fj(?:ø|æ)ra(?: (?:nedenfor|ved|langs|på) [\p{L}\p{N} /,-]{1,120})?$/iu;
  for(const m of messages.slice(0,30))for(const clause of clauses(m)){
+  if(kind==='redning'&&boardReport.test(clause)){
+   found.add(boardLabel);reportTimes.push(entryTime(m));continue;
+  }
   if(!report.test(clause))continue;
   const event=clause.replace(report,'');
   for(const [pattern,label] of categories[kind]||[])if(pattern.test(event))found.add(label);
  }
  const result={};
- if(found.size===1)result.event_context=[...found][0];
+ if(found.size===1){
+  result.event_context=[...found][0];
+  if(result.event_context===boardLabel&&reportTimes.length&&reportTimes.every(Number.isFinite))
+   result.event_context_at=new Date(Math.min(...reportTimes)).toISOString();
+ }
  const entries=messages.slice(0,30).map(m=>({m,time:entryTime(m)}));
  if(entries.length&&messages.length<=30&&entries.every(x=>Number.isFinite(x.time))){
   const latestTime=Math.max(...entries.map(x=>x.time));
@@ -67,6 +77,7 @@ function publicPoliceContext(messages,kind){
   if(newest.length===1){
    const facts=new Set();
    for(const clause of clauses(newest[0].m))for(const [pattern,label] of outcomes)if(pattern.test(clause))facts.add(label);
+   if(result.event_context===boardLabel&&clauses(newest[0].m).some(c=>/^(?:eier|eieren) av (?:brettet|surfebrettet) er kontaktet(?: nå)?$/i.test(c)))facts.add('Eieren av brettet er kontaktet');
    if(facts.size===1){
     result.latest_context=[...facts][0];
     result.latest_context_at=new Date(latestTime).toISOString();
@@ -890,7 +901,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=6");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=7");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -966,7 +977,7 @@ export default {
             const areaPattern=new RegExp('^(?:Kristiansund\\s*[,–-]\\s*)?([\\p{L} -]{2,65}'+suffix+')$','iu');
             const streetMatch=area.match(areaPattern)||publicText.match(streetPattern);
             const street=classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
-            records.set(id, { id, category:kind, label:classification,
+            records.set(id, { id, category:kind, label:classification==='Redningsmelding'&&category.trim()==='sjø'?'Sjømelding':classification,
               area, street, landmark, updated_at:new Date(timestamp).toISOString(), active,
               ...(classification!=='Trafikkontroll'?publicPoliceContext(messages,kind):{}) });
           }
