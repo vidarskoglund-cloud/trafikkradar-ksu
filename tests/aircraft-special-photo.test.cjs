@@ -45,10 +45,12 @@ test('military and rescue classification requires evidence; GLF5 is not automati
  assert.equal(classify({type:'S92',operator:'Air ambulance',flight:'HEL1'})?.id,'ambulance');
  assert.equal(classify({type:'B738',flight:'POL12'})?.id,'police');
 });
-test('confirmed KSU approaches remain ahead of special traffic and priority is only local',()=>{
+test('aircraft eligibility remains separate from the higher response-service priority tier',()=>{
  assert.match(priority,/if\(role&&d<=50\)rank=Math.max\(rank,role.rank\)/);
  assert.match(app,/if\(!rank\|\|d>50/);
  assert.match(app,/rankAircraftMapFocus\(/);
+ assert.match(priority,/return isPriorityResponseRole\(role\)\?20:3/);
+ assert.match(app,/const passing=!priorityResponse/);
  assert.match(priority,/if\(finalApproach\)rank=5\.5/);
  assert.match(priority,/if\(arrival&&d<=100/);
  assert.match(html,/data-special-role/);

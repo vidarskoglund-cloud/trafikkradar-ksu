@@ -15,3 +15,12 @@ function rankAircraftMapFocus({groundLike,stationary,finalApproach,arrival,appro
     if(role&&d<=50)rank=Math.max(rank,role.rank);
   return rank;
 }
+
+// Operational priority is separate from aircraft eligibility and zoom.
+// Ordinary aircraft, helicopters and vessels receive the same base rank.
+function isPriorityResponseRole(role){
+  return ['rescue','police','ambulance'].includes(role?.id);
+}
+function trafficFocusRank(role){
+  return isPriorityResponseRole(role)?20:3;
+}
