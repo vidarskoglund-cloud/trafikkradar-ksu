@@ -119,9 +119,10 @@ function eventLine(event,key,placeLabel){
   const button=document.createElement('button');
   button.type='button';button.className='traffic-map-link';
   button.textContent='Vis på kart';
-  button.addEventListener('click',()=>{if(!window.KsuLocalEventMap?.show('traffic',mapId))button.hidden=true;});
-  details.append(body,button);
- }else details.append(body);
+  button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(!window.KsuLocalEventMap?.show('traffic',mapId))button.hidden=true;});
+  summary.append(button);
+ }
+ details.append(body);
  return details;
 }
 function paint(){
