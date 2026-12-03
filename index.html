@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="Kristiansund Live">
 <meta name="application-name" content="Kristiansund Live">
 <meta name="description" content="Kristiansund Live – trafikk, vær og hendelser i Kristiansund og omegn">
-<link rel="icon" href="trafikkradar-icon.svg?v=1" type="image/svg+xml">
-<link rel="manifest" href="manifest.webmanifest?v=4">
+<link rel="icon" href="trafikkradar-icon.svg?v=2" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest?v=5">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <title>Kristiansund Live</title>
 <style>
@@ -1938,6 +1938,24 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body.radar-immersive .nearest-panel .vessel-detail-fields span{padding:4px 6px!important;}
 }
 
+
+/* Shared local-event symbols: category, status and accessible text in popup. */
+.local-event-pin-wrap{background:transparent;border:0}
+.local-event-pin{box-sizing:border-box;display:grid;place-items:center;width:30px;height:30px;border:2px solid #fff;border-radius:50%;box-shadow:0 2px 6px #0008;color:#fff;background:#256b9b;font:800 18px/1 system-ui,sans-serif}
+.local-event-pin-road{background:#e5b53f;color:#182330}
+.local-event-pin-closed,.local-event-pin-police{background:#bd303d}
+.local-event-pin-fire{background:#b85b10}
+.local-event-pin-rescue,.local-event-pin-info{background:#176e9b}
+.local-event-pin-ended{background:#697481}
+.local-event-pin-water{background:#1268a5}
+.live-brand-heading{display:flex;align-items:center;gap:8px}
+.live-brand-heading img{width:32px;height:32px;flex:0 0 auto}
+.live-brand-heading h1{min-width:0}
+.live-event-row[data-kind="FAREVARSEL"] .live-event-dot{background:#f19c61}
+.live-event-row[data-severity="red"] .live-event-dot{background:#ef4444}
+.live-source-note{font-size:11px;line-height:1.4;color:#a9c2d5;margin-top:6px}
+@media(max-width:899px){.live-brand-heading img{width:27px;height:27px}}
+
 /* Kristiansund Live – map-first overview. Scoped to ordinary browsing;
    the existing immersive and installed fullscreen layouts are retained. */
 .live-settings-link{display:none}
@@ -2017,7 +2035,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 </style>
 </head>
 <body>
-<header><div><h1>Kristiansund Live</h1><div class="muted">Trafikk, vær og hendelser i Kristiansund og omegn</div></div><div id="traffic-headline" class="traffic-headline" aria-label="Aktuelle lokale hendelser"><div class="traffic-headline-content"><div id="traffic-headline-tag" class="traffic-headline-tag">OVERSIKT</div><div id="traffic-headline-title" class="traffic-headline-title">Lokaloversikten oppdateres automatisk</div><div id="traffic-headline-note" class="traffic-headline-note">Trafikk, vær og lokale meldinger</div></div></div><div class="live-header-actions" style="text-align:right"><a class="live-settings-link" href="#map-settings-panel" aria-label="Åpne kartlag og innstillinger">⚙ Innstillinger</a><div id="status" class="muted">Starter…</div><div id="adsb-source-label" class="muted" style="font-size:10px;max-width:350px;margin-top:3px">Flydata: kontrollerer kilder…</div></div></header>
+<header><div><div class="live-brand-heading"><img src="trafikkradar-icon.svg?v=2" alt="" width="32" height="32"><h1>Kristiansund Live</h1></div><div class="muted">Trafikk, vær og hendelser i Kristiansund og omegn</div></div><div id="traffic-headline" class="traffic-headline" aria-label="Aktuelle lokale hendelser"><div class="traffic-headline-content"><div id="traffic-headline-tag" class="traffic-headline-tag">OVERSIKT</div><div id="traffic-headline-title" class="traffic-headline-title">Lokaloversikten oppdateres automatisk</div><div id="traffic-headline-note" class="traffic-headline-note">Trafikk, vær og lokale meldinger</div></div></div><div class="live-header-actions" style="text-align:right"><a class="live-settings-link" href="#map-settings-panel" aria-label="Åpne kartlag og innstillinger">⚙ Innstillinger</a><div id="status" class="muted">Starter…</div><div id="adsb-source-label" class="muted" style="font-size:10px;max-width:350px;margin-top:3px">Flydata: kontrollerer kilder…</div></div></header>
 <main>
 
 
@@ -2134,7 +2152,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261203-police-landmarks"></script>
+<script src="app.js?v=20261203-event-pins"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=6"></script>
