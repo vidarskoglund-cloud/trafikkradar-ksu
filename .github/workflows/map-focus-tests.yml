@@ -37,43 +37,63 @@ jobs:
           node --check weather.js
           node --check worker/src/index.js
       - name: New map focus regression tests
+        if: ${{ !cancelled() }}
         run: node --test tests/map-focus.test.cjs
       - name: Image identification and cache tests
+        if: ${{ !cancelled() }}
         run: node --test tests/photos.test.cjs
       - name: Vessel AIS map popup photograph tests
+        if: ${{ !cancelled() }}
         run: node --test tests/vessel-popup-photos.test.cjs
       - name: Vessel panel rendering and selection tests
+        if: ${{ !cancelled() }}
         run: node --test tests/vessel-panel.test.cjs
       - name: Flight status and conditional map button tests
+        if: ${{ !cancelled() }}
         run: node --test tests/flight-status-button.test.cjs
       - name: Free 25 NM route pilot and cost safety tests
+        if: ${{ !cancelled() }}
         run: node --test tests/route25-pilot.test.cjs
       - name: Admin data sources and priority flow tests
+        if: ${{ !cancelled() }}
         run: node --test tests/admin-source-flow.test.cjs
       - name: Vessel movement and budget copy tests
+        if: ${{ !cancelled() }}
         run: node --test tests/vessel-context-budget-copy.test.cjs
       - name: Wikidata vessel facts and identity tests
+        if: ${{ !cancelled() }}
         run: node --test tests/vessel-wikidata.test.cjs
       - name: Desktop compact status layout tests
+        if: ${{ !cancelled() }}
         run: node --test tests/compact-desktop-stats.test.cjs
       - name: Desktop viewport fit tests
+        if: ${{ !cancelled() }}
         run: node --test tests/desktop-viewport-fit.test.cjs
       - name: Avinor next flights labels and timing tests
+        if: ${{ !cancelled() }}
         run: node --test tests/avinor-schedule-clarity.test.cjs
       - name: Focused aircraft auto-fit tests
+        if: ${{ !cancelled() }}
         run: node --test tests/focused-aircraft-auto-map.test.cjs
       - name: Header actual map focus tests
+        if: ${{ !cancelled() }}
         run: node --test tests/header-map-focus.test.cjs
       - name: Aircraft route card copy tests
+        if: ${{ !cancelled() }}
         run: node --test tests/aircraft-route-card-copy.test.cjs
       - name: Kristiansund speedboat departures and arrivals tests
+        if: ${{ !cancelled() }}
         run: node --test tests/speedboat-schedule.test.cjs
       - name: Specialized aircraft classification and type photo tests
+        if: ${{ !cancelled() }}
         run: node --test tests/aircraft-special-photo.test.cjs
       - name: Road, AIS vessel motion and free pilot tests
+        if: ${{ !cancelled() }}
         run: node --test tests/traffic-three-features.test.cjs
       - name: Kvernberget measured weather and forecast tests
+        if: ${{ !cancelled() }}
         run: node --test tests/kvernberget-weather.test.cjs
       - name: Existing motion regression tests (known baseline failures)
+        if: ${{ !cancelled() }}
         continue-on-error: true
         run: node --test tests/motion.test.cjs
