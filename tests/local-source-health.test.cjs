@@ -29,7 +29,8 @@ test('source list distinguishes partial results and unavailable data without inf
  const render=new Function('document','window','waterCheckedAt',headline.slice(a,b)+';return renderSourceHealth')(doc,win,Date.now());
  render({available:true,partial:true},{complete:false},{available:true},{lightning:false,warnings:true});
  const states=Object.fromEntries(root.children.map(r=>[r.children[0].textContent,r.children[1].dataset.state]));
- assert.equal(root.children.length,12);
+ assert.equal(root.children.length,13);
+ assert.equal(states['Strøm · Mellom'],'not-connected');
  assert.equal(states['Flytider · Avinor'],'pending');
  assert.equal(states['Hurtigbåt · Entur'],'pending');
  assert.equal(states['Politiloggen'],'limited');
@@ -52,16 +53,22 @@ test('traffic status differentiates available, stale and render errors',()=>{
  doc.body.dataset.liveSource='stale';assert.equal(win.KsuTrafficHealth().aircraft,'limited');
 });
 
-test('reported boil-water advice and red warnings recur without excluding ordinary headlines',()=>{
+test('priority safety events recur without excluding ordinary headlines',()=>{
  const a=headline.indexOf('function chooseHeadline('),b=headline.indexOf('function cycle()',a);
  assert.ok(a>=0&&b>a);
- const choose=new Function(headline.slice(a,b)+';return chooseHeadline')();
- const water={priorityWater:true,message:'Kokeanbefaling'},red={severity:'red'},road={category:'VEGARBEID'},fly={category:'FLY'};
+ const p=headline.indexOf('function headlinePriority('),q=headline.indexOf('function collect()',p);
+ const choose=new Function(headline.slice(p,q)+headline.slice(a,b)+';return chooseHeadline')();
+ const water={priorityWater:true,message:'Kokeanbefaling'},red={category:'FAREVARSEL',severity:'red'},road={category:'VEGARBEID',level:3},fly={category:'FLY',level:3};
  const items=[red,water,road,fly];
- assert.deepEqual([0,1,2,3,4,5,6,7].map(i=>choose(items,i*12000)),[red,road,water,fly,red,road,water,fly]);
+ assert.deepEqual([0,1,2,3,4,5,6,7].map(i=>choose(items,i*12000)),[red,water,red,road,water,red,water,fly]);
  assert.equal(choose([road,fly],12000),fly);
  assert.equal(choose([water],12000),water);
- assert.match(headline,/priorityWater:n\.incident_status==='boil_advisory_reported'/);
+ assert.match(headline,/priorityWater:!\['boil_advisory_lifted_reported','supply_restored_reported'\]\.includes/);
+ const urgent=[{priorityResponse:true},{category:'POLITILOGGEN',state:'active'},{category:'LYN OG TORDEN'},{priorityPower:true}];
+ assert.equal(choose([...urgent,road],0),urgent[0]);
+ assert.equal(choose([...urgent,road],12000),urgent[1]);
+ assert.equal(choose([...urgent,road],24000),urgent[2]);
+ assert.equal(choose([...urgent,road],48000),urgent[3]);
  assert.match(headline,/show\(chooseHeadline\(items,now\)\)/);
 });
 test('footer sources are accessible in a native disclosure and map attribution stays visible',()=>{
