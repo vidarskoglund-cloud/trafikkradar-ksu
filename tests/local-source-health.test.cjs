@@ -84,7 +84,7 @@ test('footer sources are accessible in a native disclosure and map attribution s
  assert.match(html,/\.live-footer-sources summary:focus-visible/);
 });
 test('desktop compact overview preserves readable event and weather contents',()=>{
- const a=html.indexOf('/* Phase 13:'),b=html.indexOf('</style>',a);
+ const a=html.indexOf('/* Phase 13:'),b=html.indexOf('/* Phase 15:',a);
  assert.ok(a>=0&&b>a);
  const css=html.slice(a,b);
  assert.match(css,/@media\(min-width:900px\) and \(display-mode:browser\)/);
@@ -110,7 +110,7 @@ test('compact overview never hides a priority safety event and supports expansio
  assert.match(html,/<summary id="local-source-summary">/);
 });
 test('one-screen desktop layout keeps expandable weather and prioritized object visible',()=>{
- const a=html.indexOf('/* Phase 15:'),b=html.indexOf('</style>',a);
+ const a=html.indexOf('/* Phase 15:'),b=html.indexOf('/* Phase 15 follow-up:',a);
  assert.ok(a>=0&&b>a);
  const css=html.slice(a,b);
  assert.match(css,/#immersive-sheet-content\{order:-3\}/);
@@ -262,7 +262,8 @@ test('automatic aircraft details stop at 50 NM while explicit manual selection r
  assert.match(app,/const shown=chooseAircraftDetail\(/);
 });
 test('header diagnostics and tracking status occupy separate bounded rows',()=>{
- const css=html.slice(html.indexOf('/* Keep settings, source warning and tracking status'),html.indexOf('</style>'));
+ const a=html.indexOf('/* Keep settings, source warning and tracking status');
+ const css=html.slice(a,html.indexOf('</style>',a));
  assert.match(css,/grid-template-rows:auto auto/);
  assert.match(css,/\.source-warning-wrap\{grid-column:1;grid-row:1/);
  assert.match(css,/#status\{grid-column:1\/-1;grid-row:2/);
