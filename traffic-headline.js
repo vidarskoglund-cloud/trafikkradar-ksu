@@ -61,6 +61,32 @@ const localMore=document.getElementById('local-events-more');
 const localSourceStatus=document.getElementById('local-source-status');
 let localListKey='',showAllLocal=false;
 localMore?.addEventListener('click',()=>{showAllLocal=!showAllLocal;renderLocalEvents();});
+let sourceRenderKey='';
+function renderSourceHealth(police,road,alerts,thunder){
+ const root=document.getElementById('live-source-health');if(!root)return;
+ const traffic=window.KsuTrafficHealth?.()||{},weather=window.KsuWeather?.weatherHealth?.()||{};
+ const rows=[
+  ['Fly',traffic.aircraft||'pending'],
+  ['Fartøy · AIS',traffic.vessels||'pending'],
+  ['Politiloggen',police?.available?police.partial?'limited':'available':'unavailable'],
+  ['Veitrafikk · DATEX',road&&!road.stale?road.complete?'available':'limited':'unavailable'],
+  ['Vannmeldinger',waterCheckedAt>0&&Date.now()-waterCheckedAt<=600000?'available':'unavailable'],
+  ['Værprognose · MET',weather.forecast||'pending'],
+  ['Målinger · Kvernberget',weather.observation||'pending'],
+  ['Røde/oransje farevarsler',alerts?.available?'available':'unavailable'],
+  ['Lynobservasjoner',thunder?.lightning?'available':'unavailable'],
+  ['Tordenvarsler',thunder?.warnings?'available':'unavailable']
+ ];
+ const key=JSON.stringify(rows);if(key===sourceRenderKey)return;sourceRenderKey=key;
+ root.replaceChildren();
+ const labels={available:'Data mottatt',limited:'Begrenset',unavailable:'Ikke bekreftet',pending:'Kontrollerer',paused:'Pauset'};
+ for(const [name,state] of rows){
+  const row=document.createElement('div');row.className='live-source-row';
+  const label=document.createElement('span');label.textContent=name;
+  const value=document.createElement('span');value.className='live-source-state';value.dataset.state=state;value.textContent=labels[state]||labels.unavailable;
+  row.append(label,value);root.append(row);
+ }
+}
 function renderLocalEvents(){
  if(!localList)return;
  const police=window.KsuPoliceStatus?.localEvents?.();
@@ -69,6 +95,7 @@ function renderLocalEvents(){
  const weather=(Array.isArray(live)?live:[]).filter(x=>x.category==='LYN OG TORDEN');
  const alerts=window.KsuWeather?.localAlerts?.();
  const thunder=window.KsuThunderStatus?.();
+ renderSourceHealth(police,road,alerts,thunder);
  const items=[...(alerts?.items||[]),...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather].sort((a,b)=>a.level-b.level);
  const unavailable=[!police?.available?'Politiloggen':null,(!road||road.stale)?'Veitrafikk':null,Date.now()-waterCheckedAt>600000?'Vannmeldinger':null,!alerts?.available?'MET farevarsler':null,!thunder?.lightning?'Lynobservasjoner':null].filter(Boolean);
  const limited=[road&&!road.complete?'Veitrafikk':null,police?.available&&police.partial?'Politiloggen':null].filter(Boolean);
