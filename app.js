@@ -405,6 +405,23 @@ async function resolvePoliceStreet(street){
  policeStreetCache.set(street,task);
  const result=await task;if(!result)policeStreetCache.delete(street);return result;
 }
+const policeLandmarkCache=new Map();
+async function resolvePoliceLandmark(name){
+ if(policeLandmarkCache.has(name))return policeLandmarkCache.get(name);
+ const task=(async()=>{try{
+  const q=new URLSearchParams({sok:name,fnr:'15',fuzzy:'false',utkoordsys:'4258',treffPerSide:'50'});
+  const response=await fetch('https://api.kartverket.no/stedsnavn/v1/navn?'+q,{signal:AbortSignal.timeout(8000)});
+  if(!response.ok)return null;
+  const data=await response.json();
+  const matches=(data.navn||[]).filter(x=>String(x.skrivemåte||'').toLowerCase()===name.toLowerCase()&&/tunnel|bru|bro/i.test(x.navneobjekttype||'')&&Number.isFinite(x.representasjonspunkt?.nord)&&Number.isFinite(x.representasjonspunkt?.øst)&&Number(x.representasjonspunkt?.koordsys||4258)===4258&&cityFocusDistanceNm(x.representasjonspunkt.nord,x.representasjonspunkt.øst)<=LOCAL_FOCUS_NM);
+  const unique=new Map(matches.map(x=>[x.stedsnummer,x]));
+  if(unique.size!==1)return null;
+  const p=[...unique.values()][0].representasjonspunkt;
+  return {name,lat:p.nord,lon:p.øst,landmark:true};
+ }catch(_){return null;}})();
+ policeLandmarkCache.set(name,task);
+ const result=await task;if(!result)policeLandmarkCache.delete(name);return result;
+}
 let policeResolved=[],policeGeneration=0;
 function renderPoliceAreaNotices(){
  policeNoticeLayer.clearLayers();
@@ -417,7 +434,7 @@ function renderPoliceAreaNotices(){
  const time=new Date(item.updated_at).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'});
  const id=String(item.id||'');
  const url=/^[a-zA-Z0-9_-]{4,70}$/.test(id)?'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(id):'https://www.politiet.no/politiloggen';
- const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><div>'+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div><small>Omtrentlig plassering, ikke eksakt hendelsessted.</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
+ const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><div>'+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div><small>'+(area.landmark?'Markering av navngitt tunnel/bru (Kartverket), ikke hendelsens eksakte posisjon.':'Omtrentlig plassering, ikke eksakt hendelsessted.')+'</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
  L.circleMarker([area.lat,area.lon],{pane:'policeNoticePane',radius:9,color,weight:3,fillColor:color,fillOpacity:0.65}).bindPopup(popup).addTo(policeNoticeLayer);
  }
 }
@@ -436,7 +453,7 @@ window.KsuPoliceMap={async update(items){
  const generation=++policeGeneration;
  const eligible=(Array.isArray(items)?items:[]).filter(i=>!/kontroll/i.test(i.label||'')&&['trafikk','brann','redning'].includes(i.category)&&Date.now()-Date.parse(i.updated_at)<(i.active?6:3)*3600000).slice(0,8);
  const resolved=await Promise.all(eligible.map(async item=>{
- const area=(item.street?await resolvePoliceStreet(item.street):null)||KNOWN_POLICE_AREAS.find(x=>x.pattern.test(String(item.area||'').trim()));
+ const area=(item.landmark?await resolvePoliceLandmark(item.landmark):null)||(item.street?await resolvePoliceStreet(item.street):null)||KNOWN_POLICE_AREAS.find(x=>x.pattern.test(String(item.area||'').trim()));
  return area?{item,area}:null;
  }));
  if(generation!==policeGeneration)return;
