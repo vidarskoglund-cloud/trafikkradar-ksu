@@ -30,10 +30,10 @@ test('airport position remains preferred; city estimates always visibly labelled
  assert.match(app,/const exact=airportCoords\(airport\)/);
  assert.match(app,/if\(exact\)return \{point:exact,approximate:false/);
  assert.match(app,/Omtrentlig byområde:/);
- assert.match(app,/if\(!fromResult\|\|!toResult\)return/);
+ assert.match(app,/if\(!fromResult\|\|!toResult\|\|!mapTrafficLayerEnabled\('aircraft'\)\)return/);
  assert.match(app,/overflightIntroPending\.add\(key\)/);
  assert.match(html,/route-city-fallback\.js\?v=1/);
- assert.ok(html.indexOf('route-city-fallback.js?v=1')<html.search(/app\.js\?v=\d+/));
+ assert.ok(html.indexOf('route-city-fallback.js?v=1')<html.search(/src="app\.js\?v=[^"]+"/));
  assert.match(worker,/country_code: ap\.country_code \|\| ap\.country_iso_code \|\|/);
 });
 test('geocoding is free, cacheable and respects map manual override',()=>{
