@@ -8,9 +8,13 @@ function format(value,unit,digits=0){
  const n=Number(value);
  return value===null||value===undefined||!Number.isFinite(n)?'–':n.toFixed(digits)+unit;
 }
+function forecastFresh(forecast,now=Date.now()){
+ const t=Date.parse(forecast?.valid_at||'');
+ return Number.isFinite(t)&&Math.abs(now-t)<=3*60*60*1000;
+}
 function timeLabel(time){
  const timestamp=Date.parse(time||'');
- return Number.isFinite(timestamp)?new Date(timestamp).toLocaleTimeString('no-NO',{hour:'2-digit',minute:'2-digit'}):'ukjent';
+ return Number.isFinite(timestamp)?new Date(timestamp).toLocaleTimeString('nb-NO',{timeZone:'Europe/Oslo',hour:'2-digit',minute:'2-digit'}):'ukjent';
 }
 function observedFresh(obs,now=Date.now()){
  const t=Date.parse(obs?.observed_at||'');
@@ -22,11 +26,11 @@ function item(name,value){
  const strong=document.createElement('b');strong.textContent=value;
  div.append(label,strong);return div;
 }
-function block(title,rows,note,link){
- const section=document.createElement('div');section.className='weather-block';
+function block(title,rows,note,link,kind){
+ const section=document.createElement('div');section.className='weather-block';section.dataset.kind=kind||'other';
  const heading=document.createElement('strong');heading.textContent=title;section.append(heading);
  const metrics=document.createElement('div');metrics.className='weather-metrics';
- rows.forEach(row=>metrics.append(item(row[0],row[1])));
+ rows.forEach((row,index)=>{const cell=item(row[0],row[1]);if(index<2)cell.className='weather-primary';metrics.append(cell);});
  section.append(metrics);
  const small=document.createElement('div');small.className='weather-note';small.textContent=note;
  if(link){
@@ -34,6 +38,12 @@ function block(title,rows,note,link){
   a.textContent=link.label;small.append(' · ',a);
  }
  section.append(small);return section;
+}
+let weatherSnapshot=null,weatherCheckedAt=0,weatherAttempted=false,weatherRenderKey='';
+function weatherHealth(now=Date.now()){
+ const pending=!weatherAttempted;
+ const fresh=weatherCheckedAt>0&&now-weatherCheckedAt<25*60*1000;
+ return {observation:pending?'pending':fresh&&observedFresh(weatherSnapshot?.observation,now)?'available':'unavailable',forecast:pending?'pending':fresh&&forecastFresh(weatherSnapshot?.forecast,now)?'available':'unavailable'};
 }
 function paint(data){
  for(const id of ['weather-side','weather-regular']){
@@ -49,24 +59,30 @@ function paint(data){
     ['Sikt',format(observation.visibility_m,' m')],
     ['Lufttrykk',format(observation.pressure_hpa,' hPa')]
    ],'METAR kl. '+timeLabel(observation.observed_at)+' · Aviation Weather Center',
-   {url:'https://aviationweather.gov/',label:'Kilde'}));
+   {url:'https://aviationweather.gov/',label:'Kilde'},'observation'));
   }else{
-   root.append(block('Målinger · Kvernberget',[], 'Ingen fersk METAR (maks 2 timer) · målinger ikke tilgjengelige'));
+   root.append(block('Målinger · Kvernberget',[], 'Ingen fersk METAR (maks 2 timer) · målinger ikke tilgjengelige',null,'observation'));
   }
   const forecast=data?.forecast;
-  const valid=Date.parse(forecast?.valid_at||'');
-  if(forecast&&Number.isFinite(valid)&&Math.abs(Date.now()-valid)<=3*60*60*1000){
+  if(forecastFresh(forecast)){
    root.append(block('Prognose · Kristiansund sentrum',[
     ['Temperatur',format(forecast.temperature_c,' °C',1)],
     ['Vind',format(forecast.wind_mps,' m/s',1)],
     ['Vindkast',format(forecast.gust_mps,' m/s',1)],
     ['Nedbør neste time',format(forecast.precipitation_next_hour_mm,' mm',1)]
    ],'Modellberegnet for kl. '+timeLabel(forecast.valid_at)+' · MET Norway',
-   {url:'https://www.yr.no/',label:'Yr'}));
+   {url:'https://www.yr.no/',label:'Yr'},'forecast'));
   }else{
-   root.append(block('Prognose · Kristiansund sentrum',[], 'Værprognose er ikke tilgjengelig akkurat nå'));
+   root.append(block('Prognose · Kristiansund sentrum',[], 'Værprognose er ikke tilgjengelig akkurat nå',null,'forecast'));
   }
  }
+}
+function renderWeatherSnapshot(){
+ const health=weatherHealth();
+ const key=JSON.stringify([health,weatherSnapshot]);
+ if(key===weatherRenderKey)return;
+ weatherRenderKey=key;
+ paint({observation:health.observation==='available'?weatherSnapshot.observation:null,forecast:health.forecast==='available'?weatherSnapshot.forecast:null});
 }
 async function update(){
  try{
@@ -74,10 +90,10 @@ async function update(){
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
   if(!data||typeof data!=='object')throw new Error('Invalid weather');
-  paint(data);
+  weatherSnapshot=data;weatherCheckedAt=Date.now();weatherAttempted=true;renderWeatherSnapshot();
  }catch(error){
   // The Worker route may not yet be deployed. Never invent current readings.
-  paint(null);
+  weatherSnapshot=null;weatherCheckedAt=0;weatherAttempted=true;renderWeatherSnapshot();
  }
 }
 let alertSnapshot=[],alertCheckedAt=0;
@@ -112,7 +128,8 @@ async function updateAlerts(){
 }
 setTimeout(updateAlerts,1500);
 setInterval(updateAlerts,POLL_MS);
-window.KsuWeather={paint,observedFresh,update,localAlerts,mapAlerts};
+window.KsuWeather={paint,observedFresh,forecastFresh,update,localAlerts,mapAlerts,weatherHealth};
+setInterval(renderWeatherSnapshot,60000);
 update();
 setInterval(update,POLL_MS);
 })();
