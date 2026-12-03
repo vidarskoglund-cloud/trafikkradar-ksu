@@ -29,7 +29,7 @@ function showGuide(){
  if(standalone())return;
  if(!settings.open)settings.showModal();
  guide.textContent=ios
-  ?'Åpne siden i Safari. Trykk Del (eventuelt via sidemenyen), velg Legg til på Hjem-skjerm, aktiver Åpne som nettapp og trykk Legg til. Hvis valget mangler, se Rediger handlinger i Del-menyen.'
+  ?'Åpne Del-menyen i nettleseren (eventuelt via nettleserens meny). Velg Legg til på Hjem-skjerm. Trykk eventuelt Vis mer eller bla ned. Kontroller at Åpne som nettapp er aktivert, og trykk Legg til.'
   :android
   ?'Åpne nettlesermenyen (⋮), velg Installer app eller Legg til på startskjermen, og bekreft. Hvis valget mangler, prøv Chrome eller Samsung Internet.'
   :'Bruk nettleserens meny for å installere nettstedet som app, hvis nettleseren støtter det.';

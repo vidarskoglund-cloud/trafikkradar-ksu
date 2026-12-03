@@ -20,13 +20,21 @@ test('iPhone offers manual guide and permanent dismissal of suggestion',async()=
  await f.click('pwa-install-suggest');
  assert.equal(f.nodes['map-settings-panel'].open,true);
  assert.equal(f.nodes['pwa-install-guide'].hidden,false);
- assert.match(f.nodes['pwa-install-guide'].textContent,/Safari.*Hjem-skjerm/);
+ assert.match(f.nodes['pwa-install-guide'].textContent,/nettleseren.*Hjem-skjerm/);
+ assert.doesNotMatch(f.nodes['pwa-install-guide'].textContent,/Safari/);
  assert.equal(f.nodes['pwa-install-guide'].focused,true);
  f.click('pwa-install-dismiss');
  assert.equal(f.nodes['pwa-install-banner'].hidden,true);
  assert.equal(f.nodes['pwa-install-section'].hidden,false);
  assert.equal(f.store.get('ksu-install-suggestion-dismissed-v1'),'1');
  assert.equal(fixture({ua:'iPhone',dismissed:true}).nodes['pwa-install-banner'].hidden,true);
+});
+test('Edge on iPhone uses the same browser-neutral instructions',async()=>{
+ const f=fixture({ua:'Mozilla/5.0 (iPhone) EdgiOS/143.0'});
+ await f.click('pwa-install-button');
+ assert.match(f.nodes['pwa-install-guide'].textContent,/Del-menyen i nettleseren/);
+ assert.match(f.nodes['pwa-install-guide'].textContent,/Vis mer/);
+ assert.doesNotMatch(f.nodes['pwa-install-guide'].textContent,/Safari/);
 });
 test('Android invokes native installation only after explicit click',async()=>{
  const f=fixture();let calls=0,prevented=0;
@@ -49,7 +57,7 @@ test('Android fallback, cancel, appinstalled and standalone mode',async()=>{
 });
 test('install controls are unique and keep existing app identity',()=>{
  for(const id of ['pwa-install-banner','pwa-install-section','pwa-install-button','pwa-install-suggest','pwa-install-dismiss','pwa-install-guide'])assert.equal(html.split('id="'+id+'"').length,2,id);
- assert.match(html,/pwa-install\.js\?v=1/);
+ assert.match(html,/pwa-install\.js\?v=2/);
  const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../manifest.webmanifest'),'utf8'));
  assert.equal(manifest.id,'./');assert.equal(manifest.start_url,'./');assert.equal(manifest.display,'standalone');
 });
