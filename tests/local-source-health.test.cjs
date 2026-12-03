@@ -24,7 +24,7 @@ test('weather availability distinguishes fresh observations, forecasts and faile
 test('source list distinguishes partial results and unavailable data without inferring absence of events',()=>{
  const root={children:[],replaceChildren(){this.children=[];},append(x){this.children.push(x);}};
  const doc={getElementById:()=>root,createElement:()=>({children:[],dataset:{},append(...a){this.children.push(...a);}})};
- const win={KsuTrafficHealth:()=>({aircraft:'available',vessels:'limited'}),KsuWeather:{weatherHealth:()=>({forecast:'available',observation:'unavailable'})}};
+ const win={KsuAisOverview:()=>({state:'limited',count:29}),KsuTrafficHealth:()=>({aircraft:'available',vessels:'limited'}),KsuWeather:{weatherHealth:()=>({forecast:'available',observation:'unavailable'})}};
  const a=headline.indexOf("let sourceRenderKey="),b=headline.indexOf('function renderLocalEvents()',a);
  const render=new Function('document','window','waterCheckedAt',headline.slice(a,b)+';return renderSourceHealth')(doc,win,Date.now());
  render({available:true,partial:true},{complete:false},{available:true},{lightning:false,warnings:true});
@@ -39,6 +39,7 @@ test('source list distinguishes partial results and unavailable data without inf
  assert.equal(states['Målinger · Kvernberget'],'unavailable');
  assert.equal(states['Lynobservasjoner'],'unavailable');
  assert.equal(states['Fartøy · AIS'],'limited');
+ assert.match(root.children.find(r=>r.children[0].textContent==='Fartøy · AIS').children[1].textContent,/29 fartøy/);
  assert.match(html,/id="live-source-health"/);
  assert.match(html,/ikke garanti for full dekning/);
 });
@@ -120,4 +121,21 @@ test('one-screen desktop layout keeps expandable weather and prioritized object 
  assert.match(weather,/opened\.has\('observation'\)/);
  assert.match(weather,/Ingen fersk METAR/);
  assert.doesNotMatch(css,/overflow:hidden|line-clamp/);
+});
+
+test('normal AIS counts are in source details, not in main overview; stale and unavailable states remain visible',()=>{
+ const a=app.indexOf('function aisOverview('),b=app.indexOf('function syncAisOverview()',a);
+ assert.ok(a>=0&&b>a);
+ const setup=new Function('lastSuccessfulAisAt','lastAisRefreshError','vessels',app.slice(a,b)+';return aisOverview');
+ const now=Date.now(),list=[{},{}];
+ assert.deepEqual(setup(now,'',list)(now),{state:'available',count:2,message:'AIS fra Kystverket · data mottatt'});
+ assert.equal(setup(now,'',[])(now).count,0);
+ assert.equal(setup(now-120000,'',list)(now).state,'limited');
+ assert.equal(setup(now,'error',list)(now).state,'limited');
+ assert.equal(setup(now-610000,'error',list)(now).count,null);
+ assert.equal(setup(now-610000,'error',list)(now).state,'unavailable');
+ assert.equal(setup(0,'',[])(now).state,'pending');
+ assert.match(html,/#vessel-live-status\[data-state="available"\]\{display:none!important\}/);
+ assert.match(html,/grid-template-areas:"map stats" "map aircraft" "settings settings"/);
+ assert.match(app,/map\.invalidateSize\(\{pan:false\}\)/);
 });
