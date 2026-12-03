@@ -4455,6 +4455,12 @@ function setNotificationPreference(enabled){
  notificationPreference=enabled?'on':'off';
  try{localStorage.setItem(NOTIFICATION_PREF_KEY,notificationPreference);}catch(e){}
 }
+function notificationNeedsInstallation(){
+ const ua=navigator.userAgent||'';
+ const ios=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
+ const standalone=window.matchMedia?.('(display-mode: standalone)')?.matches||navigator.standalone===true;
+ return ios&&!standalone;
+}
 function renderNotificationButton(){
  const b=$('notify');if(!b)return;
  const enabled=notificationsEnabled();
@@ -4463,8 +4469,11 @@ function renderNotificationButton(){
  b.textContent=notificationBusy?'Endrer varsling…':notificationStopFailed?'Varsling av · prøv stopp igjen':enabled?'Varsling: på':'Varsling: av';
  const note=$('notification-note');
  if(note){
+  const needsInstall=notificationNeedsInstallation()&&!enabled;
   note.setAttribute('data-warning',String(notificationStopFailed));
+  note.setAttribute('data-help',String(needsInstall));
   note.textContent=notificationStopFailed?'Varsler på siden er av. Bakgrunnsvarsling kunne ikke stoppes. Trykk igjen for å forsøke på nytt.':
+   needsInstall?'For å motta varsler på iPhone eller iPad: Installer Kristiansund Live på hjemskjermen. Åpne deretter appen fra ikonet og slå på Varsling. Nærhetslyd kan fortsatt brukes i nettleseren.':
    enabled?'Nettleservarsler er på. Trykk for å slå av.':'Nettleservarsler er av. Trykk for å aktivere.';
  }
 }
@@ -4492,11 +4501,8 @@ async function toggleNotifications(){
  }finally{notificationBusy=false;renderNotificationButton();}
 }
 async function requestNotifications(){
-  const standalone=window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true;
-  const isiOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
-
-  if(isiOS && !standalone){
-    alert('På iPhone må Flyradar KSU først legges til på Hjem-skjermen. Åpne Del-menyen, velg «Legg til på Hjem-skjerm», åpne deretter Flyradar KSU fra ikonet og trykk «Aktiver varsling» igjen.');
+  if(notificationNeedsInstallation()){
+    $('pwa-install-button')?.click();
     return;
   }
 
@@ -4513,7 +4519,7 @@ async function requestNotifications(){
     if(!notificationsEnabled()){notificationStopFailed=!(await stopBackgroundNotifications());return;}
     try{
       const reg=await navigator.serviceWorker.ready;
-      await reg.showNotification('Flyradar KSU',{
+      await reg.showNotification('Kristiansund Live',{
         body:backgroundOk
           ?'Varsling er aktivert. Bakgrunnsvarsling er koblet til.'
           :'Varsling er aktivert for fly innen 50 NM.',
