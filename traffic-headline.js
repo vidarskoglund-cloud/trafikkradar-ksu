@@ -147,21 +147,24 @@ function renderLocalEvents(){
    const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.message;heading.append(a);
   }else heading.textContent=x.message;
   const detail=document.createElement('div');detail.className='live-event-detail';detail.textContent=x.detail||'';
-  content.append(label,heading);
+  const titleLine=document.createElement('div');titleLine.className='live-event-title-line';titleLine.append(heading);
+  content.append(label,titleLine);
   if(compact&&headlinePriority(x)!==0&&x.detail){
    const more=document.createElement('details');more.className='live-event-extra';
    const summary=document.createElement('summary');summary.textContent='Meldingsdetaljer';
    more.append(summary,detail);content.append(more);
   }else content.append(detail);
   if(mapAvailable[index]){
-   const locate=document.createElement('button');locate.type='button';locate.className='live-event-locate';locate.textContent=x.mapSource==='warning'?'Vis varselområde':x.mapSource==='lightning'?'Vis siste lyn':'Vis på kart';
-   locate.setAttribute('aria-label',locate.textContent+': '+x.message);
+   const locate=document.createElement('button');locate.type='button';locate.className='live-event-locate';locate.textContent='Kart';
+   const action=x.mapSource==='warning'?'Vis varselområde':x.mapSource==='lightning'?'Vis siste lyn':'Vis på kart';
+   locate.title=action;
+   locate.setAttribute('aria-label',action+': '+x.message);
    locate.addEventListener('click',()=>{
     if(!window.KsuLocalEventMap?.show(x.mapSource,x.mapId)){
-     locate.textContent='Sted ikke tilgjengelig';locate.disabled=true;
+     locate.textContent='Kart –';locate.title='Sted ikke tilgjengelig';locate.setAttribute('aria-label','Sted ikke tilgjengelig: '+x.message);locate.disabled=true;
     }
    });
-   content.append(locate);
+   titleLine.append(locate);
   }
   row.append(dot,content);localList.append(row);
  }
