@@ -2278,6 +2278,55 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 }
 /* Only the focused vessel has a persistent name, at every zoom level. */
 .vessel-wrap:not(.is-focused) :is(.fast-ferry-label,.sundbat-label,.coastal-ship-label,.vessel-priority-label,.vessel-secondary-label,.vessel-focus-label){display:none!important}
+/* Mobile Live overview: reuse the same grouped live information as desktop. */
+@media(max-width:899px) and (display-mode:browser){
+ body:not(.display-on):not(.radar-immersive) header{padding:8px 10px 6px;gap:5px 8px;align-items:center}
+ body:not(.display-on):not(.radar-immersive) header h1{font-size:clamp(16px,4.5vw,21px)}
+ body:not(.display-on):not(.radar-immersive) header>div:first-child>.muted{display:none}
+ body:not(.display-on):not(.radar-immersive) .live-header-actions{height:auto;max-height:none;overflow:visible;gap:2px}
+ body:not(.display-on):not(.radar-immersive) .live-header-actions .live-settings-link{min-height:44px;font-size:12px}
+ body:not(.display-on):not(.radar-immersive) .source-warning-wrap:has(#source-warning[hidden]){display:none}
+ body:not(.display-on):not(.radar-immersive) .live-header-actions #status{display:block;min-height:0;max-height:none;line-height:13px}
+ body:not(.display-on):not(.radar-immersive) .traffic-headline{height:auto;min-height:50px;padding:6px 9px}
+ body:not(.display-on):not(.radar-immersive) .traffic-headline-title{white-space:normal;overflow-wrap:anywhere}
+ body:not(.display-on):not(.radar-immersive) .traffic-headline-note{white-space:normal;overflow-wrap:anywhere}
+ body:not(.display-on):not(.radar-immersive) main{width:100%;box-sizing:border-box;gap:7px;padding:6px 8px 14px}
+ body:not(.display-on):not(.radar-immersive) main>#stats{order:-2;padding:6px 2px;margin:0;min-height:40px;flex-shrink:0}
+ body:not(.display-on):not(.radar-immersive) main>#vessel-live-status{order:-1}
+ body:not(.display-on):not(.radar-immersive) main>#map{order:0;height:54svh;min-height:260px;max-height:560px;flex-shrink:0}
+ body:not(.display-on):not(.radar-immersive) .mobile-quick-nav{order:1;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+ body:not(.display-on):not(.radar-immersive) .mobile-quick-nav a{min-height:44px;font-size:12px;padding:0 2px}
+ body:not(.display-on):not(.radar-immersive) main>.local-events-overview{order:2;margin:0;padding:9px 10px}
+ body:not(.display-on):not(.radar-immersive) main>.nearest-panel{order:3;display:flex!important;flex-direction:column;gap:7px;height:auto;max-height:none;overflow:visible;background:transparent;border:0;padding:0;margin:0;box-shadow:none}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel #immersive-sheet-content:empty{display:none}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-group{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;background:transparent;border:0}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-heading{display:none}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .live-schedule-group>.sidebar-fold,
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side{display:block!important;max-height:none;overflow:visible;border:1px solid #29445b;border-radius:9px;background:#102132;padding:9px 10px!important;margin:0!important}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .traffic-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:14px;font-weight:700;color:#e3eff8;text-transform:uppercase;margin:0 0 6px}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .mobile-target-card{display:block;background:transparent;border:0;border-bottom:1px solid #29445b;border-radius:0;margin:0 0 6px;padding:0 0 6px}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .mobile-target-card[data-kind="none"],
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .mobile-target-card[data-kind="vessel"] h2{display:none}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .vessel-detail{border:0;background:transparent;margin:0;padding:0;gap:6px}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .vessel-detail-metrics>div{border:0;background:transparent;padding:0}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel [data-ais-freshness="fresh"]{display:none}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel [data-ais-freshness="old"],
+ body:not(.display-on):not(.radar-immersive) .nearest-panel [data-ais-freshness="unknown"]{color:#f0c66f}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel [data-unchanged="true"]{display:none}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-compact-values{font-size:13px}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-overview-details summary,
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .schedule-more summary,
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .live-technical-details summary{min-height:40px;display:list-item;padding:8px 0;box-sizing:border-box}
+ body:not(.display-on):not(.radar-immersive) main>#mobile-departures,
+ body:not(.display-on):not(.radar-immersive) main>#mobile-weather,
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .road-status-side{display:none!important}
+ body:not(.display-on):not(.radar-immersive) main>.police-side,
+ body:not(.display-on):not(.radar-immersive) main>#mobile-road{order:4}
+ body:not(.display-on):not(.radar-immersive) .map-settings-dialog{width:calc(100% - 16px);max-width:calc(100% - 16px);max-height:calc(100dvh - 16px)}
+ body:not(.display-on):not(.radar-immersive) .map-settings-dialog .map-layer-grid label{min-height:48px}
+ body:not(.display-on):not(.radar-immersive) .map-settings-footer{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+ #map,#local-events,#air-traffic-section,#sea-traffic-section,#weather-section{scroll-margin-top:10px}
+}
 </style>
 </head>
 <body>
@@ -2288,7 +2337,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <div id="vessel-live-status" class="vessel-live-summary" role="status" data-state="pending">Kontrollerer AIS fra Kystverket…</div>
 
 <div id="stats" class="stats" aria-label="Oppdatert flystatus"><div><b id="count">0</b><span class="muted">fly innen 50 NM</span></div><div><b id="closest">–</b><span class="muted">nærmeste</span></div><div><b id="updated">–</b><span class="muted">oppdatert</span></div></div>
-<nav class="mobile-quick-nav" aria-label="Hopp til informasjon"><a href="#map">Kart</a><a href="#local-events">Hendelser</a><a href="#mobile-weather">Vær</a><a href="#mobile-departures">Rutetider</a></nav>
+<nav class="mobile-quick-nav" aria-label="Hopp til informasjon"><a href="#map">Kart</a><a href="#local-events">Hendelser</a><a href="#air-traffic-section">Fly</a><a href="#sea-traffic-section">Sjø</a><a href="#weather-section">Vær</a></nav>
 <section id="hero" class="hero"><div class="top"><div><div id="hcall" class="call">Ingen fly</div><div id="hmeta" class="muted">–</div><div id="hroute" class="route">Rute ikke tilgjengelig</div></div><div id="hdist" class="dist">–</div></div>
 <div class="grid"><div><span>HØYDE</span><b id="halt">–</b></div><div><span>FART</span><b id="hspd">–</b></div><div><span>KURS</span><b id="htrk">–</b></div><div><span>VERTIKAL</span><b id="hvr">–</b></div></div></section>
 <div id="map"><button id="mobile-radar-toggle" type="button" aria-pressed="false">Fullskjerm</button><div id="proximity-alert" role="status" aria-live="polite" aria-atomic="true" hidden></div></div>
@@ -2305,8 +2354,8 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  <span class="immersive-sheet-line"><strong id="immersive-sheet-name">Velg fly eller fartøy</strong><span id="immersive-sheet-facts">Trykk for detaljer</span><span class="immersive-sheet-chevron" aria-hidden="true">⌃</span></span>
 </button>
 <section id="local-events" class="local-events-overview" aria-labelledby="local-events-title"><div class="local-events-heading"><h2 id="local-events-title">Lokale hendelser</h2><button id="local-events-more" type="button" aria-controls="local-event-list" aria-expanded="false" hidden>Vis flere</button></div><p class="local-events-caption">Aktuelle og nylig avsluttede meldinger</p><div id="local-event-list"><div class="live-event-empty">Kontrollerer datakildene…</div></div></section>
-<div id="immersive-sheet-content"><div class="mobile-target-card"><h2 id="aircraft-panel-title">Fly i området</h2><div id="cards" class="cards"></div><div id="type-info"></div></div></div><div class="live-schedule-group"><h2 class="live-schedule-heading">Rutetider</h2><section class="fs-schedule sidebar-fold always-visible"><h3 class="traffic-section-heading">Flytrafikk <small>Kvernberget</small></h3><div id="desktop-aircraft-target"></div><div id="avinor-list-side"></div></section>
-<section class="speedboat-side sidebar-fold always-visible"><h3 class="traffic-section-heading">Sjøtrafikk <small>Kristiansund</small></h3><div id="desktop-vessel-target"></div><div class="traffic-timetable-label">Hurtigbåt</div><div id="speedboat-list-side" aria-live="polite"><div class="schedule-empty">Henter rutetider fra Entur…</div></div>
+<div id="immersive-sheet-content"><div class="mobile-target-card"><h2 id="aircraft-panel-title">Fly i området</h2><div id="cards" class="cards"></div><div id="type-info"></div></div></div><div class="live-schedule-group"><h2 class="live-schedule-heading">Rutetider</h2><section class="fs-schedule sidebar-fold always-visible" id="air-traffic-section"><h3 class="traffic-section-heading">Flytrafikk <small>Kvernberget</small></h3><div id="desktop-aircraft-target"></div><div id="avinor-list-side"></div></section>
+<section class="speedboat-side sidebar-fold always-visible" id="sea-traffic-section"><h3 class="traffic-section-heading">Sjøtrafikk <small>Kristiansund</small></h3><div id="desktop-vessel-target"></div><div class="traffic-timetable-label">Hurtigbåt</div><div id="speedboat-list-side" aria-live="polite"><div class="schedule-empty">Henter rutetider fra Entur…</div></div>
 <small class="speedboat-credit">AtB rute 800/805 · <a href="https://entur.no/" target="_blank" rel="noopener noreferrer">Entur</a></small></section></div>
 <section class="road-status-side always-visible">
 <h3>Veitrafikk · Kristiansund <small id="datex-panel-update">DATEX · kontrollerer</small></h3>
@@ -2317,7 +2366,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <h3>Politi og brann · Kristiansund <small id="police-update">Politiloggen</small></h3>
 <div id="police-incidents" class="police-list" aria-live="polite"></div>
 </section>
-<section class="weather-side sidebar-fold always-visible"><h3 class="traffic-section-heading">Vær <small>Kristiansund</small></h3><div id="weather-side" class="weather-widget" aria-live="polite">Henter vær fra Kvernberget og MET…</div></section></section>
+<section class="weather-side sidebar-fold always-visible" id="weather-section"><h3 class="traffic-section-heading">Vær <small>Kristiansund</small></h3><div id="weather-side" class="weather-widget" aria-live="polite">Henter vær fra Kvernberget og MET…</div></section></section>
 <section id="mobile-departures" class="schedule"><h2>Rutetider</h2><section class="live-schedule-part"><h3>Kvernberget · Fly</h3><div id="avinor-list"><div class="schedule-empty">Henter Avinor-data…</div></div><small class="speedboat-credit">Kilde: Avinor</small></section><section class="live-schedule-part speedboat-regular"><h3>Hurtigbåt · Kristiansund</h3><div id="speedboat-list"><div class="schedule-empty">Henter rutetider fra Entur…</div></div><small class="speedboat-credit">AtB rute 800/805 · <a href="https://entur.no/" target="_blank" rel="noopener noreferrer">Entur</a></small></section></section>
 <section id="mobile-road" class="schedule road-status-regular"><h2>Veitrafikk · Kristiansund</h2>
 <div class="road-status-list" id="road-status"></div>
@@ -2401,11 +2450,11 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261203-notification-toggle"></script>
+<script src="app.js?v=20261203-mobile-overview"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=9"></script>
-<script src="traffic-headline.js?v=19"></script>
+<script src="traffic-headline.js?v=20"></script>
 
 
 <script>
@@ -2553,11 +2602,11 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
   const air=document.getElementById('desktop-aircraft-target');
   const sea=document.getElementById('desktop-vessel-target');
   if(!target||!air||!sea)return;
-  const media=window.matchMedia('(min-width:900px) and (min-height:640px) and (display-mode:browser)');
+  const media=window.matchMedia('(min-width:900px) and (min-height:640px) and (display-mode:browser), (max-width:899px) and (display-mode:browser)');
   let kind='none';
   function place(){
-   const desktop=media.matches&&!document.body.classList.contains('display-on')&&!document.body.classList.contains('radar-immersive')&&!document.fullscreenElement;
-   const destination=desktop?(kind==='vessel'?sea:air):home;
+   const grouped=media.matches&&!document.body.classList.contains('display-on')&&!document.body.classList.contains('radar-immersive')&&!document.fullscreenElement;
+   const destination=grouped?(kind==='vessel'?sea:air):home;
    target.dataset.kind=kind;
    if(target.parentElement!==destination)destination.append(target);
   }
