@@ -80,21 +80,34 @@ async function update(){
   paint(null);
  }
 }
+let alertSnapshot=[],alertCheckedAt=0;
+function localAlerts(){
+ const now=Date.now();
+ const available=alertCheckedAt>0&&now-alertCheckedAt<25*60*1000;
+ return {available,items:available?alertSnapshot.filter(a=>Date.parse(a.end)>now).map(a=>({
+  level:a.level==='red'?0:1,category:'FAREVARSEL',severity:a.level,
+  message:(a.level==='red'?'Rødt':'Oransje')+' farevarsel: '+a.title,
+  detail:'MET · '+a.area+' · '+(Date.parse(a.start)>now?'Fra ':'Gjelder til ')+new Date(Date.parse(a.start)>now?a.start:a.end).toLocaleString('nb-NO',{timeZone:'Europe/Oslo',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),
+  state:Date.parse(a.start)>now?'planned':'active'
+ })):[]};
+}
 async function updateAlerts(){
  try{
  const response=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/weather-alerts',{signal:AbortSignal.timeout(20000)});
- if(!response.ok)return;
+ if(!response.ok)throw Error('HTTP '+response.status);
  const data=await response.json();
- if(!data.ok||!Array.isArray(data.alerts))return;
- for(const a of data.alerts){
+ if(!data.ok||!Array.isArray(data.alerts))throw Error('Ugyldig farevarselrespons');
+ alertSnapshot=data.alerts.filter(a=>a&&['red','orange'].includes(a.level)&&a.id&&typeof a.title==='string'&&typeof a.area==='string'&&Number.isFinite(Date.parse(a.start))&&Date.parse(a.end)>Date.now());
+ alertCheckedAt=Date.now();
+ for(const a of alertSnapshot){
  if(!['red','orange'].includes(a.level)||!a.id||!(Date.parse(a.end)>Date.now()))continue;
  window.KsuNews?.publish({id:'met:'+a.id,priority:a.level==='red'?0:1,category:a.level==='red'?'trafikk':'brann',source:'MET NORWAY',title:(a.level==='red'?'Rødt':'Oransje')+' farevarsel: '+a.title,area:a.area+' · fra '+timeLabel(a.start),updated_at:new Date().toISOString()});
  }
- }catch(e){console.warn('Farevarsler utilgjengelige',e);}
+ }catch(e){alertSnapshot=[];alertCheckedAt=0;console.warn('Farevarsler utilgjengelige',e);}
 }
 setTimeout(updateAlerts,1500);
 setInterval(updateAlerts,POLL_MS);
-window.KsuWeather={paint,observedFresh,update};
+window.KsuWeather={paint,observedFresh,update,localAlerts};
 update();
 setInterval(update,POLL_MS);
 })();
