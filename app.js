@@ -35,7 +35,8 @@ let vesselGuideLayer=L.layerGroup().addTo(map); // AIS guide overlays
 // Keep embeds inactive until the viewer explicitly opens a marker.
 const HARBOR_CAMERAS=Object.freeze([
  {id:'centrum',title:'Sentrum mot Nordlandet',lat:63.1103,lon:7.7279,video:'gAtrNiuI544',area:'Sentrum/Kirkelandet'},
- {id:'vagen',title:'Vågen',lat:63.118702,lon:7.733055,video:'JJuaHGhd8g8',area:'Vågen'},
+ // Approximate shore-side map reference near Mellemværftet, not a surveyed camera location.
+ {id:'vagen',title:'Vågen',lat:63.119360,lon:7.729144,video:'JJuaHGhd8g8',area:'Vågen',approximate:true},
  {id:'nordlandet',title:'Nordlandet mot sentrum',lat:63.10989,lon:7.7536,video:'OEHJwXVAAoY',area:'Nordlandet'}
 ]);
 map.createPane('harborCameraPane');
@@ -282,8 +283,8 @@ function releaseCameraView(){
 function harborCameraIcon(){
  return L.divIcon({
   className:'harbor-camera-wrap',
-  html:'<span class="harbor-camera-icon" aria-hidden="true"><svg viewBox="0 0 36 36" width="27" height="27"><rect x="4" y="10" width="23" height="18" rx="4" fill="#19324d" stroke="#e0f2fe" stroke-width="2"/><circle cx="15.5" cy="19" r="6" fill="#06b6d4" stroke="white" stroke-width="1.5"/><path d="M27 15 L33 12 V26 L27 23 Z" fill="#b4e7f5"/></svg></span>',
-  iconSize:[32,32],iconAnchor:[16,16]
+  html:'<span class="harbor-camera-icon" aria-hidden="true"><svg viewBox="0 0 36 36" width="21" height="21"><rect x="4" y="10" width="23" height="18" rx="4" fill="#19324d" stroke="#e0f2fe" stroke-width="2"/><circle cx="15.5" cy="19" r="6" fill="#06b6d4" stroke="white" stroke-width="1.5"/><path d="M27 15 L33 12 V26 L27 23 Z" fill="#b4e7f5"/></svg></span>',
+  iconSize:[26,26],iconAnchor:[13,13]
  });
 }
 function renderHarborCameras(){
@@ -310,7 +311,7 @@ function renderHarborCameras(){
   const streambirdWorking=!validated;
   const status=validated?'YouTube-video fungerer · Streambird kan ha en annen sending':
     streambirdWorking?'YouTube-lenken fungerer ikke · to andre kilder gir bilde hos Streambird':'Kamerastatus ukjent';
-  const popup=validated?'<div class="harbor-camera-popup" style="max-width:none;width:100%;min-width:0"><b>'+cam.title+'</b><div class="harbor-camera-player" data-camera-id="'+cam.id+'"><span>Laster direktesending…</span></div><small>Kilde: <a href="https://www.streambird.no/kristiansund-webcam" target="_blank" rel="noopener noreferrer">Streambird Pro</a> / <a href="https://www.youtube.com/watch?v='+cam.video+'" target="_blank" rel="noopener noreferrer">YouTube</a></small></div>':'<div class="harbor-camera-popup"><b>'+cam.title+'</b>'+
+  const popup=validated?'<div class="harbor-camera-popup" style="max-width:none;width:100%;min-width:0"><b>'+cam.title+'</b>'+(cam.approximate?'<small>Omtrentlig plassering på land · kamerastativ ikke verifisert</small>':'')+'<div class="harbor-camera-player" data-camera-id="'+cam.id+'"><span>Laster direktesending…</span></div><small>Kilde: <a href="https://www.streambird.no/kristiansund-webcam" target="_blank" rel="noopener noreferrer">Streambird Pro</a> / <a href="https://www.youtube.com/watch?v='+cam.video+'" target="_blank" rel="noopener noreferrer">YouTube</a></small></div>':'<div class="harbor-camera-popup"><b>'+cam.title+'</b>'+
     '<small>'+cam.area+' · Omtrentlig område, kamerastativ ikke verifisert</small>'+
     '<small>'+status+'</small>'+
     '<div class="harbor-camera-player" data-camera-id="'+cam.id+'">'+
@@ -321,7 +322,7 @@ function renderHarborCameras(){
      (streambirdWorking?'Se tilgjengelige videoer hos Streambird':'Se kameraene hos Streambird Pro')+'</a></div>';
   const marker=L.marker([cam.lat,cam.lon],{
    icon:harborCameraIcon(),pane:'harborCameraPane',zIndexOffset:700,
-   title:'Kamera: '+cam.title
+   title:'Kamera: '+cam.title+(cam.approximate?' (omtrentlig plassering)':'')
   });
   marker.on('click',event=>{
    if(event.originalEvent)L.DomEvent.stopPropagation(event.originalEvent);
