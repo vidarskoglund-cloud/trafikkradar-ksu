@@ -141,3 +141,12 @@ Neste: verifiser Pages-deploy og de nye karttestene, deretter faktisk kartvisnin
 - e7a025b: skiller datakilde, behandling, kartvisning og ruteoppfølging; beholder opprinnelig serverfeil under retry-pause; planlegger neste oppdatering i finally. bf3f414: null-sikret avstandsfunksjon, overflight-kø og filtrering av ugyldige posisjonsrader. 0502cb9: cacheversjon. 9a2fe3a: regresjonstest for tomt valg.
 - Tidligere karttestkjøring 46989292426: 82/117 bestått, 35 feilet; alle nye 25/50 NM-karttester bestod. Pages publisert. Ny feilretting må fortsatt verifiseres i CI og på brukerens enhet.
 - Vannmarkør er nå brukerobservert. Dette bekrefter plasseringens visning, ikke aktiv kokeanbefaling.
+
+
+### 03.12.2026 – Politiloggen, navngitte vegobjekter
+
+- Brukerens originalmelding 08.09 (ID 26k4lw) gjaldt farlig forbikjøring i Atlanterhavstunnelen, uten rapportert kollisjon. Hendelsen er avsluttet.
+- Tidligere API klassifiserte feil som trafikkulykke. Korrigert negasjon/unngått kollisjon, bestemt form av forbikjøring og gjenkjenning av navngitte tunneler/bruer. Commits 148dbe7, 1d97507, bdb1077.
+- Brukerbekreftet API 08.35.25 CET: label=Farlig forbikjøring, landmark=Atlanterhavstunnelen, active=false, street=null. Kildeuttrekket er fortsatt partial=true.
+- Kartkode 915b831 og d0746d8: grå markering for avsluttede hendelser i tre timer, Kartverket-oppslag for navngitt tunnel/bru; ikke eksakt hendelsessted. Cacheversjon 20261203-police-landmarks. Ingen automatisk zoom for avsluttet hendelse.
+- Gjenstår: bekrefte faktisk Kartverket-oppslag og synlig kartmarkering. Regresjonstester fortsatt ikke samlet grønne.
