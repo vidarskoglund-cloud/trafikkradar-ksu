@@ -77,3 +77,19 @@ test('AIS marker catches up to received fix within 800 ms; duplicate renders do 
  api.scheduleVesselMotion(marker,key,{...fix,lat:64},2100);
  assert.equal(pos.lat,64);assert.equal(api.vesselAnimation.size,0);
 });
+
+test('persistent vessel names are restricted to focus at all zooms, and camera marker is smaller and approximate',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const css=html.slice(html.indexOf('/* Only the focused vessel'),html.lastIndexOf('</style>'));
+ assert.match(css,/\.vessel-wrap:not\(\.is-focused\)/);
+ for(const label of ['fast-ferry-label','sundbat-label','coastal-ship-label','vessel-priority-label','vessel-secondary-label','vessel-focus-label'])assert.ok(css.includes('.'+label),label);
+ assert.match(css,/display:none!important/);
+ assert.match(src,/root\.classList\.toggle\('is-focused',focused\)/);
+ assert.match(src,/id:'vagen',title:'Vågen',lat:63\.121800,lon:7\.733055,[^}]*approximate:true/);
+ assert.match(src,/Omtrentlig plassering på land · kamerastativ ikke verifisert/);
+ const a=src.indexOf('function harborCameraIcon()'),b=src.indexOf('function renderHarborCameras()',a);
+ const icon=new Function('L',src.slice(a,b)+';return harborCameraIcon()')({divIcon:x=>x});
+ assert.deepEqual(icon.iconSize,[26,26]);
+ assert.deepEqual(icon.iconAnchor,[13,13]);
+ assert.match(html,/\.harbor-camera-icon\{[^}]*width:26px;height:26px/);
+});
