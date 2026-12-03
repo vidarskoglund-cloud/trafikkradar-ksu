@@ -13,7 +13,7 @@ const candidateEnd=src.indexOf('// Limited secondary interest',candidateStart);
 assert.ok(candidateStart>0&&candidateEnd>candidateStart);
 const policy=src.match(/const LOCAL_FOCUS_NM=25, MAX_AIRCRAFT_FOCUS_NM=50;[\s\S]*?function localFocusRank\(rank,d\)\{[^\n]+\}/)?.[0];
 assert.ok(policy);
-function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5,cityDistance=distanceNm,localEvent=false}={}){
+function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5,cityDistance=distanceNm,localEvent=false,waterEvent=false,responseRole=null}={}){
  const now=Date.now();
  const chosen={hex:'a1',lat:offscreen?64.5:63.11,lon:offscreen?10:7.8,signalLost:lost,d:distanceNm,cityDistance,alt:2000,gs:180};
  const changes={extended:[],fit:[],fly:[]};
@@ -47,13 +47,13 @@ function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5,cityDista
   cameraPopupOpen:false,manualGestureActive:false,focusPoliceNotice:()=>false,
   overflightIntroUntil:0,overflightLocalReturnUntil:0,harbourMovementEvent:null,
   mapTrafficLayerEnabled:key=>key==='aircraft',vessels:[],
-  thunderCandidate:()=>localEvent?{key:'thunder:local',rank:3.4,d:12,points:[[63.25,7.9],[63.11,7.8]],maxZoom:12}:null,
-  waterNoticeCandidate:()=>null,passingFocusHistory:new Map(),
+  thunderCandidate:()=>localEvent?{key:'thunder:local',rank:20,d:12,points:[[63.25,7.9],[63.11,7.8]],maxZoom:12}:null,
+  waterNoticeCandidate:()=>waterEvent?{key:'water:test',rank:20,d:11,points:[[63.25,7.9],[63.11,7.8]],maxZoom:14}:null,passingFocusHistory:new Map(),
   kristiansundPoint:()=>[63.11,7.8],thunderDistance:()=>cityDistance*1.852,
   smartPlaneIdentity:p=>'fly:'+p.hex,smartGroundStillSince:new Map(),
   ksuFlightInfo:()=>({direction:'Ankomst KSU'}),confirmedKsuArrival:()=>true,ksuApproachContext:()=>null,
   getTrackDeg:()=>180,bearingBetween:()=>180,angleDiff:()=>0,
-  ksuMovementStatus:()=>({label:'Nærmer seg KSU'}),specialFlightCategory:()=>null,isGroundOrTaxi:()=>false,
+  ksuMovementStatus:()=>({label:'Nærmer seg KSU'}),specialFlightCategory:()=>responseRole,isGroundOrTaxi:()=>false,
   movingHarborVessel:()=>null,rankAircraftMapFocus:()=>5,
   idleAircraftGlimpse:()=>null,
   idleGlimpseSince:null,SMART_MAP_RETURN_DELAY_MS:15000,
@@ -63,6 +63,7 @@ function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5,cityDista
  });
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../map/focus-target.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../map/focus-motion-decision.js'),'utf8'),ctx);
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../map/aircraft-focus-priority.js'),'utf8'),ctx);
  vm.runInContext(policy,ctx);
  vm.runInContext(src.slice(candidateStart,candidateEnd),ctx);
  vm.runInContext(code,ctx);
@@ -135,4 +136,22 @@ test('empty selection and invalid coordinates cannot trigger an overflight looku
  assert.equal(context.ksuDistanceNm({lat:63.1,lon:7.8}),10);
  assert.equal(context.isHighOverflight(null),false);
  assert.doesNotThrow(()=>context.queueOverflightRouteLookup());
+});
+
+test('local thunder and water preempt ordinary local arrival, without changing manual pause',()=>{
+ for(const [options,key] of [[{localEvent:true},'thunder:local'],[{waterEvent:true},'water:test']]){
+  const {ctx,chosen}=setup({distanceNm:15,...options});
+  ctx.fitMap([chosen],{});
+  assert.equal(ctx.smartMapTarget.key,key);
+  const manual=setup({distanceNm:15,manual:true,...options});
+  manual.ctx.fitMap([manual.chosen],{});
+  assert.equal(manual.changes.fit.length+manual.changes.fly.length,0);
+ }
+});
+test('response service inside the 50 NM boundary has higher rank than ordinary local traffic',()=>{
+ const {ctx,chosen}=setup({distanceNm:40,responseRole:{id:'rescue',rank:4.8}});
+ assert.equal(ctx.smartMapCandidate([chosen])[0].rank,20);
+ assert.ok(ctx.localFocusRank(20,40)>ctx.localFocusRank(3,5));
+ const outside=setup({distanceNm:50.1,responseRole:{id:'rescue',rank:4.8}});
+ assert.equal(outside.ctx.smartMapCandidate([outside.chosen]).length,0);
 });
