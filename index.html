@@ -2265,6 +2265,8 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on):not(.radar-immersive) .live-header-actions #status{grid-column:1/-1;grid-row:2;min-width:0;max-width:100%;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 /* Consistent desktop traffic sections, without nested card frames. */
+/* The grouped aircraft section already has its own heading. Keep the detail heading in immersive mode. */
+#desktop-aircraft-target #aircraft-panel-title{display:none}
 .traffic-timetable-label{color:#a9c2d5;font-size:11px;font-weight:600;margin:3px 0}
 .traffic-section-heading small{font-size:10px;font-weight:400;color:#a9c2d5;text-transform:none}
 @media(min-width:900px) and (min-height:640px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone){

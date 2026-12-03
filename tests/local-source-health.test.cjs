@@ -391,3 +391,10 @@ test('every browser layout rule also matches installed standalone mode without c
  assert.ok(media.some(q=>q.includes('(display-mode:fullscreen)')&&!q.includes('(display-mode:standalone)')));
  assert.match(html,/traffic-headline\.js\?v=21/);
 });
+
+test('grouped flight card suppresses its redundant heading without changing immersive card',()=>{
+ assert.match(html,/#desktop-aircraft-target #aircraft-panel-title\{display:none\}/);
+ assert.match(html,/<h3 class="traffic-section-heading">Flytrafikk <small>Kvernberget<\/small><\/h3><div id="desktop-aircraft-target">/);
+ assert.match(html,/<div id="immersive-sheet-content"><div class="mobile-target-card"><h2 id="aircraft-panel-title">/);
+ assert.doesNotMatch(html,/(?:^|\n)\s*#aircraft-panel-title\{display:none/);
+});
