@@ -47,7 +47,9 @@ function publicPoliceContext(messages,kind){
  ];
  const clauses=m=>{
   const raw=m?.text??m?.message??m?.content;
-  return typeof raw==='string'?raw.slice(0,4000).split(/[.!?\n]+/).map(x=>x.trim().replace(/\s+/g,' ')).filter(Boolean):[];
+  if(typeof raw!=='string'||raw.length>4000)return [];
+  // Do not turn questions or a truncated sentence into a confirmed statement.
+  return (raw.match(/[^.!?\n]+[.!?]?/g)||[]).filter(x=>!x.endsWith('?')).map(x=>x.trim().replace(/[.!]+$/,'').replace(/\s+/g,' ')).filter(Boolean);
  };
  const entryTime=m=>Date.parse(m?.updatedOn||m?.createdOn||m?.publishedOn||'');
  const found=new Set();
