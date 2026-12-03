@@ -48,10 +48,41 @@ function weatherHealth(now=Date.now()){
  const fresh=weatherCheckedAt>0&&now-weatherCheckedAt<25*60*1000;
  return {observation:pending?'pending':fresh&&observedFresh(weatherSnapshot?.observation,now)?'available':'unavailable',forecast:pending?'pending':fresh&&forecastFresh(weatherSnapshot?.forecast,now)?'available':'unavailable'};
 }
+function compactWeatherRows(data,now=Date.now()){
+ const row=(title,value,fresh,time)=>({title,fresh,
+  temperature:fresh?format(value.temperature_c,' °C',1):'–',
+  wind:fresh?format(value.wind_mps,' m/s',1):'–',
+  gust:fresh&&value.gust_mps!=null&&Number.isFinite(Number(value.gust_mps))?format(value.gust_mps,' m/s',1):'',
+  time:fresh?timeLabel(time):''});
+ return [
+  row('Sentrum · prognose',data?.forecast,forecastFresh(data?.forecast,now),data?.forecast?.valid_at),
+  row('Kvernberget · målt',data?.observation,observedFresh(data?.observation,now),data?.observation?.observed_at)
+ ];
+}
+function compactWeatherOverview(root,data,expanded){
+ // Preserve full measured/model cards and their links behind one native disclosure.
+ const cards=[...root.children];
+ const list=document.createElement('div');list.className='weather-compact-list';
+ for(const row of compactWeatherRows(data)){
+  const line=document.createElement('div');line.className='weather-compact-line';
+  const name=document.createElement('span');name.className='weather-compact-name';name.textContent=row.title;
+  const value=document.createElement('span');value.className='weather-compact-values';
+  value.textContent=row.fresh?row.temperature+' · '+row.wind:'Ikke tilgjengelig';
+  line.append(name,value);
+  if(row.gust){
+   const gust=document.createElement('small');gust.className='weather-compact-gust';gust.textContent='Kast '+row.gust;line.append(gust);
+  }
+  list.append(line);
+ }
+ const details=document.createElement('details');details.className='weather-overview-details';details.open=expanded;
+ const summary=document.createElement('summary');summary.textContent='Flere værdata';details.append(summary,...cards);
+ root.replaceChildren(list,details);
+}
 function paint(data){
  for(const id of ['weather-side','weather-regular']){
   const root=document.getElementById(id);if(!root)continue;
   const compact=id==='weather-side';
+  const expanded=Boolean(root.querySelector('.weather-overview-details')?.open);
   const opened=new Set([...root.querySelectorAll('.weather-block:has(.weather-extra[open])')].map(x=>x.dataset.kind));
   root.replaceChildren();
   const observation=data?.observation;
@@ -64,7 +95,7 @@ function paint(data){
     ['Sikt',format(observation.visibility_m,' m')],
     ['Lufttrykk',format(observation.pressure_hpa,' hPa')]
    ],'METAR kl. '+timeLabel(observation.observed_at)+' · Aviation Weather Center',
-   {url:'https://aviationweather.gov/',label:'Kilde'},'observation',compact,opened.has('observation')));
+   {url:'https://aviationweather.gov/',label:'Kilde'},'observation',false,opened.has('observation')));
   }else{
    root.append(block('Målinger · Kvernberget',[], 'Ingen fersk METAR (maks 2 timer) · målinger ikke tilgjengelige',null,'observation'));
   }
@@ -76,10 +107,11 @@ function paint(data){
     ['Vindkast',format(forecast.gust_mps,' m/s',1)],
     ['Nedbør neste time',format(forecast.precipitation_next_hour_mm,' mm',1)]
    ],'Modellberegnet for kl. '+timeLabel(forecast.valid_at)+' · MET Norway',
-   {url:'https://www.yr.no/',label:'Yr'},'forecast',compact,opened.has('forecast')));
+   {url:'https://www.yr.no/',label:'Yr'},'forecast',false,opened.has('forecast')));
   }else{
    root.append(block('Prognose · Kristiansund sentrum',[], 'Værprognose er ikke tilgjengelig akkurat nå',null,'forecast'));
   }
+  if(compact)compactWeatherOverview(root,data,expanded);
  }
 }
 function renderWeatherSnapshot(){
