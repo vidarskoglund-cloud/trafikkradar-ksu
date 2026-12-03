@@ -10,7 +10,7 @@ banner.id='site-update-notice';
 banner.setAttribute('role','status');
 banner.setAttribute('aria-live','polite');
 banner.hidden=true;
-banner.innerHTML='<span>Trafikkradar har fått en ny versjon. Oppdater siden for å ta den i bruk.</span><button type="button" id="site-update-now">Oppdater siden</button><button type="button" id="site-update-later" aria-label="Lukk oppdateringsmelding">Senere</button>';
+banner.innerHTML='<span>Kristiansund Live har fått en ny versjon. Oppdater siden for å ta den i bruk.</span><button type="button" id="site-update-now">Oppdater siden</button><button type="button" id="site-update-later" aria-label="Lukk oppdateringsmelding">Senere</button>';
 function show(){
  if(available&&!postponed){banner.hidden=false;}
 }
