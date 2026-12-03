@@ -4101,8 +4101,13 @@ function renderAvinor(){
   // The separate mobile schedule retains its full list.
   const desktopSidebar=window.matchMedia('(min-width:900px)').matches;
   const sideRows=desktopSidebar?rows.slice(0,2):rows;
-  if(side)side.innerHTML=(sideRows.map((row,index)=>rowHtml(row,index,true)).join('')||
-    '<div class="schedule-empty">Ingen kommende flyvninger i mottatt rutetabell.</div>')+sourceNote;
+  if(side){
+    const expanded=Boolean(side.querySelector?.('.schedule-more')?.open);
+    const extra=rows.slice(sideRows.length);
+    side.innerHTML=(sideRows.map((row,index)=>rowHtml(row,index,true)).join('')||
+      '<div class="schedule-empty">Ingen kommende flyvninger i mottatt rutetabell.</div>')+sourceNote+
+      (extra.length?'<details class="schedule-more"'+(expanded?' open':'')+'><summary>Flere flytider ('+extra.length+')</summary>'+extra.map((row,index)=>rowHtml(row,index+sideRows.length,true)).join('')+'</details>':'');
+  }
 }
 
 function compactFlightId(value){
