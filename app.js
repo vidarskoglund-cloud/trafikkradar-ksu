@@ -50,6 +50,8 @@ let localPhotoRecords=[];
 // MET warning polygons and observed lightning are separate data types.
 const thunderLayer=L.layerGroup().addTo(map);
 let thunderStrikes=[],thunderWarnings=[],thunderLoadedAt=0,thunderPending=false;
+let thunderSourceHealth={lightning:false,warnings:false};
+window.KsuThunderStatus=()=>({lightning:thunderSourceHealth.lightning&&Date.now()-thunderLoadedAt<180000,warnings:thunderSourceHealth.warnings&&Date.now()-thunderLoadedAt<180000});
 let thunderFocusUntil=0,thunderLastFocus=0,thunderFocusPoints=[];
 const thunderUrl='https://flyradar-ksu.vidar-skoglund.workers.dev/thunder';
 function thunderAge(row,now=Date.now()){return (now-Date.parse(row.time))/60000;}
@@ -60,6 +62,12 @@ function cityFocusDistanceNm(lat,lon){return thunderDistance(lat,lon)/1.852;}
 function localFocusRank(rank,d){return rank+(d<=LOCAL_FOCUS_NM?10:0);}
 function thunderNotice(text){
  const el=document.getElementById('thunder-feed-status');if(el)el.textContent=text;
+}
+// Shared event pin: only fixed, trusted category values are used in icon HTML.
+function localEventIcon(kind){
+ const styles={road:['!','road'],closed:['×','closed'],info:['i','info'],police:['!','police'],fire:['!','fire'],rescue:['+','rescue'],ended:['!','ended'],water:['<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z" fill="currentColor"/></svg>','water']};
+ const [symbol,style]=styles[kind]||styles.info;
+ return L.divIcon({className:'local-event-pin-wrap',html:'<span class="local-event-pin local-event-pin-'+style+'" aria-hidden="true">'+symbol+'</span>',iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-16]});
 }
 function drawThunder(){
  thunderLayer.clearLayers();
@@ -90,6 +98,7 @@ async function refreshThunder(){
   if(!response.ok)throw Error('HTTP '+response.status);
   const data=await response.json();if(!data.ok)throw Error('Invalid thunder feed');
   thunderLoadedAt=Date.now();
+  thunderSourceHealth={lightning:data.lightning?.state==='ok',warnings:data.warnings?.state==='ok'};
   thunderWarnings=data.warnings?.state==='ok'&&Array.isArray(data.warnings.features)?data.warnings.features:[];
   thunderStrikes=data.lightning?.state==='ok'&&Array.isArray(data.lightning.strikes)?data.lightning.strikes.filter(r=>Number.isFinite(r.lat)&&Number.isFinite(r.lon)&&Number.isFinite(Date.parse(r.time))&&thunderDistance(r.lat,r.lon)<=150):[];
   const warningStatus=data.warnings?.state==='ok'?thunderWarnings.length+' farevarsler':'Farevarsler utilgjengelige';
@@ -97,6 +106,7 @@ async function refreshThunder(){
   thunderNotice(warningStatus+' · '+strikeStatus);
   drawThunder();
  }catch(_){
+  thunderSourceHealth={lightning:false,warnings:false};
   thunderNotice('Lyn og torden: datakilde utilgjengelig');
   thunderStrikes=[];thunderWarnings=[];thunderLayer.clearLayers();thunderFocusUntil=0;
  }finally{thunderPending=false;}
@@ -157,7 +167,7 @@ async function refreshWaterMap(){
    const note=document.createElement('div');note.textContent='Sist meldt av kommunen. Omtrentlig gateplassering, ikke avgrensning av berørt område.';
    const link=document.createElement('a');link.href=n.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Les kommunens originalmelding';
    popup.append(heading,note,link);
-   const icon=L.divIcon({className:'water-notice-marker',html:'<span style="display:block;background:#1268a5;border:2px solid white;border-radius:50%;width:30px;height:30px;line-height:26px;text-align:center;color:white;font-size:18px">💧</span>',iconSize:[30,30],iconAnchor:[15,15]});
+   const icon=localEventIcon('water');
    L.marker([area.lat,area.lon],{icon}).bindPopup(popup).addTo(waterNoticeLayer);
   }
  }catch(_){waterMapRows=[];waterNoticeLayer.clearLayers();waterFocusUntil=0;}
@@ -334,13 +344,9 @@ function renderTrafficNotices(){
     if(mobile&&visibleNotices>=maxMobileNotices)break;
     visibleNotices++;
     const kind=trafficKind(event);
-    const symbol=kind==='closed'?'⛔':kind==='work'?'⚠':'i';
+    const symbolKind=kind==='closed'?'closed':kind==='work'?'road':'info';
     const label=kind==='closed'?'Stengning':kind==='work'?'Vegarbeid':'Trafikkmelding';
-    const icon=L.divIcon({
-      className:'traffic-notice-icon',
-      html:'<span class="traffic-notice-marker traffic-notice-'+kind+'" aria-label="'+label+'">'+symbol+'</span>',
-      iconSize:[30,32],iconAnchor:[15,32],popupAnchor:[0,-26]
-    });
+    const icon=localEventIcon(symbolKind);
     const details=[
       '<strong>'+safeTrafficText(label)+'</strong>',
       '<div>'+safeTrafficText(event.place||'Kristiansund')+'</div>',
@@ -429,13 +435,13 @@ function renderPoliceAreaNotices(){
  for(const {item,area} of policeResolved){
  const age=now-Date.parse(item.updated_at);
  if(!Number.isFinite(age)||age<0||age>=(item.active?6:3)*3600000)continue;
- const color=item.active?(({brann:'#f59e0b',trafikk:'#ef4444',redning:'#64b5f6'})[item.category]||'#64b5f6'):'#8b949e';
+ const kind=item.active?(({brann:'fire',trafikk:'police',redning:'rescue'})[item.category]||'info'):'ended';
  const label=safeTrafficText(item.label||'Politihendelse');
  const time=new Date(item.updated_at).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'});
  const id=String(item.id||'');
  const url=/^[a-zA-Z0-9_-]{4,70}$/.test(id)?'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(id):'https://www.politiet.no/politiloggen';
  const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><div>'+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div><small>'+(area.landmark?'Markering av navngitt tunnel/bru (Kartverket), ikke hendelsens eksakte posisjon.':'Omtrentlig plassering, ikke eksakt hendelsessted.')+'</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
- L.circleMarker([area.lat,area.lon],{pane:'policeNoticePane',radius:9,color,weight:3,fillColor:color,fillOpacity:0.65}).bindPopup(popup).addTo(policeNoticeLayer);
+ L.marker([area.lat,area.lon],{pane:'policeNoticePane',icon:localEventIcon(kind),title:label+' – '+area.name}).bindPopup(popup).addTo(policeNoticeLayer);
  }
 }
 function focusPoliceNotice(){
@@ -4996,13 +5002,13 @@ window.KsuHeadlineData=()=>{
       message:event.name+' har begynt å bevege seg i havnen',
       detail:'AIS: bekreftet bevegelse etter minst 5 minutter i ro'}]:[];
  const now=Date.now();
- const nearbyThunder=mapTrafficLayerEnabled('thunder')&&now-thunderLoadedAt<180000
-   ?thunderStrikes.filter(r=>thunderAge(r,now)>=-1&&thunderAge(r,now)<=60&&thunderDistance(r.lat,r.lon)<=75)
+ const nearbyThunder=thunderSourceHealth.lightning&&now-thunderLoadedAt<180000
+   ?thunderStrikes.filter(r=>thunderAge(r,now)>=-1&&thunderAge(r,now)<=60&&cityFocusDistanceNm(r.lat,r.lon)<=LOCAL_FOCUS_NM)
      .sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)):[];
  const recentThunder=nearbyThunder.filter(r=>thunderAge(r,now)<=15);
  const nearestThunder=nearbyThunder.reduce((best,r)=>Math.min(best,thunderDistance(r.lat,r.lon)),Infinity);
  const thunderNews=nearbyThunder.length?[{
-   level:recentThunder.length&&nearestThunder<=25?1:3,
+   level:recentThunder.length&&nearestThunder<=LOCAL_FOCUS_NM*1.852?1:3,
    category:'LYN OG TORDEN',
    message:recentThunder.length?'Lyn registrert '+Math.round(thunderDistance(nearbyThunder[0].lat,nearbyThunder[0].lon))+' km fra Kristiansund':
      'Lynaktivitet siste time: '+nearbyThunder.length+' registreringer',
