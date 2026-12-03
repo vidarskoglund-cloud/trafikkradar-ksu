@@ -19,6 +19,8 @@ on:
       - "police-status-v6.js"
       - "weather.js"
       - "worker/src/index.js"
+      - "worker/src/push-aircraft.js"
+      - "tests/background-push.test.cjs"
       - "tests/ais-worker-cpu.test.cjs"
       - "tests/flightaware-overflight.test.cjs"
       - "tests/route-city-fallback.test.cjs"
@@ -67,6 +69,8 @@ on:
       - "police-status-v6.js"
       - "weather.js"
       - "worker/src/index.js"
+      - "worker/src/push-aircraft.js"
+      - "tests/background-push.test.cjs"
       - "tests/ais-worker-cpu.test.cjs"
       - "tests/flightaware-overflight.test.cjs"
       - "tests/route-city-fallback.test.cjs"
@@ -112,6 +116,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check worker/src/push-aircraft.js
+          node --check worker/src/index.js
           node --check pwa-install.js
           node --check traffic-headline.js
           node --check police-status-v6.js
@@ -130,4 +136,4 @@ jobs:
           node --check aircraft/route-cache.js
           node --check aircraft/auto-route-eligibility.js
       - name: Test focused aircraft and map traffic notices
-        run: node --test tests/pwa-install.test.cjs tests/selected-traffic-details.test.cjs tests/timetable-health.test.cjs tests/speedboat-schedule.test.cjs tests/local-source-health.test.cjs tests/weather-alert-geometry.test.cjs tests/local-event-navigation.test.cjs tests/local-map-controls.test.cjs tests/airline-aircraft-icons.test.cjs tests/web-analytics.test.cjs tests/focused-aircraft-auto-map.test.cjs tests/traffic-notice-utils.test.cjs tests/mobile-road-notices.test.cjs tests/police-empty-state.test.cjs tests/road-period-visual.test.cjs tests/aircraft-track-history.test.cjs tests/aircraft-route-cache.test.cjs tests/aircraft-auto-route-eligibility.test.cjs tests/remote-ksu-origin-tracking.test.cjs tests/remote-ksu-ground-taxiing.test.cjs tests/ksu-turnaround-callsign.test.cjs tests/featured-fast-ferry.test.cjs tests/kystekspressen-ais.test.cjs tests/ais-worker-cpu.test.cjs tests/flightaware-overflight.test.cjs tests/route-city-fallback.test.cjs tests/map-focus-geometry.test.cjs tests/map-aircraft-focus-priority.test.cjs tests/map-focus-target.test.cjs tests/map-focus-motion-decision.test.cjs tests/worker-route-diagnostics.test.cjs
+        run: node --test tests/background-push.test.cjs tests/pwa-install.test.cjs tests/selected-traffic-details.test.cjs tests/timetable-health.test.cjs tests/speedboat-schedule.test.cjs tests/local-source-health.test.cjs tests/weather-alert-geometry.test.cjs tests/local-event-navigation.test.cjs tests/local-map-controls.test.cjs tests/airline-aircraft-icons.test.cjs tests/web-analytics.test.cjs tests/focused-aircraft-auto-map.test.cjs tests/traffic-notice-utils.test.cjs tests/mobile-road-notices.test.cjs tests/police-empty-state.test.cjs tests/road-period-visual.test.cjs tests/aircraft-track-history.test.cjs tests/aircraft-route-cache.test.cjs tests/aircraft-auto-route-eligibility.test.cjs tests/remote-ksu-origin-tracking.test.cjs tests/remote-ksu-ground-taxiing.test.cjs tests/ksu-turnaround-callsign.test.cjs tests/featured-fast-ferry.test.cjs tests/kystekspressen-ais.test.cjs tests/ais-worker-cpu.test.cjs tests/flightaware-overflight.test.cjs tests/route-city-fallback.test.cjs tests/map-focus-geometry.test.cjs tests/map-aircraft-focus-priority.test.cjs tests/map-focus-target.test.cjs tests/map-focus-motion-decision.test.cjs tests/worker-route-diagnostics.test.cjs
