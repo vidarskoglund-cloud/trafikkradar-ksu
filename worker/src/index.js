@@ -783,6 +783,23 @@ async function fetchWeather(){
    forecast:result[1].status==='fulfilled'?'available':'unavailable'}
  };
 }
+function validatedWeatherAlertGeometry(g){
+  if(!g||!['Polygon','MultiPolygon'].includes(g.type)||!Array.isArray(g.coordinates))return null;
+  const polygons=g.type==='Polygon'?[g.coordinates]:g.coordinates;
+  let count=0;
+  if(!polygons.length)return null;
+  for(const polygon of polygons){
+    if(!Array.isArray(polygon)||!polygon.length)return null;
+    for(const ring of polygon){
+      if(!Array.isArray(ring)||ring.length<4)return null;
+      count+=ring.length;if(count>50000)return null;
+      if(!ring.every(c=>Array.isArray(c)&&c.length>=2&&Number.isFinite(c[0])&&Number.isFinite(c[1])&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90))return null;
+      if(ring[0][0]!==ring[ring.length-1][0]||ring[0][1]!==ring[ring.length-1][1])return null;
+    }
+  }
+  return {type:g.type,coordinates:g.coordinates};
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") {
@@ -1585,7 +1602,7 @@ export default {
     }
 
     if(url.pathname==='/weather-alerts'){
-      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/weather-alerts');
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/weather-alerts?v=2');
       const hit=await caches.default.match(key);if(hit)return hit;
       try{
         const response=await fetch('https://api.met.no/weatherapi/metalerts/2.0/current.json?lat=63.1115&lon=7.7600&lang=no&geographicDomain=land',{headers:{'User-Agent':'KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)'},signal:AbortSignal.timeout(15000)});
@@ -1595,8 +1612,10 @@ export default {
         const alerts=data.features.flatMap(f=>{
           const p=f.properties||{},level=String(p.riskMatrixColor||'').toLowerCase();
           const interval=f.when?.interval||[];
-          if(p.status!=='Actual'||!['orange','red'].includes(level)||!['Alert','Update'].includes(p.type)||!p.id||!(Date.parse(interval[1])>Date.now()))return [];
-          return [{id:p.id,level,title:String(p.eventAwarenessName||p.event||'Farevarsel'),area:String(p.area||'Kristiansund'),start:interval[0],end:interval[1]}];
+          if(p.status!=='Actual'||!['orange','red'].includes(level)||!['Alert','Update'].includes(p.type)||!p.id||!Number.isFinite(Date.parse(interval[0]))||!(Date.parse(interval[1])>Date.now()))return [];
+          // Preserve the official geometry; never invent a polygon or truncate rings.
+          const geometry=validatedWeatherAlertGeometry(f.geometry);
+          return [{id:String(p.id),level,title:String(p.eventAwarenessName||p.event||'Farevarsel'),area:String(p.area||'Kristiansund'),start:interval[0],end:interval[1],geometry}];
         });
         const out=new Response(JSON.stringify({ok:true,alerts}),{headers:{...corsHeaders(),'Cache-Control':'public, max-age=600, s-maxage=600'}});
         try{await caches.default.put(key,out.clone());}catch(_){}
