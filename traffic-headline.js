@@ -127,7 +127,7 @@ function renderLocalEvents(){
  const items=[...(alerts?.items||[]),...(police?.items||[]),...waterHeadlines(),...roadHeadlines(),...weather,...priorityTraffic].sort((a,b)=>headlinePriority(a)-headlinePriority(b));
  const unavailable=[!police?.available?'Politiloggen':null,(!road||road.stale)?'Veitrafikk':null,Date.now()-waterCheckedAt>600000?'Vannmeldinger':null,!alerts?.available?'MET farevarsler':null,!thunder?.lightning?'Lynobservasjoner':null].filter(Boolean);
  const limited=[road&&!road.complete?'Veitrafikk':null,police?.available&&police.partial?'Politiloggen':null].filter(Boolean);
- const compact=window.matchMedia('(min-width:900px) and (display-mode:browser)').matches&&!document.body.classList.contains('radar-immersive');
+ const compact=window.matchMedia('(display-mode:browser)').matches&&!document.body.classList.contains('radar-immersive');
  const defaultRows=visibleLocalEvents(items,false,compact?2:4);
  const shown=visibleLocalEvents(items,showAllLocal,compact?2:4);
  if(localMore){localMore.hidden=items.length<=defaultRows.length;localMore.setAttribute('aria-expanded',String(showAllLocal));localMore.textContent=showAllLocal?'Vis færre':'Vis flere ('+(items.length-defaultRows.length)+')';}
