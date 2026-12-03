@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-const source=fs.readFileSync(path.join(__dirname,'../police-status.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'../police-status-v6.js'),'utf8');
 const page=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 function harness({response,fail=false}={}){
  const list={children:[],replaceChildren(){this.children=[]},append(el){this.children.push(el)}};
@@ -17,7 +17,7 @@ function harness({response,fail=false}={}){
   fetch:async()=>{await request;if(fail)throw Error('unavailable');return {ok:true,json:async()=>response}},
   setInterval:()=>0,setTimeout:()=>0,clearTimeout:()=>{},console:{warn:()=>{}}};
  vm.createContext(sandbox);vm.runInContext(source,sandbox);
- return {list,stamp,settle:async()=>{resolveRequest();for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));}};
+ return {list,stamp,window:sandbox.window,settle:async()=>{resolveRequest();for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));}};
 }
 test('successful empty response reports no recent police messages',async()=>{
  const h=harness({response:{ok:true,incidents:[]}});await h.settle();
@@ -30,5 +30,11 @@ test('failure reports unavailable source, never falsely claims no messages',asyn
  assert.equal(h.stamp.textContent,'Ikke oppdatert');
 });
 test('browser gets refreshed version of police status script',()=>{
- assert.match(page,/police-status\.js\?v=2/);
+ assert.match(page,/src="police-status-v6\.js\?v=\d+"/);
+});
+
+test('partial source result remains explicitly marked in current event snapshot',async()=>{
+ const h=harness({response:{ok:true,partial:true,incidents:[]}});await h.settle();
+ assert.equal(h.window.KsuPoliceStatus.localEvents().available,true);
+ assert.equal(h.window.KsuPoliceStatus.localEvents().partial,true);
 });
