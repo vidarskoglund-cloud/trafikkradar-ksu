@@ -68,6 +68,8 @@ function renderSourceHealth(police,road,alerts,thunder){
  const rows=[
   ['Fly',traffic.aircraft||'pending'],
   ['Fartøy · AIS',traffic.vessels||'pending'],
+  ['Flytider · Avinor',window.KsuFlightSchedule?.health?.()||'pending'],
+  ['Hurtigbåt · Entur',window.KsuSpeedboatSchedule?.health?.()||'pending'],
   ['Politiloggen',police?.available?police.partial?'limited':'available':'unavailable'],
   ['Veitrafikk · DATEX',road&&!road.stale?road.complete?'available':'limited':'unavailable'],
   ['Vannmeldinger',waterCheckedAt>0&&Date.now()-waterCheckedAt<=600000?'available':'unavailable'],
