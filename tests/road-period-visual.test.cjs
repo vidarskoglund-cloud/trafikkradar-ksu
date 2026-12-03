@@ -13,5 +13,5 @@ test('road statuses are tagged with announced time period, not live activity',()
 test('visual phase cues are distinct and limited to road statuses',()=>{
  for(const phase of ['planned','period','ended','unknown'])
   assert.ok(html.includes('.road-status-unknown[data-phase="'+phase+'"]'));
- assert.match(html,/road-status\.js\?v=15/);
+ assert.match(html,/road-status\.js\?v=16/);
 });
