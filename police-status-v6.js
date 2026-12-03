@@ -101,7 +101,7 @@ window.KsuPoliceStatus={
   return recent().filter(item=>!isTrafficControl(item)&&
      Date.now()-localTime(item.updated_at)<(item.active?2*3600000:30*60000))
    .slice(0,2).map(item=>({
-    level:10,
+    level:item.active?0:6,state:item.active?'active':'ended',
     category:'POLITILOGGEN',
     message:eventLabel(item)+' · '+String(item.landmark||item.street||item.area||'Kristiansund').slice(0,45),
     detail:'Politiloggen '+clock(item.updated_at)+' · '+(item.active?'Pågående':'Avsluttet'),url:policeUrl(item)
