@@ -2169,6 +2169,20 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
   grid-template-areas:"map stats" "map aircraft" "settings settings";
  }
 }
+/* Compact weather summary: two sources, one disclosure. */
+.weather-compact-list{display:grid;gap:3px}
+.weather-compact-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;align-items:baseline;padding:3px 0}
+.weather-compact-line+.weather-compact-line{border-top:1px solid #29445b}
+.weather-compact-name{font-size:11px;color:#b7d3e5}
+.weather-compact-values{font-size:12px;font-weight:700;white-space:nowrap}
+.weather-compact-gust{grid-column:2;font-size:10px;color:#a9c2d5}
+.weather-overview-details summary{cursor:pointer;color:#b7d3e5;font-size:11px;line-height:1.4}
+.weather-overview-details summary:focus-visible{outline:2px solid #6ee7ff}
+.weather-overview-details[open] .weather-block{margin-top:4px}
+@media(min-width:900px) and (display-mode:browser){
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side{margin-top:3px!important;padding-top:3px!important}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-side h3{margin-bottom:2px}
+}
 </style>
 </head>
 <body>
@@ -2281,7 +2295,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="vessel-photos.js?v=17"></script>
 <script src="speedboat-schedule.js?v=8"></script>
 <script src="road-status.js?v=15"></script>
-<script src="weather.js?v=7"></script>
+<script src="weather.js?v=8"></script>
 <script src="map/traffic-notice-utils.js?v=1"></script>
 <script src="map/route-city-fallback.js?v=1"></script>
 <script src="aircraft/track-history.js?v=1"></script>
