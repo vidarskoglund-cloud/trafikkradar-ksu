@@ -3644,9 +3644,10 @@ function vesselTypeCard(v){
  const fields=[...(berth?[['Observert opphold',sharedHarbourStayLabel(berth)+(berth.kind==='quay'?' (AIS-estimat)':'')]]:[]),['MMSI',v.mmsi],['IMO',/^[1-9]\d{6}$/.test(String(v.imo))?v.imo:null],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
  const speed=v.speed!=null&&v.speed!==''&&Number.isFinite(Number(v.speed))?Number(v.speed).toFixed(1)+' knop':'–';
  const course=v.course!=null&&v.course!==''&&Number.isFinite(Number(v.course))?Math.round(Number(v.course))+'°':'–';
+ const mapAttrs=typeof window!=='undefined'?window.KsuTrafficObjectMap?.attrs('vessel',vesselKey(v))||'':'';
  const fieldHtml=fields.map(([name,value])=>'<span data-vessel-field="'+escapeVesselText(name)+'"'+(value==null||value===''?' hidden':'')+'>'+escapeVesselText(name)+': '+escapeVesselText(value??'–')+'</span>').join('');
  return '<section class="vessel-detail'+(stationary?' vessel-detail-stationary':'')+'" aria-label="Valgt skip">'+
- '<div class="vessel-detail-head"><strong id="vessel-detail-name">'+escapeVesselText(title)+'</strong><span>'+escapeVesselText(category)+'</span></div>'+
+ '<div class="vessel-detail-head"'+mapAttrs+'><strong id="vessel-detail-name">'+escapeVesselText(title)+'</strong><span>'+escapeVesselText(category)+'</span><span class="traffic-map-hint"'+(mapAttrs?'':' hidden')+'>Kart</span></div>'+
  (stationary?
    '<small id="vessel-motion-note">Ligger stille i havneområdet</small>'+
    compactStayMarkup(v)+
@@ -3684,6 +3685,7 @@ function updateTypeCard(p){
    if(speed)speed.textContent=vessel.speed!=null&&vessel.speed!==''&&Number.isFinite(Number(vessel.speed))?Number(vessel.speed).toFixed(1)+' knop':'–';
    if(course)course.textContent=vessel.course!=null&&vessel.course!==''&&Number.isFinite(Number(vessel.course))?Math.round(Number(vessel.course))+'°':'–';
    const name=el.querySelector('#vessel-detail-name');if(name)name.textContent=vessel.name||('MMSI '+(vessel.mmsi||'ukjent'));
+   window.KsuTrafficObjectMap?.syncHeader(el.querySelector('.vessel-detail-head'),'vessel',vesselKey(vessel));
    const stayNode=el.querySelector('[data-compact-stay]');
    if(stayNode)stayNode.textContent=sharedHarbourStay(vessel)?
      sharedHarbourStayLabel(sharedHarbourStay(vessel)):'Ligger stille · oppholdstid beregnes';
@@ -4130,13 +4132,15 @@ function renderAvinor(){
     const extra=[info.changed?`Planlagt ${info.scheduled}`:'',
       matched?distanceText:''].filter(Boolean).join(' · ');
     const nextClass=index===0&&!matched?' next':'';
-    return `<div class="schedule-row ${heli?'heli':''} ${matched?'matched':''} ${staleMatched?'stale':''}${nextClass}">
+    const mapAttrs=matched&&status!=='C'&&!livePlane.ksuFlight?._inferredKsuMatch?window.KsuTrafficObjectMap?.attrs('flight',key)||'':'';
+    return `<div class="schedule-row ${heli?'heli':''} ${matched?'matched':''} ${staleMatched?'stale':''}${nextClass}"${mapAttrs}>
       <div class="schedule-direction ${dep?'dep':'arr'}">${dep?'AVG':'ANK'}</div>
       <div class="schedule-main">
         <div class="schedule-flightline">
           <b>${heli?'🚁 ':''}${safeTrafficText(f.flight_id||'Ukjent')}</b>
           <span class="schedule-route">${safeTrafficText(route)}</span>
           ${opStatus?`<span class="schedule-status ${statusClass}">${opStatus}</span>`:''}
+          ${mapAttrs?'<span class="traffic-map-hint">Kart</span>':''}
         </div>
         ${extra?`<div class="schedule-live-detail">${extra}</div>`:''}
       </div>
@@ -5011,8 +5015,9 @@ function render(autoFit=false){
     const previousDetails=$('cards').querySelector('.aircraft-technical-details');
     const keepAircraftDetails=Boolean($('cards').dataset.detailsKey===aircraftDetailsKey&&previousDetails?.open);
     const restoreSummaryFocus=Boolean($('cards').dataset.detailsKey===aircraftDetailsKey&&previousDetails?.querySelector('summary')===document.activeElement);
+    const mapAttrs=window.KsuTrafficObjectMap?.attrs('aircraft',aircraftDetailsKey)||'';
     $('cards').innerHTML=`<div class="card aircraft-card ${localRelevant(shown)?'local-card':''}">
-      <div class="aircraft-head">
+      <div class="aircraft-head"${mapAttrs}>
         <div>
           <div class="aircraft-title">
             <span class="call">${shown.flight||shown.reg||shown.hex||'Ukjent'}</span>
@@ -5022,7 +5027,7 @@ function render(autoFit=false){
           <div class="operator">${escapeVesselText(shown.operator||aircraftAirlineIcon(shown)?.name||service||shown.desc||'')}</div>
           ${specialFlightCategory(shown)?`<div class="special-flight-tag" data-special-role="${specialFlightCategory(shown).id}">${specialFlightCategory(shown).label}</div>`:''}
         </div>
-        <div class="dist">${shown.signalLost?'Siste kjente avstand · ':''}${liveDistanceText(shown)}</div>
+        <div><div class="dist">${shown.signalLost?'Siste kjente avstand · ':''}${liveDistanceText(shown)}</div>${mapAttrs?'<span class="traffic-map-hint">Kart</span>':''}</div>
       </div>
       ${ksuInfo?`<div class="ksu-flight"><b>${shown.ksuFlight?._inferredKsuMatch?'Mulig KSU-avgang':ksuInfo.direction}</b><span>${uncertainKsuRoute?'Rute ikke bekreftet':ksuInfo.route} · planlagt ${ksuInfo.time}${ksuInfo.status?' · '+ksuInfo.status:''}${shown.ksuFlight?._inferredKsuMatch?' · sannsynlig kobling, ikke bekreftet':''}</span></div>`:''}
       ${routeBlock}
@@ -5182,6 +5187,84 @@ function animateAircraftMotion(frameAt){
     // received snapshot. Do not overwrite just the distance with animation.
   }
 }
+// Explicit navigation only: reuse a current map marker, never infer a position.
+function trafficObjectTarget(kind,key){
+ if(!key)return null;
+ if(kind==='vessel'){
+  const object=vessels.find(v=>vesselKey(v)===key);
+  const marker=vesselMarkers.get(key);
+  return object&&marker?{object,marker,layerKey:'vessels'}:null;
+ }
+ if(kind==='flight'){
+  const flight=avinorFlights.find(f=>avinorFlightKey(f)===key);
+  if(!flight||String(flight.status_code||'').toUpperCase()==='C'||!upcomingSchedule(flight,Date.now()))return null;
+  const matches=planes.filter(p=>!p.signalLost&&p.ksuFlight&&!p.ksuFlight._inferredKsuMatch&&avinorFlightKey(p.ksuFlight)===key);
+  if(matches.length!==1)return null;
+  key=planeKey(matches[0]);
+ }else if(kind!=='aircraft')return null;
+ const object=planes.find(p=>!p.signalLost&&planeKey(p)===key);
+ const marker=motionMarkers.get(key)?.marker;
+ return object&&marker?{object,marker,layerKey:'aircraft'}:null;
+}
+function showTrafficObject(kind,key){
+ const target=trafficObjectTarget(kind,key);
+ if(!target||cameraPopupOpen||manualGestureActive)return false;
+ const {object,marker,layerKey}=target;
+ const checkbox=document.getElementById('map-layer-'+layerKey);
+ if(checkbox&&!checkbox.checked){
+  checkbox.checked=true;
+  checkbox.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ if(!map.hasLayer(marker))return false;
+ if(autoMapTransition){map.stop();autoMapTransition=false;}
+ holdManualMapControl();
+ map.closePopup();
+ map.getContainer().scrollIntoView?.({block:'start',behavior:'auto'});
+ map.invalidateSize({pan:false});
+ map.setView(marker.getLatLng(),Math.max(12,Math.min(14,map.getZoom())),{animate:false});
+ if(layerKey==='vessels'){
+  marker.fire('click');
+  marker.openPopup();
+ }else{
+  manualAircraftKey=planeKey(object);
+  selectedVesselTypeKey='';
+  manualVesselSelectionUntil=Date.now()+SMART_MAP_MANUAL_MS;
+  syncVesselSelectionMarkers();
+  selected=object;
+  render(false);
+ }
+ updateMapFocusStatus();
+ return true;
+}
+function trafficObjectAttrs(kind,key){
+ return trafficObjectTarget(kind,key)?' role="button" tabindex="0" data-live-map-kind="'+kind+'" data-live-map-key="'+encodeURIComponent(key)+'" aria-label="Vis objekt på kartet"':'';
+}
+window.KsuTrafficObjectMap={
+ has:(kind,key)=>Boolean(trafficObjectTarget(kind,key)),
+ show:showTrafficObject,attrs:trafficObjectAttrs,
+ syncHeader(node,kind,key){
+  if(!node)return;
+  const available=Boolean(trafficObjectTarget(kind,key));
+  for(const [name,value] of [['role','button'],['tabindex','0'],['data-live-map-kind',kind],['data-live-map-key',encodeURIComponent(key)],['aria-label','Vis objekt på kartet']]){
+   if(available)node.setAttribute(name,value);else node.removeAttribute(name);
+  }
+  const hint=node.querySelector('.traffic-map-hint');if(hint)hint.hidden=!available;
+ }
+};
+function activateTrafficMapRow(event){
+ const node=event.target?.closest?.('[data-live-map-kind][data-live-map-key]');
+ if(!node)return;
+ if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
+ event.preventDefault();
+ const kind=node.getAttribute('data-live-map-kind');
+ let key;try{key=decodeURIComponent(node.getAttribute('data-live-map-key'));}catch(_){return;}
+ if(!showTrafficObject(kind,key)){
+  node.removeAttribute('role');node.removeAttribute('tabindex');node.removeAttribute('data-live-map-kind');node.removeAttribute('data-live-map-key');node.removeAttribute('aria-label');
+  const hint=node.querySelector('.traffic-map-hint');if(hint)hint.hidden=true;
+ }
+}
+document.addEventListener('click',activateTrafficMapRow);
+document.addEventListener('keydown',activateTrafficMapRow);
 function nextRefreshMs(){ return 5000; } // Aircraft snapshot every 5 seconds; vessel polling unchanged.
 async function adaptiveRefresh(){
   if(refreshTimer)clearTimeout(refreshTimer);

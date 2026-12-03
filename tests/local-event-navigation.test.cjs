@@ -52,3 +52,33 @@ test('lightning is a point, official warning is an area, never a guessed marker'
  assert.ok(!f.effects.some(e=>Array.isArray(e)&&e[0]==='point'));
  f.state.warnings=false;assert.equal(f.api.has('warning','w1'),false);
 });
+
+test('traffic rows target only existing live markers and uniquely matched flights',()=>{
+ const a=src.indexOf('function trafficObjectTarget('),b=src.indexOf('function nextRefreshMs(',a);
+ assert.ok(a>=0&&b>a);
+ const actions=[],window={},listeners={};
+ const marker={getLatLng:()=>[63.1,7.8],fire:e=>actions.push(e),openPopup:()=>actions.push('popup')};
+ const flight={flight_id:'SK2305',uniqueId:'f1',status_code:'',schedule_time:'2026-12-03T18:00:00Z'};
+ const plane={hex:'abc',ksuFlight:flight},vessel={mmsi:'123'};
+ const planes=[plane],vessels=[vessel],avinorFlights=[flight];
+ const map={hasLayer:()=>true,getZoom:()=>9,stop:()=>actions.push('stop'),closePopup:()=>{},getContainer:()=>({scrollIntoView:()=>actions.push('scroll')}),invalidateSize:()=>{},setView:(point,zoom)=>actions.push([point,zoom])};
+ const document={getElementById:()=>null,addEventListener:(e,f)=>listeners[e]=f};
+ const setup=new Function('window','document','planes','vessels','avinorFlights','motionMarkers','vesselMarkers','map','holdManualMapControl','render','syncVesselSelectionMarkers','updateMapFocusStatus', 'const vesselKey=v=>v.mmsi,planeKey=p=>p.hex,avinorFlightKey=f=>f.uniqueId,upcomingSchedule=()=>true,SMART_MAP_MANUAL_MS=120000; let cameraPopupOpen=false,manualGestureActive=false,autoMapTransition=true,manualAircraftKey="",selectedVesselTypeKey="",manualVesselSelectionUntil=0,selected=null;'+src.slice(a,b)+';return window.KsuTrafficObjectMap;');
+ const api=setup(window,document,planes,vessels,avinorFlights,new Map([['abc',{marker}]]),new Map([['123',marker]]),map,()=>actions.push('manual'),()=>actions.push('render'),()=>{},()=>{});
+ assert.equal(api.has('flight','f1'),true);
+ assert.equal(api.has('aircraft','abc'),true);
+ assert.equal(api.has('vessel','123'),true);
+ assert.equal(api.has('flight','unknown'),false);
+ assert.equal(api.has('speedboat','800'),false);
+ assert.match(api.attrs('flight','f1'),/data-live-map-kind="flight"/);
+ assert.equal(api.attrs('flight','unknown'),'');
+ assert.equal(api.show('flight','f1'),true);
+ assert.deepEqual(actions,['stop','manual','scroll',[[63.1,7.8],12],'render']);
+ actions.length=0;assert.equal(api.show('vessel','123'),true);
+ assert.deepEqual(actions,['manual','scroll',[[63.1,7.8],12],'click','popup']);
+ plane.signalLost=true;assert.equal(api.has('aircraft','abc'),false);assert.equal(api.show('flight','f1'),false);
+ plane.signalLost=false;flight._inferredKsuMatch=true;assert.equal(api.has('flight','f1'),false);
+ delete flight._inferredKsuMatch;planes.push({hex:'def',ksuFlight:flight});assert.equal(api.has('flight','f1'),false);
+ planes.pop();flight.status_code='C';assert.equal(api.has('flight','f1'),false);
+ assert.equal(typeof listeners.click,'function');assert.equal(typeof listeners.keydown,'function');
+});
