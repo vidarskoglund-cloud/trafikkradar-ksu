@@ -71,9 +71,10 @@ let sourceRenderKey='';
 function renderSourceHealth(police,road,alerts,thunder){
  const root=document.getElementById('live-source-health');if(!root)return;
  const traffic=window.KsuTrafficHealth?.()||{},weather=window.KsuWeather?.weatherHealth?.()||{};
+ const ais=window.KsuAisOverview?.();
  const rows=[
   ['Fly',traffic.aircraft||'pending'],
-  ['Fartøy · AIS',traffic.vessels||'pending'],
+  ['Fartøy · AIS',ais?.state||traffic.vessels||'pending',ais?.count],
   ['Flytider · Avinor',window.KsuFlightSchedule?.health?.()||'pending'],
   ['Hurtigbåt · Entur',window.KsuSpeedboatSchedule?.health?.()||'pending'],
   ['Politiloggen',police?.available?police.partial?'limited':'available':'unavailable'],
@@ -89,10 +90,10 @@ function renderSourceHealth(police,road,alerts,thunder){
  const key=JSON.stringify(rows);if(key===sourceRenderKey)return;sourceRenderKey=key;
  root.replaceChildren();
  const labels={available:'Data mottatt',limited:'Begrenset',unavailable:'Ikke bekreftet',pending:'Kontrollerer',paused:'Pauset','not-connected':'Ikke tilkoblet'};
- for(const [name,state] of rows){
+ for(const [name,state,count] of rows){
   const row=document.createElement('div');row.className='live-source-row';
   const label=document.createElement('span');label.textContent=name;
-  const value=document.createElement('span');value.className='live-source-state';value.dataset.state=state;value.textContent=labels[state]||labels.unavailable;
+  const value=document.createElement('span');value.className='live-source-state';value.dataset.state=state;value.textContent=(labels[state]||labels.unavailable)+(Number.isInteger(count)?' · '+count+' fartøy':'');
   row.append(label,value);root.append(row);
  }
 }
