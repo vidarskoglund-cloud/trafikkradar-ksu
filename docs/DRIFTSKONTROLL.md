@@ -153,3 +153,8 @@ Neste: verifiser Pages-deploy og de nye karttestene, deretter faktisk kartvisnin
 
 
 **Verifisert 03.12.2026 kl. 08.39 CET:** Brukers skjermbilde fra mobil/fullskjerm viser grå politimarkering ved Atlanterhavstunnelen og åpnet popup med «Farlig forbikjøring», 08.09, avsluttet, Kartverket-forbehold og lenke til originalmelding. Stedsoppslag og visning er dermed bekreftet for hendelse 26k4lw. Det er ikke bekreftet at markeringen forsvinner etter tre timer, eller at aktive hendelser får riktig automatisk fokus. Oppdateringsbanneret viste fortsatt gammelt navn; teksten er korrigert i site-update.js, commit cf38bca. Publisering av bannerendring gjenstår å verifisere.
+
+
+### 03.12.2026 – Kristiansund Live, ny hovedside fase 1
+
+Bruker godkjente kart-først-design og lokal situasjonsoversikt. 9b7bb50: større kart på mobil, hendelser øverst, navigasjon Kart/Hendelser/Vær/Rutetider, innstillinger i toppfelt, teknisk flykildeetikett skjult i vanlig nettleservisning, hendelser/vær først i desktop-sidepanel. 331bb5b: Politiloggen eksponerer nylige hendelser med landmark, status og originalmelding. 66d7c52: felles hendelsesliste (maks seks) gjenbruker politi-, vann-, DATEX- og lyn-snapshots; kildestatus for politi, vei og vann, ingen nye forespørsler. da5f922: script-cacheversjoner. Eksisterende immersive/fullskjerm, Worker og 25/50 NM-policy ikke funksjonelt endret. Pages deploy og CI var pågående ved kontroll. Gjenstår: faktisk visuell kontroll på mobil/PC/nettbrett, kilde- og layouttester, bedre symboler, samlet værvarselvisning, mindre duplisering, profil/logo. Eldre fullskjerm og tekniske kildevalg skal bevares. Ikke erklær full funksjonsverifikasjon før test.
