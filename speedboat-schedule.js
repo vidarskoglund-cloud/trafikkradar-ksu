@@ -7,7 +7,12 @@ const CLIENT='vidarskoglund-trafikkradar';
 const REFRESH_MS=10*60*1000;
 const ENTUR='https://api.entur.io';
 const WAIT_MS=12000;
-let lastCalls=null,lastUpdated=0,stopId=null;
+let lastCalls=null,lastUpdated=0,stopId=null,lastFailed=false,attempted=false;
+function health(now=Date.now()){
+ if(!attempted)return 'pending';
+ if(!lastUpdated||now-lastUpdated>=30*60000)return 'unavailable';
+ return lastFailed||now-lastUpdated>25*60000?'limited':'available';
+}
 function text(value){return String(value??'').trim();}
 function clock(value){
  const time=typeof value==='number'&&Number.isFinite(value)?value:Date.parse(text(value));
@@ -93,26 +98,23 @@ function toRows(calls,now=Date.now()){
  for(const call of calls||[]){
   const line=call?.serviceJourney?.line;
   if(!['800','805'].includes(text(line?.publicCode)))continue;
-  if(call.cancellation){
-   // The board covers upcoming sailings, not cancelled trips.
-   continue;
-  }
+
   if(line.transportMode&&!['water','ferry'].includes(line.transportMode))continue;
   const label=text(call.destinationDisplay?.frontText)||'Rute 800';
   for(const [direction,allowed,aimed,expected,actual] of [
    ['ANK',call.forAlighting,call.aimedArrivalTime,call.expectedArrivalTime,call.actualArrivalTime],
    ['AVG',call.forBoarding,call.aimedDepartureTime,call.expectedDepartureTime,call.actualDepartureTime]]){
-   if(allowed===false||actual)continue;
+   if(allowed===false||actual||(call.cancellation===true&&(direction!=='AVG'||allowed!==true)))continue;
    const planned=Date.parse(text(aimed));
    const latest=Date.parse(text(expected));
    const hasPlan=Number.isFinite(planned);
    if(!hasPlan)continue;
-   const changed=Boolean(call.realtime&&!call.predictionInaccurate&&Number.isFinite(latest)&&
+   const changed=Boolean(call.cancellation!==true&&call.realtime&&!call.predictionInaccurate&&Number.isFinite(latest)&&
      Math.abs(latest-planned)>=60000);
    const display=changed?latest:planned;
    if(display<now-5*60000||display>now+26*3600000)continue;
    results.push({direction,when:display,planned,changed,
-    realtime:Boolean(call.realtime&&!call.predictionInaccurate),label,
+    realtime:Boolean(call.cancellation!==true&&call.realtime&&!call.predictionInaccurate),cancelled:call.cancellation===true,label,
     delayed:changed&&latest>planned,code:text(line.publicCode)});
   }
  }
@@ -122,10 +124,10 @@ function toRows(calls,now=Date.now()){
 }
 function rowHtml(row){
  const tag=row.direction==='ANK'?'Ankomst':'Avgang';
- const note=row.changed
+ const note=row.cancelled?'Innstilt':row.changed
    ?(row.delayed?'Forsinket · ':'Tid endret · ')+'planlagt '+clock(row.planned)
    :(row.realtime?'Sanntidsdata · ':'Planlagt tid · ')+tag.toLowerCase();
- return `<div class="speedboat-row ${row.direction==='ANK'?'is-arrival':''}">
+ return `<div class="speedboat-row ${row.direction==='ANK'?'is-arrival':''} ${row.cancelled?'is-cancelled':''}">
   <span class="speedboat-direction">${row.direction}</span>
   <div class="speedboat-main"><strong>${escapeHtml(row.code)}</strong> <small>${escapeHtml(tag)} · ${escapeHtml(row.label)}</small>
   <small>${escapeHtml(note)}</small></div>
@@ -137,17 +139,15 @@ function render(){
  const nodes=['speedboat-list-side','speedboat-list'].map(id=>document.getElementById(id)).filter(Boolean);
  if(!nodes.length)return;
  const rows=toRows(lastCalls||[]);
- const html=lastCalls===null
-  ?'<div class="schedule-empty">Henter rutetider fra Entur…</div>'
-  :rows.length?rows.map(rowHtml).join('')
-   :'<div class="schedule-empty">Ingen kommende avganger eller ankomster for rute 800/805 registrert i Entur.</div>';
+ const state=health();
+ const html=state==='pending'?'<div class="schedule-empty">Henter rutetider fra Entur…</div>':state==='unavailable'?'<div class="schedule-empty">Oppdaterte rutetider fra Entur er ikke tilgjengelige.</div>':(rows.length?rows.map(rowHtml).join(''):'<div class="schedule-empty">Ingen kommende avganger eller ankomster for rute 800/805 i mottatt rutetabell.</div>')+(state==='limited'?'<small class="live-schedule-source" data-state="limited">Siste rutetider kan være utdaterte.</small>':'');
  for(const node of nodes)node.innerHTML=html;
 }
 async function refresh(){
  try{
   const calls=await fetchBoard();
   lastCalls=calls;
-  lastUpdated=Date.now();
+  lastUpdated=Date.now();lastFailed=false;attempted=true;
   for(const call of calls){
    const code=text(call?.serviceJourney?.line?.publicCode),planned=Date.parse(call.aimedDepartureTime||'');
    if(call.cancellation!==true||call.forBoarding===false||!['800','805'].includes(code)||!Number.isFinite(planned)||planned<Date.now()-300000||planned>Date.now()+24*3600000)continue;
@@ -156,24 +156,13 @@ async function refresh(){
   render();
  }catch(err){
   console.warn('Hurtigbåtruter fra Entur er ikke tilgjengelige:',err);
-  if(lastCalls&&Date.now()-lastUpdated<30*60*1000){
-   render();
-   // Warn about stale information rather than silently presenting old results.
-   for(const node of [document.getElementById('speedboat-list-side'),document.getElementById('speedboat-list')]){
-    if(node)node.insertAdjacentHTML('beforeend','<small class="speedboat-credit">Siste rutekontroll mislyktes. Tidene kan være utdaterte.</small>');
-   }
-  }else{
-   lastCalls=null;
-   for(const node of [document.getElementById('speedboat-list-side'),document.getElementById('speedboat-list')]){
-    if(node)node.innerHTML='<div class="schedule-empty">Rutetider fra Entur er ikke tilgjengelige akkurat nå.</div>';
-   }
-  }
+  lastFailed=true;attempted=true;render();
  }
 }
-window.KsuSpeedboatSchedule={toRows,pickKristiansundQuay,render,refresh};
+window.KsuSpeedboatSchedule={toRows,pickKristiansundQuay,render,refresh,health};
 if(typeof document!=='undefined'&&(document.getElementById('speedboat-list-side')||document.getElementById('speedboat-list'))){
  void refresh();
  setInterval(refresh,REFRESH_MS);
- setInterval(()=>{if(lastCalls)render();},60000);
+ setInterval(render,60000);
 }
 })();
