@@ -116,9 +116,9 @@ test('one-screen desktop layout keeps expandable weather and prioritized object 
  assert.match(css,/#immersive-sheet-content\{order:-3\}/);
  assert.match(css,/\.weather-side\{order:-2\}/);
  assert.match(css,/\.live-schedule-group\{order:-1/);
- assert.match(weather,/extra\.className='weather-extra'/);
- assert.match(weather,/compact&&index>=2&&row\[0\]!=='Vindkast'/);
- assert.match(weather,/opened\.has\('observation'\)/);
+ assert.match(weather,/details\.className='weather-overview-details'/);
+ assert.match(weather,/if\(compact\)compactWeatherOverview\(root,data,expanded\)/);
+ assert.match(weather,/details\.open=expanded/);
  assert.match(weather,/Ingen fersk METAR/);
  assert.doesNotMatch(css,/overflow:hidden|line-clamp/);
 });
@@ -138,4 +138,23 @@ test('normal AIS counts are in source details, not in main overview; stale and u
  assert.match(html,/#vessel-live-status\[data-state="available"\]\{display:none!important\}/);
  assert.match(html,/grid-template-areas:"map stats" "map aircraft" "settings settings"/);
  assert.match(app,/map\.invalidateSize\(\{pan:false\}\)/);
+});
+
+test('weather summary keeps measured and forecast values separate, with gusts and explicit unavailable status',()=>{
+ const a=weather.indexOf('function format('),b=weather.indexOf('function item(',a);
+ const c=weather.indexOf('function compactWeatherRows('),d=weather.indexOf('function compactWeatherOverview(',c);
+ assert.ok(a>=0&&b>a&&c>=0&&d>c);
+ const rows=new Function(weather.slice(a,b)+weather.slice(c,d)+';return compactWeatherRows')();
+ const now=Date.parse('2026-12-03T11:00:00Z');
+ const data={forecast:{valid_at:new Date(now).toISOString(),temperature_c:8.2,wind_mps:10.3,gust_mps:null},observation:{observed_at:new Date(now-60000).toISOString(),temperature_c:8,wind_mps:11.8,gust_mps:17}};
+ const result=rows(data,now);
+ assert.equal(result[0].title,'Sentrum · prognose');
+ assert.equal(result[0].temperature,'8.2 °C');assert.equal(result[0].wind,'10.3 m/s');assert.equal(result[0].gust,'');
+ assert.equal(result[1].title,'Kvernberget · målt');
+ assert.equal(result[1].temperature,'8.0 °C');assert.equal(result[1].gust,'17.0 m/s');
+ assert.equal(rows(data,now+3*3600000)[1].fresh,false);
+ assert.ok(rows(null,now).every(x=>!x.fresh&&x.temperature==='–'&&x.gust===''));
+ assert.match(weather,/row\.fresh\?row\.temperature\+' · '\+row\.wind:'Ikke tilgjengelig'/);
+ assert.match(weather,/details\.append\(summary,\.\.\.cards\)/);
+ assert.match(html,/\.weather-overview-details summary:focus-visible/);
 });
