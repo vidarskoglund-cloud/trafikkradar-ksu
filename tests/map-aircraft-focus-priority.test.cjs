@@ -36,10 +36,18 @@ test('special service receives local boost without overriding stronger KSU evide
  assert.equal(score({groundLike:true,stationary:false,d:1,role:{rank:4.8}}),6);
 });
 test('priority module loads before app and legacy rank sequence has been removed',()=>{
- const helper=html.indexOf('map/aircraft-focus-priority.js?v=1');
+ const helper=html.indexOf('map/aircraft-focus-priority.js?v=2');
  const main=html.indexOf('app.js?v=');
  assert.ok(helper>=0 && helper<main);
  assert.match(app,/rankAircraftMapFocus\(\{/);
  assert.doesNotMatch(app,/if\(groundLike&&!stationary\)rank=6/);
  assert.match(src,/if\(groundLike&&!stationary\)rank=6/);
+});
+
+test('response service tier is distinct from ordinary aircraft, helicopter and vessel priority',()=>{
+ for(const id of ['rescue','police','ambulance'])assert.equal(ctx.trafficFocusRank({id}),20);
+ for(const id of ['military','coastguard','preparedness','helicopter'])assert.equal(ctx.trafficFocusRank({id}),3);
+ assert.equal(ctx.trafficFocusRank(null),3);
+ assert.match(app,/rank:trafficFocusRank\(priorityResponse\?role:null\)/);
+ assert.match(app,/key:'bat:'\+m.key,rank:trafficFocusRank\(null\)/);
 });
