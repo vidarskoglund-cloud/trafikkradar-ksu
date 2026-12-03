@@ -93,7 +93,7 @@ window.KsuPoliceStatus={
     level:item.active?2:6,category:'POLITILOGGEN',
     message:eventLabel(item)+' · '+String(item.landmark||item.street||item.area||'Kristiansund').slice(0,60),
     detail:clock(item.updated_at)+' · '+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen'),
-    state:item.active?'active':'ended',url:policeUrl(item)
+    state:item.active?'active':'ended',url:policeUrl(item),mapSource:'police',mapId:item.id
   }))};
  },
  headlines(){
