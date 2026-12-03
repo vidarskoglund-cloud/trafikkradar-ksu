@@ -49,6 +49,7 @@ let localPhotoRecords=[];
 
 // MET warning polygons and observed lightning are separate data types.
 const thunderLayer=L.layerGroup().addTo(map);
+const weatherAlertLayer=L.layerGroup().addTo(map);
 let thunderStrikes=[],thunderWarnings=[],thunderLoadedAt=0,thunderPending=false;
 let thunderSourceHealth={lightning:false,warnings:false};
 window.KsuThunderStatus=()=>({lightning:thunderSourceHealth.lightning&&Date.now()-thunderLoadedAt<180000,warnings:thunderSourceHealth.warnings&&Date.now()-thunderLoadedAt<180000});
@@ -69,10 +70,46 @@ function localEventIcon(kind){
  const [symbol,style]=styles[kind]||styles.info;
  return L.divIcon({className:'local-event-pin-wrap',html:'<span class="local-event-pin local-event-pin-'+style+'" aria-hidden="true">'+symbol+'</span>',iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-16]});
 }
+// General MET warnings reuse the existing weather-alerts snapshot.
+let weatherAlertRenderKey='';
+function refreshWeatherAlertMap(){
+ const now=Date.now();
+ const alerts=window.KsuWeather?.mapAlerts?.()||[];
+ const thunderIds=new Set(thunderLayer.getLayers().filter(m=>m.options?.localEventKind==='warning').map(m=>String(m.options.localEventId)));
+ const rows=alerts.filter(a=>a.geometry&&['Polygon','MultiPolygon'].includes(a.geometry.type)&&
+  ['orange','red'].includes(a.level)&&Date.parse(a.end)>now&&!thunderIds.has(String(a.id)));
+ const key=JSON.stringify(rows);
+ if(key===weatherAlertRenderKey)return;
+ weatherAlertRenderKey=key;weatherAlertLayer.clearLayers();
+ for(const a of rows){
+  try{
+   const color=a.level==='red'?'#d52937':'#e36b16';
+   const planned=Date.parse(a.start)>now;
+   const popup=document.createElement('div');
+   const heading=document.createElement('strong');heading.textContent=(a.level==='red'?'Rødt':'Oransje')+' farevarsel: '+a.title;
+   const area=document.createElement('div');area.textContent=a.area;
+   const time=document.createElement('div');time.textContent=(planned?'Planlagt':'Gjeldende varselperiode')+' · '+new Date(a.start).toLocaleString('nb-NO',{timeZone:'Europe/Oslo'})+' – '+new Date(a.end).toLocaleString('nb-NO',{timeZone:'Europe/Oslo'});
+   const note=document.createElement('small');note.textContent='Offisielt varselområde fra MET Norway. Ikke en observert hendelse eller nøyaktig skadeplassering.';
+   popup.append(heading,area,time,note);
+   const layer=L.geoJSON({type:'Feature',geometry:a.geometry,properties:{}},{localEventId:String(a.id),localEventKind:'warning',style:{color,weight:2,fillColor:color,fillOpacity:0.13,dashArray:'6 4'}});
+   if(!layer.getBounds().isValid())continue;
+   layer.bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(weatherAlertLayer);
+  }catch(_){}
+ }
+}
+window.KsuWeatherMap={
+ refresh:refreshWeatherAlertMap,
+ find(id){
+  const alerts=window.KsuWeather?.mapAlerts?.()||[];
+  if(!alerts.some(a=>String(a.id)===String(id)&&a.geometry&&Date.parse(a.end)>Date.now()))return null;
+  return weatherAlertLayer.getLayers().find(m=>String(m.options?.localEventId)===String(id))||null;
+ }
+};
+setInterval(refreshWeatherAlertMap,60000);
 function drawThunder(){
  thunderLayer.clearLayers();
  const now=Date.now();
- if(now-thunderLoadedAt>15*60000)return;
+ if(now-thunderLoadedAt>15*60000){refreshWeatherAlertMap();return;}
  for(const f of thunderWarnings){
   const p=f.properties||{};if(!(Date.parse(p.end)>now))continue;
   const color=({yellow:'#c49000',orange:'#e36b16',red:'#d52937'})[p.level]||'#c49000';
@@ -90,6 +127,7 @@ function drawThunder(){
   popup.textContent='Observert lyn · MET Frost · '+new Date(row.time).toLocaleTimeString('no-NO')+' · '+thunderDistance(row.lat,row.lon).toFixed(1)+' km fra Kristiansund'+(Number.isFinite(row.ka)?' · '+row.ka+' kA':'');
   L.marker([row.lat,row.lon],{icon,localEventId:String(row.id),localEventKind:'lightning',title:'Observert lyn'}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(thunderLayer);
  }
+ refreshWeatherAlertMap();
 }
 async function refreshThunder(){
  if(thunderPending)return;thunderPending=true;
@@ -108,7 +146,7 @@ async function refreshThunder(){
  }catch(_){
   thunderSourceHealth={lightning:false,warnings:false};
   thunderNotice('Lyn og torden: datakilde utilgjengelig');
-  thunderStrikes=[];thunderWarnings=[];thunderLayer.clearLayers();thunderFocusUntil=0;
+  thunderStrikes=[];thunderWarnings=[];thunderLayer.clearLayers();thunderFocusUntil=0;refreshWeatherAlertMap();
  }finally{thunderPending=false;}
 }
 function thunderCandidate(now){
@@ -494,6 +532,10 @@ function localEventMarker(source,id){
   return String(item.id)===String(id)&&Number.isFinite(age)&&age>=0&&age<(item.active?6:3)*3600000;
  }))return null;
  if(source==='lightning'&&(!window.KsuThunderStatus().lightning||!thunderStrikes.some(r=>String(r.id)===String(id)&&thunderAge(r)>=-1&&thunderAge(r)<=60)))return null;
+ if(source==='warning'){
+  const official=window.KsuWeatherMap?.find(id);
+  if(official)return official;
+ }
  if(source==='warning'&&(!window.KsuThunderStatus().warnings||!thunderWarnings.some(f=>String(f.properties?.id)===String(id)&&Date.parse(f.properties?.end)>Date.now())))return null;
  const group=source==='police'?policeNoticeLayer:source==='water'?waterNoticeLayer:source==='lightning'||source==='warning'?thunderLayer:null;
  if(!group)return null;
@@ -5144,7 +5186,7 @@ window.KsuPhotoCandidates=function(){
  return {at:Date.now(),items};
 };
 
-;(()=>{const layers={aircraft:[layer,routeLayer,trackLayer],vessels:[vesselLayer,vesselGuideLayer],thunder:[thunderLayer],water:[waterNoticeLayer],cameras:[harborCameraLayer],aquaculture:[aquacultureLayer],traffic:[trafficNoticeLayer],police:[policeNoticeLayer]};for(const [key,groups] of Object.entries(layers)){const input=document.getElementById('map-layer-'+key);if(!input)continue;try{input.checked=localStorage.getItem('ksu-map-layer-'+key)!=='off';}catch(e){}function apply(){for(const group of groups){if(input.checked){if(!map.hasLayer(group))group.addTo(map);}else if(map.hasLayer(group))map.removeLayer(group);}}input.addEventListener('change',()=>{apply();try{localStorage.setItem('ksu-map-layer-'+key,input.checked?'on':'off');}catch(e){}if(key==='aircraft'||key==='vessels'){if(autoMapTransition){map.stop();autoMapTransition=false;}overflightIntroUntil=0;smartMapTarget={key:'normal',rank:0};smartMapLastTrafficAt=0;smartMapLastMoveAt=0;fitMap(planes,settings());}});apply();}})();
+;(()=>{const layers={aircraft:[layer,routeLayer,trackLayer],vessels:[vesselLayer,vesselGuideLayer],thunder:[thunderLayer,weatherAlertLayer],water:[waterNoticeLayer],cameras:[harborCameraLayer],aquaculture:[aquacultureLayer],traffic:[trafficNoticeLayer],police:[policeNoticeLayer]};for(const [key,groups] of Object.entries(layers)){const input=document.getElementById('map-layer-'+key);if(!input)continue;try{input.checked=localStorage.getItem('ksu-map-layer-'+key)!=='off';}catch(e){}function apply(){for(const group of groups){if(input.checked){if(!map.hasLayer(group))group.addTo(map);}else if(map.hasLayer(group))map.removeLayer(group);}}input.addEventListener('change',()=>{apply();try{localStorage.setItem('ksu-map-layer-'+key,input.checked?'on':'off');}catch(e){}if(key==='aircraft'||key==='vessels'){if(autoMapTransition){map.stop();autoMapTransition=false;}overflightIntroUntil=0;smartMapTarget={key:'normal',rank:0};smartMapLastTrafficAt=0;smartMapLastMoveAt=0;fitMap(planes,settings());}});apply();}})();
 
 
 // Compact controls beside Leaflet's zoom buttons, also available in fullscreen.
