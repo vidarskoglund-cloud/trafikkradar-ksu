@@ -2319,7 +2319,6 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
   const button=document.getElementById('local-source-details');
   if(!button)return;
   button.hidden=false;
-  document.body.classList.add('live-compact-ready');
   button.addEventListener('click',()=>{
    const open=document.body.classList.toggle('live-source-details-open');
    button.setAttribute('aria-expanded',String(open));
