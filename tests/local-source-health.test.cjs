@@ -84,7 +84,7 @@ test('footer sources are accessible in a native disclosure and map attribution s
  assert.match(html,/\.live-footer-sources summary:focus-visible/);
 });
 test('desktop compact overview preserves readable event and weather contents',()=>{
- const a=html.indexOf('/* Phase 13:'),b=html.indexOf('</style>',a);
+ const a=html.indexOf('/* Phase 13:'),b=html.indexOf('/* Phase 15:',a);
  assert.ok(a>=0&&b>a);
  const css=html.slice(a,b);
  assert.match(css,/@media\(min-width:900px\) and \(display-mode:browser\)/);
@@ -110,7 +110,7 @@ test('compact overview never hides a priority safety event and supports expansio
  assert.match(html,/<summary id="local-source-summary">/);
 });
 test('one-screen desktop layout keeps expandable weather and prioritized object visible',()=>{
- const a=html.indexOf('/* Phase 15:'),b=html.indexOf('</style>',a);
+ const a=html.indexOf('/* Phase 15:'),b=html.indexOf('/* Phase 15 follow-up:',a);
  assert.ok(a>=0&&b>a);
  const css=html.slice(a,b);
  assert.match(css,/#immersive-sheet-content\{order:-3\}/);
@@ -245,4 +245,27 @@ test('inline map action shares event heading, appears only for known locations a
  assert.match(html,/\.live-event-title-line\{display:flex/);
  assert.match(html,/\.live-event-locate\{[^}]*min-height:24px/);
  assert.match(html,/@media\(pointer:coarse\)\{\.live-event-locate\{min-height:44px\}/);
+});
+
+test('automatic aircraft details stop at 50 NM while explicit manual selection remains available',()=>{
+ const a=app.indexOf('function automaticAircraftDetailEligible('),b=app.indexOf('function render(autoFit=false)',a);
+ assert.ok(a>=0&&b>a);
+ const choose=new Function('ksuDistanceNm','planeKey','smartPlaneIdentity','MAX_AIRCRAFT_FOCUS_NM',app.slice(a,b)+';return chooseAircraftDetail')(p=>p.d,p=>p.hex,p=>'fly:'+p.hex,50);
+ const far={hex:'fin7',d:74.6},near={hex:'wf',d:12},edge={hex:'edge',d:50},lost={hex:'lost',d:1,signalLost:true};
+ assert.equal(choose([far],far,'fly:fin7','',100,0),null);
+ assert.equal(choose([far,edge],far,'','',100,0),edge);
+ assert.equal(choose([far,near],far,'fly:fin7','',100,0),near);
+ assert.equal(choose([far,near],near,'fly:wf','fin7',100,200),far);
+ assert.equal(choose([far,near],far,'','fin7',200,200),near);
+ assert.equal(choose([lost],lost,'fly:lost','lost',100,200),null);
+ assert.match(app,/manualAircraftKey=planeKey\(p\)/);
+ assert.match(app,/const shown=chooseAircraftDetail\(/);
+});
+test('header diagnostics and tracking status occupy separate bounded rows',()=>{
+ const a=html.indexOf('/* Keep settings, source warning and tracking status');
+ const css=html.slice(a,html.indexOf('</style>',a));
+ assert.match(css,/grid-template-rows:auto auto/);
+ assert.match(css,/\.source-warning-wrap\{grid-column:1;grid-row:1/);
+ assert.match(css,/#status\{grid-column:1\/-1;grid-row:2/);
+ assert.match(css,/max-height:100%;overflow:hidden/);
 });

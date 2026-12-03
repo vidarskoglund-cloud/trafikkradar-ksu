@@ -2250,6 +2250,17 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .map-settings-sources .live-source-row{font-size:13px}
 .map-settings-sources>small{display:block;color:#a9c2d5;margin-top:6px;font-size:12px}
 @media(pointer:coarse){#local-events-more,#source-warning{min-height:44px}}
+/* Keep settings, source warning and tracking status in a bounded header. */
+@media(min-width:900px) and (display-mode:browser){
+ body:not(.display-on):not(.radar-immersive) header>.live-header-actions{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;
+  align-items:center;justify-items:end;gap:3px 8px;min-width:0;max-height:100%;overflow:hidden;
+ }
+ body:not(.display-on):not(.radar-immersive) .live-header-actions .live-settings-link{grid-column:2;grid-row:1;min-height:28px;padding:4px 7px;white-space:nowrap}
+ body:not(.display-on):not(.radar-immersive) .source-warning-wrap{grid-column:1;grid-row:1;min-width:0}
+ body:not(.display-on):not(.radar-immersive) .source-warning-wrap button{white-space:nowrap;min-height:24px}
+ body:not(.display-on):not(.radar-immersive) .live-header-actions #status{grid-column:1/-1;grid-row:2;min-width:0;max-width:100%;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 </style>
 </head>
 <body>
@@ -2373,7 +2384,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261203-group-traffic"></script>
+<script src="app.js?v=20261203-final-polish"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=9"></script>
