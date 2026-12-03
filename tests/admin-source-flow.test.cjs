@@ -5,7 +5,9 @@ const path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'../admin.html'),'utf8');
 const js=fs.readFileSync(path.join(__dirname,'../admin.js'),'utf8');
 test('aircraft position source is first, routing and inactive positions separate',()=>{
- const order=['1. Flyposisjoner – aktiv kilde','2. Ruteoppslag – egen tjeneste','3. Flyposisjonskilder som ikke brukes nå','Slik flyter dataene'];
+ const order=['Aktiv flyposisjonskilde · lokal måling','Historiske, ikke aktive posisjonskilder','Gratis ruteoppslag · 25 NM'];
+ assert.ok(order.every(label=>html.includes(label)));
+ assert.match(html,/FlightAware · kostnadskontroll/);
  for(let i=1;i<order.length;i++)assert.ok(html.indexOf(order[i])>html.indexOf(order[i-1]));
  assert.match(html,/id="sources"/);assert.match(html,/id="inactive-sources"/);
  assert.match(js,/const sources=\[\['adsb\.fi','adsbFi'\]/);
