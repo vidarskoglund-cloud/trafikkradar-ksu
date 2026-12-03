@@ -78,7 +78,7 @@ function refreshWeatherAlertMap(){
  const thunderIds=new Set(thunderLayer.getLayers().filter(m=>m.options?.localEventKind==='warning').map(m=>String(m.options.localEventId)));
  const rows=alerts.filter(a=>a.geometry&&['Polygon','MultiPolygon'].includes(a.geometry.type)&&
   ['orange','red'].includes(a.level)&&Date.parse(a.end)>now&&!thunderIds.has(String(a.id)));
- const key=JSON.stringify(rows);
+ const key=JSON.stringify(rows.map(a=>[a,Date.parse(a.start)>now]));
  if(key===weatherAlertRenderKey)return;
  weatherAlertRenderKey=key;weatherAlertLayer.clearLayers();
  for(const a of rows){
