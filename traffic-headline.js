@@ -68,6 +68,10 @@ const localSourceStatus=document.getElementById('local-source-status');
 let localListKey='',showAllLocal=false;
 localMore?.addEventListener('click',()=>{showAllLocal=!showAllLocal;renderLocalEvents();});
 let sourceRenderKey='';
+function criticalSourceGaps(rows){
+ const critical=new Set(['Politiloggen','Vannmeldinger','Røde/oransje farevarsler','Lynobservasjoner','Tordenvarsler']);
+ return rows.filter(([name,state])=>critical.has(name)&&state==='unavailable').map(([name])=>name);
+}
 function renderSourceHealth(police,road,alerts,thunder){
  const root=document.getElementById('live-source-health');if(!root)return;
  const traffic=window.KsuTrafficHealth?.()||{},weather=window.KsuWeather?.weatherHealth?.()||{};
@@ -88,6 +92,13 @@ function renderSourceHealth(police,road,alerts,thunder){
   ['Tordenvarsler',thunder?.warnings?'available':'unavailable']
  ];
  const key=JSON.stringify(rows);if(key===sourceRenderKey)return;sourceRenderKey=key;
+ const gaps=criticalSourceGaps(rows),warning=document.getElementById('source-warning');
+ if(warning){
+  warning.hidden=!gaps.length;
+  warning.textContent='Kildeavvik ('+gaps.length+')';
+  warning.title='Ikke bekreftet oppdatert: '+gaps.join(', ');
+  warning.setAttribute?.('aria-label',warning.title+' – åpne datakilder');
+ }
  root.replaceChildren();
  const labels={available:'Data mottatt',limited:'Begrenset',unavailable:'Ikke bekreftet',pending:'Kontrollerer',paused:'Pauset','not-connected':'Ikke tilkoblet'};
  for(const [name,state,count] of rows){
@@ -119,7 +130,7 @@ function renderLocalEvents(){
  const compact=window.matchMedia('(min-width:900px) and (display-mode:browser)').matches&&!document.body.classList.contains('radar-immersive');
  const defaultRows=visibleLocalEvents(items,false,compact?2:4);
  const shown=visibleLocalEvents(items,showAllLocal,compact?2:4);
- if(localMore){localMore.hidden=items.length<=defaultRows.length;localMore.setAttribute('aria-expanded',String(showAllLocal));localMore.textContent=showAllLocal?'Vis færre':'Vis flere hendelser ('+(items.length-defaultRows.length)+')';}
+ if(localMore){localMore.hidden=items.length<=defaultRows.length;localMore.setAttribute('aria-expanded',String(showAllLocal));localMore.textContent=showAllLocal?'Vis færre':'Vis flere ('+(items.length-defaultRows.length)+')';}
  const mapAvailable=shown.map(x=>Boolean(x.mapSource&&window.KsuLocalEventMap?.has(x.mapSource,x.mapId)));
  const key=JSON.stringify([shown,unavailable,limited,mapAvailable,compact]);
  if(key===localListKey)return;
