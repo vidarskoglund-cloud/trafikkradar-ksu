@@ -246,3 +246,25 @@ test('inline map action shares event heading, appears only for known locations a
  assert.match(html,/\.live-event-locate\{[^}]*min-height:24px/);
  assert.match(html,/@media\(pointer:coarse\)\{\.live-event-locate\{min-height:44px\}/);
 });
+
+test('automatic aircraft details stop at 50 NM while explicit manual selection remains available',()=>{
+ const a=app.indexOf('function automaticAircraftDetailEligible('),b=app.indexOf('function render(autoFit=false)',a);
+ assert.ok(a>=0&&b>a);
+ const choose=new Function('ksuDistanceNm','planeKey','smartPlaneIdentity','MAX_AIRCRAFT_FOCUS_NM',app.slice(a,b)+';return chooseAircraftDetail')(p=>p.d,p=>p.hex,p=>'fly:'+p.hex,50);
+ const far={hex:'fin7',d:74.6},near={hex:'wf',d:12},edge={hex:'edge',d:50},lost={hex:'lost',d:1,signalLost:true};
+ assert.equal(choose([far],far,'fly:fin7','',100,0),null);
+ assert.equal(choose([far,edge],far,'','',100,0),edge);
+ assert.equal(choose([far,near],far,'fly:fin7','',100,0),near);
+ assert.equal(choose([far,near],near,'fly:wf','fin7',100,200),far);
+ assert.equal(choose([far,near],far,'','fin7',200,200),near);
+ assert.equal(choose([lost],lost,'fly:lost','lost',100,200),null);
+ assert.match(app,/manualAircraftKey=planeKey\(p\)/);
+ assert.match(app,/const shown=chooseAircraftDetail\(/);
+});
+test('header diagnostics and tracking status occupy separate bounded rows',()=>{
+ const css=html.slice(html.indexOf('/* Keep settings, source warning and tracking status'),html.indexOf('</style>'));
+ assert.match(css,/grid-template-rows:auto auto/);
+ assert.match(css,/\.source-warning-wrap\{grid-column:1;grid-row:1/);
+ assert.match(css,/#status\{grid-column:1\/-1;grid-row:2/);
+ assert.match(css,/max-height:100%;overflow:hidden/);
+});
