@@ -93,7 +93,7 @@ async function fetchBoard(){
  }finally{clearTimeout(timer);}
 }
 
-function toRows(calls,now=Date.now()){
+function toRows(calls,now=Date.now(),limit=2){
  const results=[];
  for(const call of calls||[]){
   const line=call?.serviceJourney?.line;
@@ -120,7 +120,7 @@ function toRows(calls,now=Date.now()){
  }
  return results.sort((a,b)=>a.when-b.when)
   .filter((row,i,all)=>all.findIndex(r=>r.direction===row.direction&&r.when===row.when&&r.label===row.label)===i)
-  .slice(0,2);
+  .slice(0,limit);
 }
 function rowHtml(row){
  const tag=row.direction==='ANK'?'Ankomst':'Avgang';
@@ -138,10 +138,14 @@ function rowHtml(row){
 function render(){
  const nodes=['speedboat-list-side','speedboat-list'].map(id=>document.getElementById(id)).filter(Boolean);
  if(!nodes.length)return;
- const rows=toRows(lastCalls||[]);
+ const rows=toRows(lastCalls||[],Date.now(),6);
  const state=health();
- const html=state==='pending'?'<div class="schedule-empty">Henter rutetider fra Entur…</div>':state==='unavailable'?'<div class="schedule-empty">Oppdaterte rutetider fra Entur er ikke tilgjengelige.</div>':(rows.length?rows.map(rowHtml).join(''):'<div class="schedule-empty">Ingen kommende avganger eller ankomster for rute 800/805 i mottatt rutetabell.</div>')+(state==='limited'?'<small class="live-schedule-source" data-state="limited">Siste rutetider kan være utdaterte.</small>':'');
- for(const node of nodes)node.innerHTML=html;
+ const html=state==='pending'?'<div class="schedule-empty">Henter rutetider fra Entur…</div>':state==='unavailable'?'<div class="schedule-empty">Oppdaterte rutetider fra Entur er ikke tilgjengelige.</div>':(rows.length?rows.slice(0,2).map(rowHtml).join(''):'<div class="schedule-empty">Ingen kommende avganger eller ankomster for rute 800/805 i mottatt rutetabell.</div>')+(state==='limited'?'<small class="live-schedule-source" data-state="limited">Siste rutetider kan være utdaterte.</small>':'');
+ for(const node of nodes){
+  const expanded=Boolean(node.querySelector?.('.schedule-more')?.open);
+  const extra=state==='available'||state==='limited'?rows.slice(2):[];
+  node.innerHTML=html+(extra.length?'<details class="schedule-more"'+(expanded?' open':'')+'><summary>Flere båttider ('+extra.length+')</summary>'+extra.map(rowHtml).join('')+'</details>':'');
+ }
 }
 async function refresh(){
  try{
