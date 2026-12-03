@@ -68,7 +68,9 @@ test('existing map focus hold, manual pause and 50 NM count are retained',()=>{
  assert.match(source,/SMART_MAP_HOLD_MS=30000/);
  assert.match(source,/SMART_MAP_MANUAL_MS=120000/);
  assert.match(source,/if\(now<manualMapUntil\)return/);
- assert.match(source,/nearCount=planes\.filter\(p=>!p\.signalLost&&ksuDistanceNm\(p\)<=50\)\.length/);
+ const stats=new Function('ksuDistanceNm',extract('function aircraftSnapshotStats(','function render(autoFit=')+';return aircraftSnapshotStats')(p=>p.distance);
+ assert.deepEqual(stats([plane(49),plane(50),plane(51),plane(12,{signalLost:true})]),{nearCount:2,closestText:'49.0 NM'});
+ assert.deepEqual(stats([plane(51)]),{nearCount:0,closestText:'51.0 NM'});
 });
 test('panel changes title based on fly relevance, and 25 NM banner stays separate',()=>{
  assert.match(source,/aircraft-panel-title/);
