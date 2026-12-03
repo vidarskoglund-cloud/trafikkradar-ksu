@@ -2294,8 +2294,6 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  body:not(.display-on):not(.radar-immersive) main>#stats{order:-2;padding:6px 2px;margin:0;min-height:40px;flex-shrink:0}
  body:not(.display-on):not(.radar-immersive) main>#vessel-live-status{order:-1}
  body:not(.display-on):not(.radar-immersive) main>#map{order:0;height:54svh;min-height:260px;max-height:560px;flex-shrink:0}
- body:not(.display-on):not(.radar-immersive) .mobile-quick-nav{order:1;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
- body:not(.display-on):not(.radar-immersive) .mobile-quick-nav a{min-height:44px;font-size:12px;padding:0 2px}
  body:not(.display-on):not(.radar-immersive) main>.local-events-overview{order:2;margin:0;padding:9px 10px}
  body:not(.display-on):not(.radar-immersive) main>.nearest-panel{order:3;display:flex!important;flex-direction:column;gap:7px;height:auto;max-height:none;overflow:visible;background:transparent;border:0;padding:0;margin:0;box-shadow:none}
  body:not(.display-on):not(.radar-immersive) .nearest-panel #immersive-sheet-content:empty{display:none}
@@ -2332,25 +2330,32 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .settings-advanced{margin-top:10px;padding:10px;border:1px solid #34536b;border-radius:8px}
 .settings-advanced>summary{font-size:14px;cursor:pointer}
 .settings-advanced>small{display:block;color:#a9c2d5;font-size:12px;margin-top:6px}
+.map-settings-dialog .settings-grid{display:grid;grid-template-columns:1fr;gap:0}
+.map-settings-dialog .settings-grid .settings-toggle{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;min-height:44px;padding:4px 2px;background:transparent;border:0;border-bottom:1px solid #29445b;border-radius:0;font-size:14px!important}
+.map-settings-dialog .settings-toggle::after{content:"";flex:0 0 44px;height:26px;border-radius:16px;background:radial-gradient(circle at 13px 50%,#fff 0 9px,transparent 10px),#415366}
+.map-settings-dialog .settings-toggle[aria-pressed="true"]::after{background:radial-gradient(circle at 31px 50%,#fff 0 9px,transparent 10px),#327f9f}
+.map-settings-dialog .settings-toggle:disabled::after{opacity:.5}
+.map-settings-dialog #notification-note:not([data-warning="true"]){display:none}
+.map-settings-dialog #notification-note[data-warning="true"]{color:#f0c66f!important;font-size:12px;padding:5px 0}
+.map-settings-dialog .map-layer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.map-settings-dialog .settings-layer-note{display:block;color:#a9c2d5;font-size:12px;margin-top:6px}
+.map-settings-dialog .map-settings-header p{display:none}
+.map-settings-dialog .settings-advanced #sound-note{display:block;font-size:12px;margin-top:6px}
+@media(min-width:900px){
+ .map-settings-dialog .settings-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+ .map-settings-dialog .settings-grid .settings-toggle{padding:6px 10px;min-height:48px;border:1px solid #34536b;border-radius:8px}
+}
 @media(max-width:899px){
  .map-settings-dialog .map-settings-header{padding:8px 12px}
  .map-settings-dialog .map-settings-header h2{font-size:20px}
  .map-settings-dialog .map-settings-header p{display:none}
  .map-settings-dialog .map-settings-body{padding:10px 12px}
  .map-settings-dialog .map-settings-body h3{font-size:14px;margin:0 0 4px}
- .map-settings-dialog .settings-grid{display:grid;grid-template-columns:1fr;gap:0}
- .map-settings-dialog .settings-grid .settings-toggle{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;min-height:44px;padding:4px 2px;background:transparent;border:0;border-bottom:1px solid #29445b;border-radius:0;font-size:14px!important}
- .map-settings-dialog .settings-toggle::after{content:"";flex:0 0 44px;height:26px;border-radius:16px;background:radial-gradient(circle at 13px 50%,#fff 0 9px,transparent 10px),#415366}
- .map-settings-dialog .settings-toggle[aria-pressed="true"]::after{background:radial-gradient(circle at 31px 50%,#fff 0 9px,transparent 10px),#327f9f}
- .map-settings-dialog .settings-toggle:disabled::after{opacity:.5}
- .map-settings-dialog #notification-note:not([data-warning="true"]),.map-settings-dialog #sound-note{display:none}
- .map-settings-dialog #notification-note[data-warning="true"]{color:#f0c66f!important;font-size:12px;padding:5px 0}
  .map-settings-dialog .map-layer-settings{min-width:0;margin-top:10px;padding:6px 0 0;border:0}
  .map-settings-dialog .map-layer-settings legend{font-size:14px;font-weight:700;padding:0}
  .map-settings-dialog .map-layer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
  .map-settings-dialog .map-layer-grid label{min-width:0;min-height:44px;padding:5px 6px;gap:6px;font-size:12px!important;line-height:1.2;overflow-wrap:anywhere}
  .map-settings-dialog .map-layer-grid input[type=checkbox]{width:18px!important;height:18px!important;flex:0 0 18px}
- .map-settings-dialog .settings-layer-note{display:none!important}
  .map-settings-dialog .map-settings-sources{margin-top:10px}
  .map-settings-dialog .live-source-health-details,.map-settings-dialog .settings-advanced{padding:0 8px;margin-top:5px}
  .map-settings-dialog .live-source-health-details>summary,.map-settings-dialog .settings-advanced>summary{min-height:44px;box-sizing:border-box;padding:12px 0;font-size:13px}
@@ -2371,7 +2376,6 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <div id="vessel-live-status" class="vessel-live-summary" role="status" data-state="pending">Kontrollerer AIS fra Kystverket…</div>
 
 <div id="stats" class="stats" aria-label="Oppdatert flystatus"><div><b id="count">0</b><span class="muted">fly innen 50 NM</span></div><div><b id="closest">–</b><span class="muted">nærmeste</span></div><div><b id="updated">–</b><span class="muted">oppdatert</span></div></div>
-<nav class="mobile-quick-nav" aria-label="Hopp til informasjon"><a href="#map">Kart</a><a href="#local-events">Hendelser</a><a href="#air-traffic-section">Fly</a><a href="#sea-traffic-section">Sjø</a><a href="#weather-section">Vær</a></nav>
 <section id="hero" class="hero"><div class="top"><div><div id="hcall" class="call">Ingen fly</div><div id="hmeta" class="muted">–</div><div id="hroute" class="route">Rute ikke tilgjengelig</div></div><div id="hdist" class="dist">–</div></div>
 <div class="grid"><div><span>HØYDE</span><b id="halt">–</b></div><div><span>FART</span><b id="hspd">–</b></div><div><span>KURS</span><b id="htrk">–</b></div><div><span>VERTIKAL</span><b id="hvr">–</b></div></div></section>
 <div id="map"><button id="mobile-radar-toggle" type="button" aria-pressed="false">Fullskjerm</button><div id="proximity-alert" role="status" aria-live="polite" aria-atomic="true" hidden></div></div>
@@ -2415,8 +2419,8 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
  <div class="map-settings-body"><section aria-labelledby="map-settings-notification-title"><h3 id="map-settings-notification-title">Varsler og lyd</h3><div class="settings-grid">
 <button id="notify" type="button" aria-pressed="false" aria-describedby="notification-note" class="settings-toggle">Varsling: av</button>
 <button id="proximity-sound" aria-pressed="true" class="settings-toggle">Nærhetslyd: på</button>
-<small id="notification-note" role="status" style="grid-column:1/-1;color:var(--m)">Nettleservarsler kan slås av og på her.</small><small id="sound-note" style="grid-column:1/-1;color:var(--m)">Lyd er på som standard. Nettleseren kan kreve ett trykk før lyd spilles.</small>
-</div></section><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og farevarsler</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label></div><small class="settings-layer-note">Valgene lagres automatisk. Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small></fieldset><section class="map-settings-sources" aria-label="Datakilder"><details class="live-source-health-details"><summary id="local-source-summary">Datakilder og tilgjengelighet</summary><div id="local-source-status" class="live-source-note"></div><div id="live-source-health"><div class="live-event-empty">Kontrollerer datakildene…</div></div><p>Status gjelder mottatte data, ikke garanti for full dekning eller fravær av hendelser.</p></details></section><details class="settings-advanced"><summary>Avanserte funksjoner</summary><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small><div class="live-event-actions"><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis utvidede vei- og politimeldinger</button></div><small>Utvidede meldinger vises på hovedsiden etter at innstillingene lukkes.</small><section class="map-settings-tools" aria-label="Ekstra verktøy"><details id="photo-identify" class="photo-identify-panel">
+<small id="notification-note" role="status" style="grid-column:1/-1;color:var(--m)">Nettleservarsler kan slås av og på her.</small>
+</div></section><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og farevarsler</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label></div></fieldset><section class="map-settings-sources" aria-label="Datakilder"><details class="live-source-health-details"><summary id="local-source-summary">Datakilder og tilgjengelighet</summary><div id="local-source-status" class="live-source-note"></div><div id="live-source-health"><div class="live-event-empty">Kontrollerer datakildene…</div></div><p>Status gjelder mottatte data, ikke garanti for full dekning eller fravær av hendelser.</p></details></section><details class="settings-advanced"><summary>Avanserte funksjoner</summary><small class="settings-layer-note">Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small><small id="sound-note" style="grid-column:1/-1;color:var(--m)">Lyd er på som standard. Nettleseren kan kreve ett trykk før lyd spilles.</small><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small><div class="live-event-actions"><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis utvidede vei- og politimeldinger</button></div><small>Utvidede meldinger vises på hovedsiden etter at innstillingene lukkes.</small><section class="map-settings-tools" aria-label="Ekstra verktøy"><details id="photo-identify" class="photo-identify-panel">
 <summary>Identifiser fly eller båt fra bilde (test)</summary>
 <p class="muted">Velg et originalt JPEG-bilde. EXIF, GPS og kompassretning leses kun på denne enheten. Ingen bilder eller posisjoner lastes opp eller lagres.</p>
 <div class="photo-id-fields">
