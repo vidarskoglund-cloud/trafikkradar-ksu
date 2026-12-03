@@ -168,7 +168,8 @@ test('regional focus is bounded, returns to KSU, and does not override selected 
  assert.match(source,/const glimpse=allowGlimpse\?idleAircraftGlimpse\(list,now\):null/);
  assert.match(source,/if\(target\)bounds\.extend\(kristiansundPoint\(\)\)/);
  assert.match(source,/const glimpseTarget=Boolean\(target\?\.key\?\.startsWith\('glimt:'\)\)/);
- assert.match(source,/smartPlaneIdentity\(focused\)===target\.key\.slice\(6\)/);
+ assert.match(source,/focused&&target\?\.key===smartPlaneIdentity\(focused\)&&ksuDistanceNm\(focused\)<=50/);
+ assert.match(source,/if\(!bounds\.contains\(focusedPoint\)\)bounds\.extend\(focusedPoint\)/);
  assert.match(source,/maxZoom:8,secondary:'ksu-inbound'/);
  assert.match(source,/if\(phase<IDLE_GLIMPSE_FROM_MS\|\|phase>=IDLE_GLIMPSE_TO_MS\)return null/);
 });
