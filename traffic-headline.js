@@ -44,7 +44,7 @@ async function refreshWaterNotices(){
 }
 function waterHeadlines(){
  if(Date.now()-waterCheckedAt>600000)return [];
- return waterNotices.map(n=>({level:n.incident_status==='boil_advisory_reported'?2:4,category:'VANN OG AVLØP',message:typeof n.display_title==='string'&&n.display_title.trim()?n.display_title:n.title,detail:'Kristiansund kommune · sist meldte status · les originalmelding',url:n.url,mapSource:'water',mapId:n.id}));
+ return waterNotices.map(n=>({level:n.incident_status==='boil_advisory_reported'?2:4,priorityWater:n.incident_status==='boil_advisory_reported',category:'VANN OG AVLØP',message:typeof n.display_title==='string'&&n.display_title.trim()?n.display_title:n.title,detail:'Kristiansund kommune · sist meldte status · les originalmelding',url:n.url,mapSource:'water',mapId:n.id}));
 }
 refreshWaterNotices();
 setInterval(refreshWaterNotices,300000);
@@ -162,14 +162,22 @@ function publishRoadNews(){
  window.KsuNews?.publish({id:'road:'+place+'|'+start,priority:1,category:'trafikk',source:'VEGVESENET',title:'Meldt veistengning',area:place,updated_at:e.start});
  }
 }
+// Recur with current safety advice, while allowing other headlines their turn.
+function chooseHeadline(items,now){
+ const slot=Math.floor(now/12000);
+ const urgent=items.filter(x=>x.severity==='red'||x.priorityWater===true);
+ if(!urgent.length)return items[slot%items.length];
+ const other=items.filter(x=>!urgent.includes(x));
+ if(!other.length)return urgent[slot%urgent.length];
+ return slot%2===0?urgent[Math.floor(slot/2)%urgent.length]:other[Math.floor(slot/2)%other.length];
+}
 function cycle(){
  publishRoadNews();
  renderLocalEvents();
  const items=collect();
  const now=Date.now();
  // Display each message for 12 seconds, without shifting other elements.
- const index=Math.floor(now/12000)%items.length;
- show(items[index]);
+ show(chooseHeadline(items,now));
  shownSince=now;
 }
 cycle();
