@@ -1879,6 +1879,8 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 
 .wide-map .vessel-wrap:not(.is-focused) :is(.fast-ferry-label,.sundbat-label,.coastal-ship-label,.vessel-priority-label,.vessel-secondary-label,.vessel-focus-label){display:none!important}
 .wide-map .vessel-wrap-featured:not(.is-focused) .vessel-marker svg{width:18px;height:18px}
+/* Reduce routine vessel text in city overview without moving or hiding symbols. */
+.compact-vessel-labels .vessel-wrap:not(.is-focused):not(:hover):not(:focus-within) :is(.fast-ferry-label,.coastal-ship-label,.vessel-priority-label,.vessel-secondary-label){display:none}
 
 /* Mobile detail hierarchy: readable flight metrics without changing map layout. */
 @media(max-width:900px){
@@ -2228,7 +2230,7 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261203-selected-details"></script>
+<script src="app.js?v=20261203-compact-vessel-labels"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=8"></script>
