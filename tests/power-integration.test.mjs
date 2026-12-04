@@ -46,10 +46,10 @@ test('simulated upstream through real route, poller and map controller; stale ar
   assert.ok(layers.has(existing));controller.dispose();assert.deepEqual([...layers],[existing]);
  }finally{poll?.stop();globalThis.document=old}
 });
-test('actual entry points keep both gates off and source status honest',()=>{
- assert.match(src,/const POWER_SOURCE_ENABLED=false;/);
+test('actual entry points enable pilot and disclose limited scope',()=>{
+ assert.match(src,/const POWER_SOURCE_ENABLED=true;/);
  assert.match(src,/createMellomReader\(\{enabled:POWER_SOURCE_ENABLED\}\)/);
- assert.match(read('app.js'),/const POWER_PILOT_ENABLED=false;/);
- assert.match(read('index.html'),/id="map-layer-power" disabled/);
+ assert.match(read('app.js'),/const POWER_PILOT_ENABLED=true;/);
+ assert.match(read('index.html'),/id="map-layer-power" checked/);
  assert.ok(read('traffic-headline.js').includes("['Strøm · Mellom',window.KsuPowerHealth?.()||'not-connected']"));
 });

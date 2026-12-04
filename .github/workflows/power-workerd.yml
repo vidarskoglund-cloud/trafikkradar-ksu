@@ -1,8 +1,9 @@
 name: Power Durable Object runtime test
 on:
   push:
-    branches: [release/mellom-power-20261204]
+    branches: [release/mellom-power-20261204, release/mellom-power-live-20261204]
     paths:
+      - 'worker/src/index.js'
       - '.github/workflows/power-workerd.yml'
       - 'tests/power-workerd.mjs'
       - 'worker/src/power-budget.mjs'

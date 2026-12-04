@@ -24,7 +24,7 @@ test('injected synthetic successful feed returns JSON',async()=>{
  const r=await route(req(),new URL(req().url),read,cors);
  assert.equal(r.status,200);assert.equal((await r.json()).activeCount,0);
 });
-test('production entry in test branch has no enabled upstream loader',()=>{
- assert.match(source,/const POWER_SOURCE_ENABLED=false;/);
+test('production entry enables only shared budgeted reader',()=>{
+ assert.match(source,/const POWER_SOURCE_ENABLED=true;/);
  assert.match(source,/const readPowerPilot = createSharedPowerReader\(\{enabled:POWER_SOURCE_ENABLED\}\);/);
 });

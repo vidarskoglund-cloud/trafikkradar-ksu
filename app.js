@@ -182,7 +182,7 @@ setInterval(refreshThunder,60000);
 // Municipal notices: only exact street-name matches from the public address register.
 const waterNoticeLayer=L.layerGroup().addTo(map);
 // Power pilot remains disabled until the upstream reuse and schema are verified.
-const POWER_PILOT_ENABLED=false;
+const POWER_PILOT_ENABLED=true; // Limited planned-outage pilot
 let powerSourceHealth=POWER_PILOT_ENABLED?'pending':'not-connected';
 window.KsuPowerHealth=()=>powerSourceHealth;
 Promise.all([import('./map/power-main-pilot.mjs'),import('./map/power-polling.mjs')]).then(([{attachPowerLayer},{startPowerPolling}])=>{

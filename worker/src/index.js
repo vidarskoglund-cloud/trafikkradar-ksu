@@ -1,7 +1,7 @@
 import { createMellomReader } from './mellom-reader.mjs';
 import { createPowerBudget, createSharedPowerReader } from './power-budget.mjs';
 import { DurableObject } from "cloudflare:workers";
-const POWER_SOURCE_ENABLED=false;
+const POWER_SOURCE_ENABLED=true; // Limited public planned-outage pilot
 const readPowerPilot = createSharedPowerReader({enabled:POWER_SOURCE_ENABLED});
 export class PowerStore extends DurableObject {
   constructor(ctx,env){
