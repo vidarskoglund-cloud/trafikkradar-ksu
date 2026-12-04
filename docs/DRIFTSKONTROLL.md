@@ -274,3 +274,9 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 
 - 14bc22d: to nye integrasjonstester med fiktiv upstream, faktisk Worker-ruteblokk, polling og kartkontroller; kontroll av kildeutfall, cache, ukjent aktivt format og isolasjon av eksisterende kartlag. 34/34 strømpilottester og syntakskontroller bestod i 47376840754.
 - Samme kjøring av eksisterende CJS-testfiler feilet på flere eksisterende funksjonsområder. Årsak ikke fastslått. 20f4618 starter sammenligning med eksakt opprinnelig main 538dd289, samme testkommando, uten å endre gamle tester. Resultat ikke bekreftet ved dokumentasjon. Ingen nye reelle Mellom-oppslag, ingen produksjonsendring. Gmail-søk etter svar fra Mellom uten treff.
+
+
+### 04.12.2026 kl. 17.32 – regresjonssammenligning fullført
+
+- Sammenligningsskriptet i 20f4618 hadde en regex-sitatfeil (run 47376956384); rettet i 8ade7a9 uten å endre noen eksisterende tester.
+- Run 47377119960: success. Eksakt baseline 538dd289 og pilotkandidat: begge 369 eksisterende tester, 356 bestått, 13 feilet, 0 avbrutt/hoppet over. Identisk sett av 13 feilnavn; ingen nye feil. 34/34 separate strømtester bestod. Dette dokumenterer ingen ekstra observerte testfeil, ikke at eksisterende funksjoner er feilfrie. Behandle eksisterende feil separat (kartfokus/fartøy/flybevegelse/rute/politi). Full live-integrasjon er ikke aktivert. Ingen nye kildeoppslag eller produksjonsdeploy. Avventer avklaring fra Mellom; før aktivering må global oppslagsbegrensning og aktivt format avklares.
