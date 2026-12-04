@@ -1,0 +1,41 @@
+name: Power main map browser integration
+on:
+  push:
+    branches: [test/mellom-power-20261204]
+    paths:
+      - '.github/workflows/power-browser.yml'
+      - 'tests/power-browser.spec.mjs'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install isolated browser test runner
+        run: npm install --no-save --no-package-lock @playwright/test
+      - run: npx playwright install --with-deps chromium
+      - name: Test actual main map using synthetic power data
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m http.server 8765 --bind 127.0.0.1 > /tmp/power-http.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:8765/index.html >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          npx playwright test tests/power-browser.spec.mjs --workers=1 --reporter=line
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: main-map-power-browser-preview
+          path: |
+            power-main-preview.png
+            test-results/
+          retention-days: 7
