@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createMellomReader} from '../worker/src/mellom-reader.mjs';
+import {createPowerBudget,createSharedPowerReader} from '../worker/src/power-budget.mjs';
 import {attachPowerLayer} from '../map/power-main-pilot.mjs';
 import {startPowerPolling} from '../map/power-polling.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -20,6 +21,10 @@ test('simulated upstream through real route, poller and map controller; stale ar
   calls++;if(mode==='error')throw Error('offline');
   return Response.json({outages:mode==='unknown'?[{}]:[],plannedOutages:mode==='empty'?[]:[{showOnOutageMap:true,from:'2026-12-07T08:00:00Z',to:'2026-12-07T11:00:00Z',description:'Fiktiv test',polygon}]});
  }});
+ const records=new Map();
+ const budget=createPowerBudget({clock:()=>now,read:reader,storage:{get:async k=>structuredClone(records.get(k)),put:async(k,v)=>records.set(k,structuredClone(v))}});
+ const env={POWER_STORE:{idFromName:n=>n,get:()=>({fetch:async()=>{const result=await budget();return Response.json(result,{status:result.available?200:503});}})}};
+ const sharedRead=createSharedPowerReader({enabled:true});
  const existing={},layers=new Set([existing]),drawn=[];
  const map={hasLayer:l=>layers.has(l),removeLayer:l=>layers.delete(l)};
  const layer={addTo(){layers.add(this);return this},clearLayers(){drawn.length=0}};
@@ -30,7 +35,7 @@ test('simulated upstream through real route, poller and map controller; stale ar
  try{
   const controller=attachPowerLayer({L,map,input,enabled:true});
   poll=startPowerPolling({enabled:true,controller,schedule:fn=>{refresh=fn;return 1},cancel:()=>{},load:async()=>{
-   const r=await route(request,new URL(request.url),reader,cors);
+   const r=await route(request,new URL(request.url),sharedRead,cors,env);
    if(!r.ok)throw Error('source failed');return r.json();
   }});
   await flush();assert.equal(calls,1);assert.equal(drawn.length,1);assert.equal(drawn[0].o.color,'#f59e0b');assert.match(drawn[0].popup,/Fiktiv test/);
