@@ -237,3 +237,12 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 - PR #119: av/på for nettleservarsler, uavhengig av nærhetslyd. Begge CI-jobber godkjent, merge 242f60d. Reell push-avmelding og påmelding i nettleser gjenstår å verifisere.
 - Ny mobilvisning på samme URL, vanlig nettleser under 900 px. Kart med flystatus øverst, snarveier Kart/Hendelser/Fly/Sjø/Vær, to ordinære hendelser som utgangspunkt (alle høyprioriterte beholdes), samme aktive objekt og rutetidsgrupper som PC, kompakt vær, stor innstillingsdialog. Skjul duplikate rutetids-/værpaneler, behold utvidede vei- og politidata via innstillinger. Fullskjermmodus og installert app har fortsatt tidligere egne oppsett.
 - Ingen endringer i Worker, kilder, kartprioritet eller oppdateringsintervall. Avventer CI og faktisk mobiltest (stående/liggende, berøring, snarveier, fullskjerm, varsler og dialog). PC-regresjon må kontrolleres. Rollback: revert fase-PR.
+
+
+### 04.12.2026 – Mellom: offline pilot (testgren, ikke produksjon)
+
+- Bruker bekreftet direkte nettlesertilgang til offentlig kart-endepunkt med HTTP 200 og JSON. Responsen hadde tom `outages` og ni `plannedOutages`, fordelt på tre vedlikeholdsarbeider. Polygoner er [lat, lon], tider UTC, og `showOnOutageMap` styrer visning. Ingen autentiseringskrav observert i brukerens direkte test; anonym tilgang fra Worker ikke verifisert.
+- Brukeren sendte forespørsel til Mellom 04.12 om API og viderebruk. Avventer svar. Ingen automatisk ekstern innhenting, offentlig publisering eller kostnad godkjent i denne piloten.
+- Testgren `test/mellom-power-20261204`, basert på 538dd289. Normalisering, fem minutters lokal cache, deaktivert Worker-rute /power-outages (503 ved deaktivert), og separat Leaflet-presentasjonsmodul med oransje polygoner, gruppering, Oslo-tid og ingen automatisk zoom. Ikke koblet til aktiv kartside. Ingen faktiske nettstasjonsdata lagret i testene.
+- GitHub Actions run 47364836345 bestod 17/17 offline tester. Kartmodulen og fem nye tester er lagt til; samlet 22-testresultat ikke bekreftet ved dette notatet. Testene er ikke en Cloudflare live-test eller faktisk Leaflet-visuell test.
+- Neste: sjekk samlet testkjøring, vurder visuell test med syntetiske data. Aktivt strømbruddformat, tillatelse, oppdateringsintervall og Worker-tilgang må avklares før aktivering. Ved kildefeil skal status være ukjent, ikke normal. Ingen automatisk fokus ved planlagte hendelser. Produksjon/main uendret.
