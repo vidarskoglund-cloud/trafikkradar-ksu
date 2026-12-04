@@ -3,6 +3,7 @@
   "name": "flyradar-ksu",
   "main": "src/index.js",
   "compatibility_date": "2026-11-15",
+  "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": true,
   "keep_vars": true,
   "triggers": {
