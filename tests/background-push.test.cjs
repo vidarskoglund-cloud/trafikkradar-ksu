@@ -83,13 +83,13 @@ test('scheduled aircraft diagnostics report one aggregate summary for idle, deli
  const start=worker.indexOf('// Use the existing once-per-minute shared aircraft request');
  const end=worker.indexOf('\n  }\n};',start);
  assert.ok(start>=0&&end>start);
- const run=async(events,delivery=201,sourceOk=true)=>{
+ const run=async(events,delivery=201,sourceOk=true,sourceAge=0)=>{
   const logs=[],tasks=[],calls=[];
   const now=Date.now();
   const reply=data=>Response.json(data);
   const stub={fetch:async(url)=>{
    calls.push(url);
-   if(url.endsWith('/aircraft-shared'))return sourceOk?reply({ok:true,generated_at_ms:now,ac:[{hex:'abcdef',lat:63.1,lon:7.8,seen_pos:2},{hex:'123456',lat:63.1,lon:7.8,seen_pos:80}]}):new Response(null,{status:503});
+   if(url.endsWith('/aircraft-shared'))return sourceOk?reply({ok:true,generated_at_ms:now,source_updated_at_ms:now-sourceAge,source_server:'Flydataserver 1',proxy_status:{server1:{status:200,reason:'ok'}},ac:[{hex:'abcdef',lat:63.1,lon:7.8,seen_pos:2},{hex:'123456',lat:63.1,lon:7.8,seen_pos:80}]}):new Response(null,{status:503});
    if(url.endsWith('/aircraft-push-state'))return reply({events});
    if(url.endsWith('/subscriptions'))return reply({subscriptions:[{subscription:{endpoint:'https://web.push.apple.com/private-endpoint'},categories:['aircraft50','aircraft25']}]});
    throw new Error('unexpected request');
@@ -108,6 +108,9 @@ test('scheduled aircraft diagnostics report one aggregate summary for idle, deli
  assert.equal(idle.summary.sourceRows,2);assert.equal(idle.summary.eligible,1);
  assert.equal(idle.summary.within25,1);assert.equal(idle.summary.within50,1);
  assert.equal(idle.calls.length,2);
+ assert.equal(idle.summary.source,'Flydataserver 1');
+ assert.equal(idle.summary.proxyStatus.server1.status,200);
+ const old=await run([],201,true,59000);assert.equal(old.summary.eligible,0);
  const event={category:'aircraft25',key:'abcdef',distance:20,label:'test-flight'};
  const accepted=await run([event]);assert.equal(accepted.summary.events25,1);
  assert.equal(accepted.summary.subscribers,1);assert.equal(accepted.summary.attempted,1);
@@ -115,4 +118,40 @@ test('scheduled aircraft diagnostics report one aggregate summary for idle, deli
  const rejected=await run([event],403);assert.equal(rejected.summary.failed,1);assert.equal(rejected.summary.accepted,0);
  const failed=await run([event],new Error('private-endpoint'));assert.equal(failed.summary.failed,1);
  const unavailable=await run([],201,false);assert.equal(unavailable.summary.stage,'source-unavailable');assert.equal(unavailable.summary.sourceStatus,503);
+});
+
+test('worker reuses the exact browser flight server pair and verifies both once',async()=>{
+ const a=worker.indexOf('const FLIGHT_DATA_SERVERS='),b=worker.indexOf('// Kvernberget METAR',a);
+ assert.ok(a>=0&&b>a);
+ const {servers,readPair}=new Function(worker.slice(a,b)+';return {servers:FLIGHT_DATA_SERVERS,readPair:readFlightServers}')();
+ const browserURLs=[...app.matchAll(/\{name:'Flydataserver [12]',url:'([^']+)'/g)].map(m=>m[1]);
+ assert.deepEqual(servers.map(s=>s.url),browserURLs);
+ const now=Date.parse('2026-12-04T11:00:00Z'),clock=()=>now,calls=[];
+ const valid=()=>Response.json({ok:true,updated:new Date(now-5000).toISOString(),ac:[{hex:'abcdef'}]});
+ const send=async(url,options)=>{calls.push(url);assert.equal(options.redirect,'error');return valid()};
+ const initial=await readPair({},true,send,clock);
+ assert.deepEqual(calls,browserURLs);assert.equal(initial.verifiedBoth,true);
+ assert.equal(initial.selected.server,'Flydataserver 1');
+ assert.equal(initial.selected.sourceAt,now-5000);
+ assert.equal(initial.diagnostics.server2.status,200);
+ calls.length=0;
+ const normal=await readPair({},false,send,clock);
+ assert.deepEqual(calls,[browserURLs[0]]);assert.equal(normal.selected.server,'Flydataserver 1');
+ calls.length=0;
+ const failover=await readPair({},false,async url=>{calls.push(url);return url===browserURLs[0]?new Response(null,{status:503}):valid()},clock);
+ assert.equal(failover.selected.server,'Flydataserver 2');
+ assert.deepEqual(calls,browserURLs);assert.equal(failover.diagnostics.server1.status,503);
+ calls.length=0;
+ const backedOff=await readPair(failover.cooldown,false,send,clock);
+ assert.deepEqual(calls,[browserURLs[1]]);assert.equal(backedOff.diagnostics.server1.reason,'cooldown');
+ const stale=await readPair({},false,async url=>url===browserURLs[0]?Response.json({ok:true,updated:new Date(now-61000).toISOString(),ac:[]}):valid(),clock);
+ assert.equal(stale.selected.server,'Flydataserver 2');assert.equal(stale.diagnostics.server1.reason,'stale-or-future-snapshot');
+ const invalid=await readPair({},false,async()=>Response.json({ok:true,updated:new Date(now).toISOString()}),clock);
+ assert.equal(invalid.selected,null);assert.equal(invalid.diagnostics.server1.reason,'invalid-format');
+ const empty=await readPair({},false,async()=>Response.json({ok:true,updated:new Date(now).toISOString(),ac:[]}),clock);
+ assert.equal(empty.selected.server,'Flydataserver 1');assert.deepEqual(empty.selected.ac,[]);
+ const shared=worker.slice(worker.indexOf('url.pathname === "/aircraft-shared"'),worker.indexOf('url.pathname === "/update"'));
+ assert.doesNotMatch(shared,/opendata\.adsb\.fi/);
+ assert.match(shared,/aircraftProxyVerifiedV1/);
+ assert.match(shared,/source_updated_at_ms/);
 });
