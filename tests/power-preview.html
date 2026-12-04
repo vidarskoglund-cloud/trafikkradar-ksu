@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kristiansund Live – strømpilot (test)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#111c2b;color:#eef4fa}main{max-width:1100px;margin:auto;padding:16px}h1{font-size:1.4rem;margin:0}p{margin:8px 0}button{font:inherit;padding:8px 12px;margin:4px 3px 4px 0;border-radius:6px;border:1px solid #718299;background:#24354a;color:#fff;cursor:pointer}button[aria-pressed=true]{background:#b45309}#map{height:55vh;min-height:300px;border:1px solid #62748b;border-radius:8px;background:#dce3e9}#summary{padding:10px 0}#events{padding-left:22px}.notice{color:#ffd166}a{color:#9ed3ff}
+</style></head><body><main>
+<h1>Kristiansund Live – strømstatus, test</h1>
+<p class="notice">Kun fiktive testdata. Ingen strømbrudd eller nettstasjoner vises fra Mellom. Ingen forespørsler til strøm-API-et.</p>
+<div role="group" aria-label="Testscenario"><button data-case="planned" aria-pressed="true">Planlagt</button><button data-case="empty" aria-pressed="false">Ingen meldinger</button><button data-case="unknown" aria-pressed="false">Kildeutfall</button><button data-case="limited" aria-pressed="false">Ukjent aktivt format</button><button data-case="window" aria-pressed="false">Planlagt tidsrom pågår</button></div>
+<p id="summary" role="status" aria-live="polite">Laster testkart …</p><div id="map" aria-label="Kart med fiktive strømområder"></div><ul id="events"></ul>
+<p>Oransje: planlagt strømstans. Ingen automatisk kartfokus ved planlagte hendelser. Kartgrunnlag: OpenStreetMap.</p>
+</main><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+import {normalizePlannedPower} from '../worker/src/power-normalizer.mjs';
+import {powerMapModel,formatPowerTime,renderPowerPilot} from '../map/power-pilot.mjs';
+const summary=document.querySelector('#summary'),events=document.querySelector('#events');
+const map=L.map('map').setView([63.115,7.76],10);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+L.control.layers(null,{'Planlagte strømstanser (test)':layer},{collapsed:false}).addTo(map);
+const now=Date.parse('2026-12-04T12:00:00Z');
+const example={showOnOutageMap:true,from:'2026-12-07T08:00:00Z',to:'2026-12-07T11:00:00Z',description:'Fiktivt vedlikehold – kun test',polygon:[[63.12,7.69],[63.13,7.73],[63.11,7.74]]};
+const planned=[example,{...example,polygon:[[63.09,7.77],[63.10,7.81],[63.08,7.82]]}];
+function show(which){
+ const feed=which==='unknown'?null:{outages:which==='limited'?[{synthetic:true}]:[],plannedOutages:which==='empty'?[]:planned};
+ const result=normalizePlannedPower(feed,which==='window'?Date.parse(example.from):now);
+ const model=powerMapModel(result);
+ renderPowerPilot(L,layer,model);events.replaceChildren();
+ const state=model.state==='unavailable'?'Datakilden utilgjengelig – ukjent strømstatus':model.state==='limited'?'Begrensede data – aktive strømbrudd uavklart':'Ingen aktive strømbrudd i testresponsen';
+ summary.textContent=state+' | '+model.groups.length+' planlagte arbeider (test)';
+ for(const g of model.groups){const li=document.createElement('li');li.textContent=(g.status==='scheduled-window'?'Planlagt tidsrom pågår: ':'')+g.description+' · '+formatPowerTime(g.from)+'–'+formatPowerTime(g.to)+' · '+g.polygons.length+' områder';events.append(li);}
+ document.querySelectorAll('[data-case]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.case===which)));
+}
+document.querySelectorAll('[data-case]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.case)));show('planned');
+</script></body></html>
