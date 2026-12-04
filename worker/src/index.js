@@ -2340,13 +2340,16 @@ export default {
     }
     // Use the existing once-per-minute shared aircraft request, not a second poll.
     if(env.TRACK_STORE&&ctx?.waitUntil)ctx.waitUntil((async()=>{
+      const stats={stage:"snapshot",sourceRows:0,eligible:0,within50:0,within25:0,events50:0,events25:0,subscribers:0,attempted:0,accepted:0,failed:0};
       try{
         const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
         const response=await stub.fetch("https://track-store/aircraft-shared");
-        if(!response.ok){console.warn("Scheduled coverage source unavailable",response.status);return;}
+        if(!response.ok){stats.stage="source-unavailable";stats.sourceStatus=response.status;return;}
         const shared=await response.json();
         const at=Number(shared.generated_at_ms);
-        if(!shared.ok||!Array.isArray(shared.ac)||!Number.isFinite(at)||Date.now()-at>120000)return;
+        if(!shared.ok||!Array.isArray(shared.ac)||!Number.isFinite(at)||Date.now()-at>120000){stats.stage="invalid-or-stale-snapshot";return;}
+        stats.sourceRows=shared.ac.length;
+        stats.snapshotAgeSec=Math.max(0,Math.round((Date.now()-at)/1000));
         const observations=shared.ac.flatMap(a=>{
           if(a.lat==null||a.lon==null||a.lat===""||a.lon===""||a.seen_pos==null)return [];
           const lat=Number(a.lat),lon=Number(a.lon),age=Number(a.seen_pos);
@@ -2355,27 +2358,44 @@ export default {
           const distance=distanceNm(KSU.lat,KSU.lon,lat,lon);
           return [{key,distance,label:aircraftLabel(a).slice(0,24)}];
         });
+        stats.eligible=observations.length;
+        stats.within50=observations.filter(a=>a.distance<=50).length;
+        stats.within25=observations.filter(a=>a.distance<=25).length;
+        stats.stage="state";
         // A valid baseline is maintained even without subscribers.
         const state=await stub.fetch("https://track-store/aircraft-push-state",{method:"POST",body:JSON.stringify({at,observations})});
-        if(!state.ok||!pushReady(env))return;
+        if(!state.ok){stats.stage="state-unavailable";stats.stateStatus=state.status;return;}
         const {events}=await state.json();
-        if(!events?.length)return;
+        stats.events50=events?.filter(e=>e.category==="aircraft50").length||0;
+        stats.events25=events?.filter(e=>e.category==="aircraft25").length||0;
+        if(!pushReady(env)){stats.stage="push-disabled";return;}
+        if(!events?.length){stats.stage="no-new-events";return;}
+        stats.stage="subscriptions";
         const subs=await stub.fetch("https://track-store/subscriptions");
-        if(!subs.ok)return;
+        if(!subs.ok){stats.stage="subscriptions-unavailable";stats.subscriptionStatus=subs.status;return;}
         const {subscriptions}=await subs.json();
+        stats.subscribers=(subscriptions||[]).length;
+        stats.stage="dispatch";
         let sent=0;
         for(const row of subscriptions||[]){
           for(const event of selectAircraftPush(events,row.categories)){
-            if(sent>=20){console.warn("Aircraft push batch limit reached");return;}
+            if(sent>=20){stats.stage="batch-limit";return;}
             sent++;
+            stats.attempted++;
             const radius=event.category==="aircraft25"?25:50;
             try{
               const status=await deliverPush(env,row.subscription,"Fly innen "+radius+" NM",event.label+" · "+event.distance.toFixed(1)+" NM fra KSU","ksu-"+event.key+"-"+radius);
-              if(status===404||status===410){await stub.fetch("https://track-store/subscriptions?endpoint="+encodeURIComponent(row.subscription.endpoint),{method:"DELETE"});break;}
-            }catch(error){console.warn("Aircraft push delivery failed",String(error?.name||"error"));}
+              if(status>=200&&status<300)stats.accepted++;else stats.failed++;
+              if(status===404||status===410){
+                try{await stub.fetch("https://track-store/subscriptions?endpoint="+encodeURIComponent(row.subscription.endpoint),{method:"DELETE"});}catch(error){console.warn("Expired push subscription cleanup failed",safePushErrorName(error));}
+                break;
+              }
+            }catch(error){stats.failed++;console.warn("Aircraft push delivery failed",safePushErrorName(error));}
           }
         }
-      }catch(error){console.warn("Scheduled coverage/push check failed",String(error?.message||error));}
+        stats.stage=stats.attempted?"dispatch-complete":"no-matching-subscriptions";
+      }catch(error){stats.stage="cycle-error";stats.errorName=safePushErrorName(error);}
+      finally{console.log("Aircraft push cycle",stats);}
     })());
   }
 };

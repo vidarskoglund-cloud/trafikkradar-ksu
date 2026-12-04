@@ -78,3 +78,41 @@ test('push diagnostics distinguish payload, fetch and provider failures without 
  const accepted=await run(()=>({}),()=>new Response(null,{status:201}));
  assert.equal(accepted.status,201);assert.deepEqual(accepted.logs,[]);
 });
+
+test('scheduled aircraft diagnostics report one aggregate summary for idle, delivery and source failure',async()=>{
+ const start=worker.indexOf('// Use the existing once-per-minute shared aircraft request');
+ const end=worker.indexOf('\n  }\n};',start);
+ assert.ok(start>=0&&end>start);
+ const run=async(events,delivery=201,sourceOk=true)=>{
+  const logs=[],tasks=[],calls=[];
+  const now=Date.now();
+  const reply=data=>Response.json(data);
+  const stub={fetch:async(url)=>{
+   calls.push(url);
+   if(url.endsWith('/aircraft-shared'))return sourceOk?reply({ok:true,generated_at_ms:now,ac:[{hex:'abcdef',lat:63.1,lon:7.8,seen_pos:2},{hex:'123456',lat:63.1,lon:7.8,seen_pos:80}]}):new Response(null,{status:503});
+   if(url.endsWith('/aircraft-push-state'))return reply({events});
+   if(url.endsWith('/subscriptions'))return reply({subscriptions:[{subscription:{endpoint:'https://web.push.apple.com/private-endpoint'},categories:['aircraft50','aircraft25']}]});
+   throw new Error('unexpected request');
+  }};
+  const env={TRACK_STORE:{get:()=>stub,idFromName:()=>1}};
+  const ctx={waitUntil:p=>tasks.push(p)};
+  new Function('env','ctx','console','keyFor','distanceNm','KSU','aircraftLabel','pushReady','selectAircraftPush','deliverPush','safePushErrorName',worker.slice(start,end))(env,ctx,{log:(...a)=>logs.push(a),warn:()=>{}},a=>a.hex,()=>20,{lat:63,lon:7},()=> 'test-flight',()=>true,selectAircraftPush,async()=>{if(delivery instanceof Error)throw delivery;return delivery},()=> 'Error');
+  await Promise.all(tasks);
+  assert.equal(logs.length,1);assert.equal(logs[0][0],'Aircraft push cycle');
+  assert.ok(!JSON.stringify(logs).includes('private-endpoint'));
+  assert.ok(!JSON.stringify(logs).includes('test-flight'));
+  return {summary:logs[0][1],calls};
+ };
+ const idle=await run([]);
+ assert.equal(idle.summary.stage,'no-new-events');
+ assert.equal(idle.summary.sourceRows,2);assert.equal(idle.summary.eligible,1);
+ assert.equal(idle.summary.within25,1);assert.equal(idle.summary.within50,1);
+ assert.equal(idle.calls.length,2);
+ const event={category:'aircraft25',key:'abcdef',distance:20,label:'test-flight'};
+ const accepted=await run([event]);assert.equal(accepted.summary.events25,1);
+ assert.equal(accepted.summary.subscribers,1);assert.equal(accepted.summary.attempted,1);
+ assert.equal(accepted.summary.accepted,1);assert.equal(accepted.summary.failed,0);
+ const rejected=await run([event],403);assert.equal(rejected.summary.failed,1);assert.equal(rejected.summary.accepted,0);
+ const failed=await run([event],new Error('private-endpoint'));assert.equal(failed.summary.failed,1);
+ const unavailable=await run([],201,false);assert.equal(unavailable.summary.stage,'source-unavailable');assert.equal(unavailable.summary.sourceStatus,503);
+});
