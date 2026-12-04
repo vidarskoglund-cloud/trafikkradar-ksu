@@ -2386,7 +2386,10 @@ export default {
             try{
               const status=await deliverPush(env,row.subscription,"Fly innen "+radius+" NM",event.label+" · "+event.distance.toFixed(1)+" NM fra KSU","ksu-"+event.key+"-"+radius);
               if(status>=200&&status<300)stats.accepted++;else stats.failed++;
-              if(status===404||status===410){await stub.fetch("https://track-store/subscriptions?endpoint="+encodeURIComponent(row.subscription.endpoint),{method:"DELETE"});break;}
+              if(status===404||status===410){
+                try{await stub.fetch("https://track-store/subscriptions?endpoint="+encodeURIComponent(row.subscription.endpoint),{method:"DELETE"});}catch(error){console.warn("Expired push subscription cleanup failed",safePushErrorName(error));}
+                break;
+              }
             }catch(error){stats.failed++;console.warn("Aircraft push delivery failed",safePushErrorName(error));}
           }
         }
