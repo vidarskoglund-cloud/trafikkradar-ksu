@@ -7,7 +7,7 @@ const start=source.indexOf("if(url.pathname==='/power-outages'){");
 const end=source.indexOf("if(url.pathname==='/power-source-check'){",start);
 assert.ok(start>=0&&end>start);
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
-const route=new AsyncFunction('request','url','readPowerPilot','corsHeaders',source.slice(start,end));
+const route=new AsyncFunction('request','url','readPowerPilot','corsHeaders','env',source.slice(start,end));
 const cors=()=>({'Content-Type':'application/json','Access-Control-Allow-Origin':'*'});
 const req=(method='GET')=>new Request('https://example.test/power-outages',{method});
 test('disabled route returns 503 and unknown status',async()=>{
@@ -25,5 +25,6 @@ test('injected synthetic successful feed returns JSON',async()=>{
  assert.equal(r.status,200);assert.equal((await r.json()).activeCount,0);
 });
 test('production entry in test branch has no enabled upstream loader',()=>{
- assert.match(source,/const readPowerPilot = createMellomReader\(\{enabled:false\}\);/);
+ assert.match(source,/const POWER_SOURCE_ENABLED=false;/);
+ assert.match(source,/const readPowerPilot = createSharedPowerReader\(\{enabled:POWER_SOURCE_ENABLED\}\);/);
 });
