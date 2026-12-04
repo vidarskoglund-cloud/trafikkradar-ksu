@@ -4,7 +4,7 @@
 'use strict';
 const URL='https://flyradar-ksu.vidar-skoglund.workers.dev/police';
 const REFRESH=60*1000;
-const POLICE_UI_VERSION='8';
+const POLICE_UI_VERSION='9';
 const list=document.getElementById('police-incidents');
 const stamp=document.getElementById('police-update');
 let incidents=[],lastGood=0,healthy=false,partial=false;
@@ -20,9 +20,9 @@ function clock(value){
  return Number.isFinite(t)?new Intl.DateTimeFormat('nb-NO',
   {hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'}).format(t):'';
 }
-function validCategory(kind){return ['trafikk','brann','redning','orden'].includes(kind);}
+function validCategory(kind){return ['trafikk','brann','redning','orden','annen'].includes(kind);}
 function categoryName(kind){
- return kind==='brann'?'Brann':kind==='trafikk'?'Trafikk':kind==='orden'?'Ro og orden':'Redning';
+ return kind==='brann'?'Brann':kind==='trafikk'?'Trafikk':kind==='orden'?'Ro og orden':kind==='redning'?'Redning':'Politihendelse';
 }
 function localTime(value){const t=Date.parse(value||'');return Number.isFinite(t)?t:0;}
 // Compare the displayed Oslo clock as an independent safety guard too.
@@ -66,7 +66,7 @@ function render(){
   const el=document.createElement('div');el.className='police-empty';
   el.textContent='Ingen nye politimeldinger i området';list.append(el);return;
  }
- for(const item of current.slice(0,2)){
+ for(const item of current){
   const row=document.createElement('div');row.className='police-row';
   const main=document.createElement('span');main.className='police-row-title';
   const area=String(item.landmark||item.street||item.area||'Kristiansund').slice(0,45);
@@ -89,11 +89,11 @@ function render(){
 window.KsuPoliceStatus={
  localEvents(){
   if(!healthy||Date.now()-lastGood>180000)return {available:false,partial:false,items:[]};
-  return {available:true,partial,items:recent().filter(item=>!isTrafficControl(item)).map(item=>({
-    level:item.active?2:6,category:'POLITILOGGEN',
+  return {available:true,partial,items:recent().map(item=>({
+    level:isTrafficControl(item)?7:item.active?(['trafikk','brann','redning'].includes(item.category)?2:4):6,category:'POLITILOGGEN',
     message:eventLabel(item)+' · '+String(item.landmark||item.street||item.area||'Kristiansund').slice(0,60),
     detail:clock(item.updated_at)+' · '+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen'),
-    state:item.active?'active':'ended',url:policeUrl(item),mapSource:'police',mapId:item.id
+    state:item.active?'active':'ended',url:policeUrl(item),...(item.map_eligible===false||isTrafficControl(item)?{}:{mapSource:'police',mapId:item.id})
   }))};
  },
  headlines(){
@@ -138,7 +138,7 @@ window.KsuNews={publish(item){
 }};
 function announcePoliceNews(){
  for(const item of recent()){
- if(item.category==='orden'||!item.active||isTrafficControl(item)||Date.now()-localTime(item.updated_at)>30*60000||announced.has(item.id)||!item.id)continue;
+ if(['orden','annen'].includes(item.category)||!item.active||isTrafficControl(item)||Date.now()-localTime(item.updated_at)>30*60000||announced.has(item.id)||!item.id)continue;
  if(item.category==='trafikk'&&!/ulykke/i.test(item.label||''))continue;
  announced.add(item.id);newsQueue.push(item);
  }
@@ -156,7 +156,7 @@ async function refresh(){
   const json=await response.json();
   if(!json.ok||!Array.isArray(json.incidents))throw Error('Uventet API-svar');
   incidents=json.incidents.filter(i=>i&&validCategory(i.category)&&
-   typeof i.updated_at==='string'&&typeof i.area==='string').slice(0,10);
+   typeof i.updated_at==='string'&&typeof i.area==='string');
   healthy=true;partial=json.partial===true;lastGood=Date.now();
   window.KsuPoliceMap?.update(recent());
   announcePoliceNews();
