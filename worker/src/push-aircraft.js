@@ -1,6 +1,6 @@
 // Phase 1: explicit subscriptions and fresh aircraft entry events.
 export function pushCategories(values){
- return ['aircraft50','aircraft25'].filter(x=>Array.isArray(values)&&values.includes(x));
+ return ['aircraft50','aircraft25','police'].filter(x=>Array.isArray(values)&&values.includes(x));
 }
 export function validPushSubscription(s){
  try{
@@ -38,4 +38,26 @@ export function selectAircraftPush(events,categories){
  // If both thresholds are crossed in one sample, prefer the closest threshold.
  const seen=new Set();
  return selected.filter(e=>{if(seen.has(e.key))return false;seen.add(e.key);return true;});
+}
+
+// Phase 2a: one alert per new public police thread; never publish narrative,
+// personal information, exact locations, or operational police details.
+export function advancePolicePush(previous,incidents,now){
+ const baseline=!previous||!Number.isFinite(previous.at)||now-previous.at>15*60000;
+ const seen={};
+ for(const [id,at] of Object.entries(previous?.seen||{})){
+  if(/^[a-zA-Z0-9_-]{4,70}$/.test(id)&&Number.isFinite(at)&&now-at<48*3600000)seen[id]=at;
+ }
+ const events=[];
+ for(const row of incidents){
+  const id=String(row?.id||''),updated=Date.parse(row?.updated_at||'');
+  if(!/^[a-zA-Z0-9_-]{4,70}$/.test(id)||!Number.isFinite(updated)||updated>now+60000||now-updated>24*3600000)continue;
+  const known=Object.hasOwn(seen,id);
+  seen[id]=now;
+  if(!baseline&&!known&&row.active===true&&now-updated<=10*60000){
+   const title={trafikk:'Trafikkmelding',brann:'Brannmelding',redning:'Redningsmelding',orden:'Ro og orden'}[row.category]||'Politihendelse';
+   events.push({key:id,category:'police',title});
+  }
+ }
+ return {state:{at:now,seen},events:events.slice(0,10)};
 }
