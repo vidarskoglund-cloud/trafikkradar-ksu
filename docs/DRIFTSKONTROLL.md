@@ -246,3 +246,11 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 - Testgren `test/mellom-power-20261204`, basert på 538dd289. Normalisering, fem minutters lokal cache, deaktivert Worker-rute /power-outages (503 ved deaktivert), og separat Leaflet-presentasjonsmodul med oransje polygoner, gruppering, Oslo-tid og ingen automatisk zoom. Ikke koblet til aktiv kartside. Ingen faktiske nettstasjonsdata lagret i testene.
 - GitHub Actions run 47364836345 bestod 17/17 offline tester. Kartmodulen og fem nye tester er lagt til; samlet 22-testresultat ikke bekreftet ved dette notatet. Testene er ikke en Cloudflare live-test eller faktisk Leaflet-visuell test.
 - Neste: sjekk samlet testkjøring, vurder visuell test med syntetiske data. Aktivt strømbruddformat, tillatelse, oppdateringsintervall og Worker-tilgang må avklares før aktivering. Ved kildefeil skal status være ukjent, ikke normal. Ingen automatisk fokus ved planlagte hendelser. Produksjon/main uendret.
+
+
+### 04.12.2026 – visuell pilot og klargjort hovedkart
+
+- PR #144 (fa60dc4) publiserte kun den separate, fiktive testsiden /preview/power/. Brukerens iPhone-skjermbilde bekreftet kartgrunnlag, to oransje områder og én gruppert hendelse; bruker meldte at det så bra ut. Andre scenarioer og popup er ikke individuelt bekreftet i nettleseren. Ingen Mellom-oppslag fra testsiden.
+- 22/22 offline tester bestod i run 47365052735 og 47365099229.
+- På testgrenen, ikke main: separat kontrollmodul map/power-main-pilot.mjs (a05974d), app.js (e5fd4af) og index.html (5868ccb) klargjør et deaktivert kartlag. Eksisterende kildestatus Strøm · Mellom forblir not-connected. Ingen polling eller automatisk fokus tilkoblet. Tre nye tester i 065ee4d; workflow 57c4c94 kjører samlet 25 tester, resultat ikke verifisert ved dette notatet.
+- Neste: bekreft testkjøring og full kartregresjon før eventuell merge. Avvent Mellom om tillatelse og intervall, og verifiser aktivt strømbruddformat samt Worker-tilgang. Ikke aktiver strømdata, røde områder eller pushvarsler før dette. Hovedkart i produksjon uendret; kun separat fiktiv testside publisert.
