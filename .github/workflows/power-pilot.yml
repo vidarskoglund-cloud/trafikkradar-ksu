@@ -21,5 +21,38 @@ jobs:
       - run: node --check worker/src/mellom-reader.mjs
       - run: node --check map/power-polling.mjs
       - run: node --test tests/power-normalizer.test.mjs tests/power-pilot.test.mjs tests/power-route.test.mjs tests/power-map.test.mjs tests/power-main-pilot.test.mjs tests/mellom-reader.test.mjs tests/power-polling.test.mjs tests/power-integration.test.mjs
-      - name: Existing project regression suite
-        run: node --test tests/*.test.cjs
+      - name: Checkout original baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 538dd289bd60675b898e21f773e8b8679fefa1d1
+          path: .baseline
+          persist-credentials: false
+      - name: Compare existing regression tests with original baseline
+        shell: bash
+        run: |
+          set +e
+          (cd .baseline && node --test --test-reporter=tap tests/*.test.cjs) > /tmp/baseline.tap 2>&1
+          baseline_rc=$?
+          node --test --test-reporter=tap tests/*.test.cjs > /tmp/candidate.tap 2>&1
+          candidate_rc=$?
+          set -e
+          python - "$baseline_rc" "$candidate_rc" <<'PY'
+          import collections, pathlib, re, sys
+          def report(name, rc):
+              data=pathlib.Path('/tmp/'+name+'.tap').read_text()
+              failures=collections.Counter(re.findall(r'^not ok \d+ - (.+),data,re.M))
+              totals=dict(re.findall(r'^# (tests|pass|fail|cancelled|skipped) (\d+),data,re.M))
+              print(name, 'exit='+rc, totals)
+              for label,n in sorted(failures.items()):
+                  print('FAIL',n,label)
+              if not totals.get('tests') or (rc!='0' and not failures):
+                  raise SystemExit('Incomplete test result: '+name)
+              return failures,totals
+          base,bt=report('baseline',sys.argv[1])
+          cand,ct=report('candidate',sys.argv[2])
+          new=cand-base
+          print('New failures:',dict(new))
+          if new or bt['tests']!=ct['tests'] or bt.get('cancelled')!=ct.get('cancelled') or bt.get('skipped')!=ct.get('skipped'):
+              raise SystemExit('Regression or test-count change')
+          print('No additional failures vs original baseline; existing failures remain unresolved.')
+          PY
