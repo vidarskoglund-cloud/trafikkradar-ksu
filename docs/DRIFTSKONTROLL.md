@@ -268,3 +268,9 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 - Mellom-reader 18f0154 og Worker-tilkobling 55e416d bruker verifisert offentlig kart-endepunkt, GET, redirect:manual, JSON-validering, 12 s timeout, fem minutters cache per Worker-instans og fem minutters pause ved feil. Eksplisitt enabled:false. Ingen nye reelle kildeoppslag i denne fasen.
 - Frontend polling 968adde og app.js bde4044 klargjør oppslag mot egen /power-outages hvert femte minutt, men POWER_PILOT_ENABLED=false. Ingen automatisk kartfokus eller push. Kildestatus forblir not-connected.
 - Syv nye tester; workflow ddeed6e kjører 32 isolerte tester. Resultat ikke bekreftet ved dette notatet. Full kartregresjon og end-to-end-integrasjon er fortsatt utestet; per-instans cache er ikke en garanti for global kildefrekvens. Før aktivering: avklar vilkår/frekvens med Mellom, vurder delt cache/overordnet begrensning, verifiser aktivt strømbruddformat og test hele dataflyten. Hovedgren og produksjons-Worker uendret.
+
+
+### 04.12.2026 – integrasjons- og regresjonstest
+
+- 14bc22d: to nye integrasjonstester med fiktiv upstream, faktisk Worker-ruteblokk, polling og kartkontroller; kontroll av kildeutfall, cache, ukjent aktivt format og isolasjon av eksisterende kartlag. 34/34 strømpilottester og syntakskontroller bestod i 47376840754.
+- Samme kjøring av eksisterende CJS-testfiler feilet på flere eksisterende funksjonsområder. Årsak ikke fastslått. 20f4618 starter sammenligning med eksakt opprinnelig main 538dd289, samme testkommando, uten å endre gamle tester. Resultat ikke bekreftet ved dokumentasjon. Ingen nye reelle Mellom-oppslag, ingen produksjonsendring. Gmail-søk etter svar fra Mellom uten treff.
