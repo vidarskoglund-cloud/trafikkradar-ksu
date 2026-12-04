@@ -23,7 +23,7 @@ export function renderPowerPilot(L, layer, model) {
       const shape=L.polygon(polygon,{color:group.color,weight:2,fillOpacity:0.2});
       const content=document.createElement('div');
       content.textContent=(group.status==='scheduled-window'?'Planlagt tidsrom pågår':'Planlagt strømstans')+
-        ' | '+formatPowerTime(group.from)+' - '+formatPowerTime(group.to)+' | '+group.description+' | Kilde: Mellom';
+        ' | '+formatPowerTime(group.from)+' - '+formatPowerTime(group.to)+' | '+group.description+' | Fiktive testdata – ikke fra Mellom';
       shape.bindPopup(content); shape.addTo(layer);
     }
   }
