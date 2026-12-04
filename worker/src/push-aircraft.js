@@ -44,7 +44,7 @@ export function selectAircraftPush(events,categories){
 // personal information, exact locations, or operational police details.
 export function advancePolicePush(previous,incidents,now){
  const baseline=!previous||!Number.isFinite(previous.at)||now-previous.at>15*60000;
- const seen={};
+ const seen=Object.create(null);
  for(const [id,at] of Object.entries(previous?.seen||{})){
   if(/^[a-zA-Z0-9_-]{4,70}$/.test(id)&&Number.isFinite(at)&&now-at<48*3600000)seen[id]=at;
  }
@@ -55,7 +55,8 @@ export function advancePolicePush(previous,incidents,now){
   const known=Object.hasOwn(seen,id);
   seen[id]=now;
   if(!baseline&&!known&&row.active===true&&now-updated<=10*60000){
-   const title={trafikk:'Trafikkmelding',brann:'Brannmelding',redning:'Redningsmelding',orden:'Ro og orden'}[row.category]||'Politihendelse';
+   const labels={trafikk:'Trafikkmelding',brann:'Brannmelding',redning:'Redningsmelding',orden:'Ro og orden'};
+   const title=Object.hasOwn(labels,row.category)?labels[row.category]:'Politihendelse';
    events.push({key:id,category:'police',title});
   }
  }
