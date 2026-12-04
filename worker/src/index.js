@@ -258,10 +258,36 @@ function mergeAircraft(...sources) {
 }
 
 function pushReady(env){return Boolean(env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT);}
+// Never log raw exceptions, endpoints, subscription keys or response bodies.
+function safePushErrorName(error){
+ const name=error?.name;
+ return ["TypeError","DataError","OperationError","InvalidAccessError","NotSupportedError","SyntaxError","AbortError","TimeoutError","InvalidCharacterError","Error"].includes(name)?name:"UnknownError";
+}
+function logPushFailure(stage,details={}){
+ console.warn("Push delivery diagnostic",{stage,...details});
+}
 async function deliverPush(env,subscription,title,body,tag){
- if(!pushReady(env)||!validPushSubscription(subscription))return 400;
- const payload=await buildPushPayload({data:JSON.stringify({title,body,tag,url:"https://vidarskoglund-cloud.github.io/trafikkradar-ksu/"}),options:{ttl:120}},subscription,{subject:env.VAPID_SUBJECT,publicKey:env.VAPID_PUBLIC_KEY,privateKey:env.VAPID_PRIVATE_KEY});
- const response=await fetch(subscription.endpoint,{...payload,redirect:"error",signal:AbortSignal.timeout(8000)});
+ if(!pushReady(env)||!validPushSubscription(subscription)){logPushFailure("validation");return 400;}
+ let payload;
+ try{
+  payload=await buildPushPayload({data:JSON.stringify({title,body,tag,url:"https://vidarskoglund-cloud.github.io/trafikkradar-ksu/"}),options:{ttl:120}},subscription,{subject:env.VAPID_SUBJECT,publicKey:env.VAPID_PUBLIC_KEY,privateKey:env.VAPID_PRIVATE_KEY});
+ }catch(error){logPushFailure("payload",{errorName:safePushErrorName(error)});throw error;}
+ let response;
+ try{
+  response=await fetch(subscription.endpoint,{...payload,redirect:"error",signal:AbortSignal.timeout(8000)});
+ }catch(error){logPushFailure("fetch",{errorName:safePushErrorName(error)});throw error;}
+ if(!response.ok){
+  let reason;
+  // Apple returns a short JSON reason. Only report known, fixed enum values.
+  try{
+   const size=Number(response.headers.get("content-length"));
+   if(size>0&&size<=1024&&response.headers.get("content-type")?.includes("application/json")){
+    const value=(await response.json())?.reason;
+    if(["BadJwtToken","BadVapidPublicKey","VapidPkHashMismatch","BadAuthorization","BadWebPushRequest","BadContentEncoding","BadPayload","BadTtl","BadUrgency","BadTopic","BadDeviceToken","ExpiredToken","Unregistered","Forbidden","TooManyRequests","PayloadTooLarge","InvalidProviderToken","MissingProviderToken","ExpiredProviderToken"].includes(value))reason=value;
+   }
+  }catch{}
+  logPushFailure("provider",{status:response.status,...(reason?{reason}:{})});
+ }
  return response.status;
 }
 export class TrackStore extends DurableObject {
@@ -2158,7 +2184,7 @@ export default {
         const status=await deliverPush(env,subscription,"Kristiansund Live – test","Dette er en testmelding sendt fra serveren.","ksu-server-test");
         if(status===404||status===410)await stub.fetch("https://track-store/subscriptions?endpoint="+encodeURIComponent(subscription.endpoint),{method:"DELETE"});
         return Response.json({ok:status>=200&&status<300},{status:status>=200&&status<300?200:502,headers});
-      }catch{return Response.json({ok:false},{status:502,headers});}
+      }catch(error){logPushFailure("test",{errorName:safePushErrorName(error)});return Response.json({ok:false},{status:502,headers});}
     }
 
     if (url.pathname === "/push/status") {
