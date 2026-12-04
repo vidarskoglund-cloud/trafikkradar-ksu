@@ -3,7 +3,9 @@
   "name": "flyradar-ksu",
   "main": "src/index.js",
   "compatibility_date": "2026-11-15",
-  "compatibility_flags": ["fetch_redirect_error"],
+  "compatibility_flags": [
+    "fetch_redirect_error"
+  ],
   "workers_dev": true,
   "keep_vars": true,
   "triggers": {
@@ -16,6 +18,10 @@
       {
         "name": "TRACK_STORE",
         "class_name": "TrackStore"
+      },
+      {
+        "name": "POWER_STORE",
+        "class_name": "PowerStore"
       }
     ]
   },
@@ -24,6 +30,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "TrackStore"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "PowerStore"
       ]
     }
   ],
