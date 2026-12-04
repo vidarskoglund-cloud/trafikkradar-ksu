@@ -51,5 +51,5 @@ test('actual entry points keep both gates off and source status honest',()=>{
  assert.match(src,/createMellomReader\(\{enabled:POWER_SOURCE_ENABLED\}\)/);
  assert.match(read('app.js'),/const POWER_PILOT_ENABLED=false;/);
  assert.match(read('index.html'),/id="map-layer-power" disabled/);
- assert.match(read('traffic-headline.js'),/\['Strøm · Mellom','not-connected'\]/);
+ assert.ok(read('traffic-headline.js').includes("['Strøm · Mellom',window.KsuPowerHealth?.()||'not-connected']"));
 });
