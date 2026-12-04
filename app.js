@@ -4425,8 +4425,9 @@ function base64UrlToUint8Array(base64Url){
   return Uint8Array.from([...raw].map(ch=>ch.charCodeAt(0)));
 }
 const PUSH_CATEGORIES_KEY='ksu-push-categories-v1';
+const PUSH_CATEGORY_KEYS=['aircraft50','aircraft25','police'];
 function chosenPushCategories(){
- try{const data=JSON.parse(localStorage.getItem(PUSH_CATEGORIES_KEY)||'[]');return ['aircraft50','aircraft25'].filter(x=>Array.isArray(data)&&data.includes(x));}catch{return [];}
+ try{const data=JSON.parse(localStorage.getItem(PUSH_CATEGORIES_KEY)||'[]');return PUSH_CATEGORY_KEYS.filter(x=>Array.isArray(data)&&data.includes(x));}catch{return [];}
 }
 async function subscribeBackgroundPush(){
   if(!('serviceWorker' in navigator) || !('PushManager' in window)||!notificationsEnabled())return false;
@@ -5082,7 +5083,7 @@ if($('notify'))$('notify').onclick=toggleNotifications;
 (function(){
  const panel=$('push-category-panel'),status=$('push-category-status'),test=$('push-test'),save=$('push-category-save');
  if(!panel||!status||!test||!save)return;
- const boxes=['aircraft50','aircraft25'].map(key=>({key,input:$('push-'+key)}));
+ const boxes=PUSH_CATEGORY_KEYS.map(key=>({key,input:$('push-'+key)})).filter(x=>x.input);
  for(const {key,input} of boxes)input.checked=chosenPushCategories().includes(key);
  let busy=false;
  function show(message){status.textContent=message;}
