@@ -9,7 +9,7 @@ const src=read('worker/src/index.js');
 const start=src.indexOf("if(url.pathname==='/power-outages'){");
 const end=src.indexOf("if(url.pathname==='/power-source-check'){",start);
 assert.ok(start>=0&&end>start);
-const route=new (Object.getPrototypeOf(async function(){}).constructor)('request','url','readPowerPilot','corsHeaders',src.slice(start,end));
+const route=new (Object.getPrototypeOf(async function(){}).constructor)('request','url','readPowerPilot','corsHeaders','env',src.slice(start,end));
 const request=new Request('https://example.test/power-outages');
 const cors=()=>({'Content-Type':'application/json'});
 const flush=()=>new Promise(r=>setImmediate(r));
@@ -42,7 +42,8 @@ test('simulated upstream through real route, poller and map controller; stale ar
  }finally{poll?.stop();globalThis.document=old}
 });
 test('actual entry points keep both gates off and source status honest',()=>{
- assert.match(src,/createMellomReader\(\{enabled:false\}\)/);
+ assert.match(src,/const POWER_SOURCE_ENABLED=false;/);
+ assert.match(src,/createMellomReader\(\{enabled:POWER_SOURCE_ENABLED\}\)/);
  assert.match(read('app.js'),/const POWER_PILOT_ENABLED=false;/);
  assert.match(read('index.html'),/id="map-layer-power" disabled/);
  assert.match(read('traffic-headline.js'),/\['Strøm · Mellom','not-connected'\]/);
