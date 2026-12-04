@@ -18,4 +18,6 @@ jobs:
       - run: node --check map/power-pilot.mjs
       - run: node --check app.js
       - run: node --check map/power-main-pilot.mjs
-      - run: node --test tests/power-normalizer.test.mjs tests/power-pilot.test.mjs tests/power-route.test.mjs tests/power-map.test.mjs tests/power-main-pilot.test.mjs
+      - run: node --check worker/src/mellom-reader.mjs
+      - run: node --check map/power-polling.mjs
+      - run: node --test tests/power-normalizer.test.mjs tests/power-pilot.test.mjs tests/power-route.test.mjs tests/power-map.test.mjs tests/power-main-pilot.test.mjs tests/mellom-reader.test.mjs tests/power-polling.test.mjs
