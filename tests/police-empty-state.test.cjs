@@ -56,7 +56,7 @@ test('public police context extracts generic report and latest dated status with
  assert.deepEqual(context([{createdOn:'2026-12-03T15:30:00Z',text:'Mulig elektrisk feil undersøkes som årsak til brannen.'}],'brann'),{latest_context:'Mulig elektrisk feil undersøkes som årsak',latest_context_at:'2026-12-03T15:30:00.000Z'});
  assert.deepEqual(context([{text:'En redningsmelding uten nærmere klassifisering.'}],'redning'),{});
  assert.match(worker,/classification!=='Trafikkontroll'\?publicPoliceContext\(messages,kind\):\{\}/);
- assert.match(worker,/workers\.dev\/police\?v=8/);
+ assert.match(worker,/workers\.dev\/police\?v=9/);
 });
 test('police popup shows optional public context and retains original source link and location caveat',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
@@ -120,5 +120,19 @@ test('worker recognizes public road hazards and Kaibakken without copying narrat
  assert.equal('Kaibakken'.match(patterns.areaPattern)[1],'Kaibakken');
  assert.equal('ved Rådhusplassen.'.match(patterns.streetPattern)[1],'Rådhusplassen');
  assert.equal('ved Helsings gate.'.match(patterns.streetPattern)[1],'Helsings gate');
- assert.match(worker,/kind==='orden'&&!publicOrderRoadHazard\(publicText\)/);
+ assert.match(worker,/const roadHazard=kind==='orden'&&publicOrderRoadHazard\(publicText\)/);
+});
+
+test('all recent official categories appear, but private events and controls do not expose map links',async()=>{
+ const now=new Date().toISOString();
+ const h=harness({response:{ok:true,incidents:[
+ {id:'test1',category:'annen',label:'Tyveri',area:'Kristiansund',map_eligible:false,updated_at:now,active:true},
+ {id:'test2',category:'orden',label:'Ro og orden',area:'Kristiansund',map_eligible:false,updated_at:now,active:true},
+ {id:'test3',category:'trafikk',label:'Trafikkontroll',area:'Kristiansund',map_eligible:false,updated_at:now,active:false}
+ ]}});await h.settle();
+ const items=h.window.KsuPoliceStatus.localEvents().items;
+ assert.equal(items.length,3);
+ assert.ok(items.every(i=>!i.mapSource&&!i.mapId));
+ assert.equal(items[0].message,'Tyveri · Kristiansund');
+ assert.equal(items[1].message,'Ro og orden · Kristiansund');
 });
