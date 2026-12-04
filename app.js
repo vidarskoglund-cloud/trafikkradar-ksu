@@ -4425,7 +4425,7 @@ function base64UrlToUint8Array(base64Url){
   return Uint8Array.from([...raw].map(ch=>ch.charCodeAt(0)));
 }
 const PUSH_CATEGORIES_KEY='ksu-push-categories-v1';
-const PUSH_CATEGORY_KEYS=['aircraft50','aircraft25','police'];
+const PUSH_CATEGORY_KEYS=['aircraft50','aircraft25','police','water','roads','weather','lightning','rescue','ambulance'];
 function chosenPushCategories(){
  try{const data=JSON.parse(localStorage.getItem(PUSH_CATEGORIES_KEY)||'[]');return PUSH_CATEGORY_KEYS.filter(x=>Array.isArray(data)&&data.includes(x));}catch{return [];}
 }
