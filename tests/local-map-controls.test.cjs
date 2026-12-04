@@ -8,27 +8,27 @@ function fixture(camera=false,gesture=false){
  const source=src.slice(src.indexOf('function localMapControlAction('),src.indexOf('function holdManualMapControl(){'));
  assert.ok(source.includes('function localMapControlAction'));
  const setup=new Function('actions','cameraPopupOpen','manualGestureActive',`
- let autoMapTransition=true,manualMapUntil=Date.now()+120000;
+ let autoMapTransition=true,manualMapUntil=Date.now()+300000,manualVesselSelectionUntil=Date.now()+300000,manualAircraftKey='old';
  let idleViewStartedAt=5,idleViewPhase=1,idleGlimpseSince=5,overflightIntroUntil=1,smartMapTarget={key:'fly:old',rank:4},smartMapChangedAt=1,smartMapLastTrafficAt=1,smartMapLastMoveAt=1;
  const planes=[],map={stop:()=>actions.push('stop'),closePopup:()=>actions.push('close'),fitBounds:(bounds,opts)=>actions.push(['center',bounds,opts])};
  const kristiansundPoint=()=>[63.1103,7.7279],areaBounds=(...a)=>a,settings=()=>({});
  `+`
- function holdManualMapControl(){manualMapUntil=Date.now()+120000;actions.push('pause');}
+ function holdManualMapControl(){manualMapUntil=Date.now()+300000;actions.push('pause');}
  function fitMap(){actions.push('resume');}
  function updateMapFocusStatus(){actions.push('status');}
  `+source+`
- return {run:localMapControlAction,state:()=>({manualMapUntil,smartMapTarget,smartMapLastMoveAt})};
+ return {run:localMapControlAction,state:()=>({manualMapUntil,manualVesselSelectionUntil,manualAircraftKey,smartMapTarget,smartMapLastMoveAt})};
  `);
  return {...setup(actions,camera,gesture),actions};
 }
-test('center uses the city and retains a two-minute manual pause',()=>{
+test('center uses the city and retains a five-minute manual pause',()=>{
  const f=fixture();assert.equal(f.run('center'),true);
  assert.deepEqual(f.actions,['stop','close','pause',['center',[63.1103,7.7279,3],{padding:[28,28],maxZoom:14,animate:false}],'status']);
- assert.ok(f.state().manualMapUntil>Date.now());
+ assert.ok(f.state().manualMapUntil-Date.now()>299000);
 });
 test('resume clears manual pause and stale focus before evaluating current traffic',()=>{
  const f=fixture();assert.equal(f.run('resume'),true);
- assert.equal(f.state().manualMapUntil,0);assert.equal(f.state().smartMapLastMoveAt,0);
+ assert.equal(f.state().manualMapUntil,0);assert.equal(f.state().manualVesselSelectionUntil,0);assert.equal(f.state().manualAircraftKey,'');assert.equal(f.state().smartMapLastMoveAt,0);
  assert.deepEqual(f.state().smartMapTarget,{key:'normal',rank:0});
  assert.deepEqual(f.actions,['stop','close','resume','status']);
 });
@@ -92,4 +92,22 @@ test('persistent vessel names are restricted to focus at all zooms, and camera m
  assert.deepEqual(icon.iconSize,[26,26]);
  assert.deepEqual(icon.iconAnchor,[13,13]);
  assert.match(html,/\.harbor-camera-icon\{[^}]*width:26px;height:26px/);
+});
+
+test('real manual hold is renewed for five minutes on each gesture',()=>{
+ const a=src.indexOf('function holdManualMapControl(){'),b=src.indexOf("map.on('zoomstart'",a);
+ let now=1000000;
+ const setup=new Function('Date','cameraPopupOpen','updateMapFocusStatus','let manualMapUntil=0,overflightIntroUntil=1,idleViewStartedAt=1,idleViewPhase=1;'+src.match(/const SMART_MAP_MANUAL_MS=\d+;/)[0]+src.slice(a,b)+';return {hold:holdManualMapControl,until:()=>manualMapUntil};');
+ const f=setup({now:()=>now},false,()=>{});
+ f.hold();assert.equal(f.until(),1300000);
+ now+=240000;f.hold();assert.equal(f.until(),1540000);
+});
+test('automatic fitting and legacy following stop during manual hold',()=>{
+ for(const name of ['fitMap','followNearest','focusIdleCandidate']){
+  const a=src.indexOf('function '+name+'('),b=src.indexOf('\n}',a)+2;
+  const code=src.slice(a,b);
+  assert.match(code,/manualGestureActive\|\|(?:Date\.now\(\)|now)<manualMapUntil/);
+ }
+ assert.match(src,/if\(lookupRoute\)\{\s*holdManualMapControl\(\)/);
+ assert.match(src,/marker\.on\('click',\(\)=>\{\s*holdManualMapControl\(\)/);
 });
