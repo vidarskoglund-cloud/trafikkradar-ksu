@@ -1,7 +1,7 @@
 name: Power pilot offline tests
 on:
   push:
-    branches: [release/mellom-power-20261204, release/mellom-power-live-20261204]
+    branches: [release/mellom-power-20261204, release/mellom-power-live-20261204, release/power-overview-20261204]
 permissions:
   contents: read
 jobs:
@@ -21,7 +21,7 @@ jobs:
       - run: node --check worker/src/mellom-reader.mjs
       - run: node --check map/power-polling.mjs
       - run: node --check worker/src/power-budget.mjs
-      - run: node --test tests/power-normalizer.test.mjs tests/power-pilot.test.mjs tests/power-route.test.mjs tests/power-map.test.mjs tests/power-main-pilot.test.mjs tests/mellom-reader.test.mjs tests/power-polling.test.mjs tests/power-integration.test.mjs tests/power-budget.test.mjs
+      - run: node --test tests/power-normalizer.test.mjs tests/power-pilot.test.mjs tests/power-route.test.mjs tests/power-map.test.mjs tests/power-main-pilot.test.mjs tests/mellom-reader.test.mjs tests/power-polling.test.mjs tests/power-integration.test.mjs tests/power-budget.test.mjs tests/power-overview.test.mjs
       - name: Checkout original baseline
         uses: actions/checkout@v4
         with:

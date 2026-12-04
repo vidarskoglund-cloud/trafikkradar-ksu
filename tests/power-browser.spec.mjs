@@ -28,6 +28,9 @@ test('main map renders the power layer with synthetic upstream and preserves exi
  const power=page.locator('#map-layer-power');
  await expect(power).toBeEnabled();
  await expect(power).toBeChecked();
+ await expect(page.locator('#power-overview-status')).toHaveText('Strøm · Mellom – 0 aktive meldt · 1 planlagt område');
+ await page.locator('#power-overview-status').click();
+ await expect(page.locator('#power-overview-list')).toContainText('Fiktiv integrasjonstest');
  const areas=page.locator('path[stroke="#f59e0b"]');
  await expect(areas).toHaveCount(1);
  await page.locator('.live-settings-link').click();
