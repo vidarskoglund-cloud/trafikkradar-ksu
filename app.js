@@ -181,6 +181,10 @@ setInterval(refreshThunder,60000);
 
 // Municipal notices: only exact street-name matches from the public address register.
 const waterNoticeLayer=L.layerGroup().addTo(map);
+// Power pilot remains disabled until the upstream reuse and schema are verified.
+import('./map/power-main-pilot.mjs').then(({attachPowerLayer})=>{
+ attachPowerLayer({L,map,input:document.getElementById('map-layer-power'),enabled:false});
+}).catch(()=>{/* Existing map stays available even if the optional pilot fails. */});
 let waterMapRows=[],waterMapPending=false,waterMapCheckedAt=0,waterFocusUntil=0;
 const waterFocused=new Set();let waterFocusId='';
 async function refreshWaterMap(){
