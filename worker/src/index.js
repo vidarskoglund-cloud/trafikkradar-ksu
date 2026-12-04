@@ -1,6 +1,20 @@
 import { createMellomReader } from './mellom-reader.mjs';
-const readPowerPilot = createMellomReader({enabled:false});
+import { createPowerBudget, createSharedPowerReader } from './power-budget.mjs';
 import { DurableObject } from "cloudflare:workers";
+const POWER_SOURCE_ENABLED=false;
+const readPowerPilot = createSharedPowerReader({enabled:POWER_SOURCE_ENABLED});
+export class PowerStore extends DurableObject {
+  constructor(ctx,env){
+    super(ctx,env);
+    this.read=createPowerBudget({storage:ctx.storage,read:createMellomReader({enabled:POWER_SOURCE_ENABLED})});
+  }
+  async fetch(request){
+    if(request.method!=='GET'||new URL(request.url).pathname!=='/read')return new Response(null,{status:404});
+    if(!POWER_SOURCE_ENABLED)return Response.json({available:false,activeKnown:false,planned:[],state:'disabled'},{status:503});
+    const result=await this.read();
+    return Response.json(result,{status:result.available?200:503});
+  }
+}
 import { advanceHarbourStays, publicHarbourStays } from "./harbour-stays.js";
 import { advanceVesselTrails, publicVesselTrails } from "./vessel-trails.js";
 import { rescueIdentity } from "./redningsselskapet-registry.js";
@@ -1523,7 +1537,7 @@ export default {
     // Source adapter prepared; explicitly disabled until reuse is approved.
     if(url.pathname==='/power-outages'){
       if(request.method!=='GET')return new Response(null,{status:405,headers:{...corsHeaders(),Allow:'GET'}});
-      const result=await readPowerPilot();
+      const result=await readPowerPilot(env);
       return new Response(JSON.stringify(result),{
         status:result.available?200:503,
         headers:{...corsHeaders(),"Cache-Control":"no-store"}
