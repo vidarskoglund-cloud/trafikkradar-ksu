@@ -2322,6 +2322,9 @@ export default {
         tracks,
         cache: shared.cache || "shared",
         sources: shared.sources || {},
+        source_server:shared.source_server??null,
+        source_updated_at_ms:shared.source_updated_at_ms??null,
+        proxy_status:shared.proxy_status??{},
         ac,
       }),
       {
