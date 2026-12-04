@@ -14,6 +14,11 @@ const FLIGHTAWARE_MONTHLY_BUDGET_USD = 4.50;
 const FLIGHTAWARE_USAGE_CACHE_MS = 10 * 60 * 1000;
 
 // Allowlisted generic public event context; never copy source narrative or personal details.
+// Only explicit public roadway hazards from "Ro og orden", not individual incidents.
+function publicOrderRoadHazard(text){
+ return /\b(?:sjanglet|sjangler|gått|går|løpt|løper)\s+ut\s*i\s+veibanen\b/iu.test(text)
+  || /\b(?:gjenstand|hindring|trafikkfare)\s+(?:i|på)\s+veibanen\b/iu.test(text);
+}
 function publicPoliceContext(messages,kind){
  if(!Array.isArray(messages))return {};
  const report=/^(?:melding om|meldt om|det er meldt om|politiet har mottatt melding om)\s+/i;
@@ -937,7 +942,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=7");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=9");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -966,13 +971,13 @@ export default {
             if (!district.includes("møre og romsdal") || !municipality.includes("kristiansund")) continue;
             const rawCategory = String(row?.category?.name || row?.category || "");
             const category = rawCategory.toLowerCase();
-            // Public infrastructure and emergency response only. No crime,
-            // missing-person, assault or individual-focused categories.
-            let kind = "";
+            // Include every official category in the list, with a generic label.
+            // Only public infrastructure/emergency contexts may get a map point.
+            let kind = "annen";
             if (/trafikk|ulykke/.test(category)) kind = "trafikk";
             else if (/brann/.test(category)) kind = "brann";
             else if (/redning|sjø|vaer|vær/.test(category)) kind = "redning";
-            else continue;
+            else if (category.trim()==="ro og orden") kind = "orden";
             const dateRaw = row?.updatedOn || row?.createdOn || "";
             const timestamp = Date.parse(dateRaw);
             if (!Number.isFinite(timestamp) || timestamp > now + 300000 || now - timestamp > 24 * 3600000) continue;
@@ -984,9 +989,12 @@ export default {
             // narrative/person details or guess a road from a broad area.
             const messages=Array.isArray(row?.messages)?row.messages:[];
             const publicText=messages.map(m=>String(m?.text||m?.message||m?.content||'')).join(' ').slice(0,900);
+            const roadHazard=kind==='orden'&&publicOrderRoadHazard(publicText);
+            const mapEligible=['trafikk','brann','redning'].includes(kind)||roadHazard;
+            const categoryLabel=/^[\p{L}][\p{L} /-]{0,43}$/u.test(rawCategory.trim())?rawCategory.trim():'Politihendelse';
             const avoidedCollision=/\b(?:hindre|unngå|avverge)\s+(?:en\s+)?kollisjon\b/i.test(publicText);
             const dangerousOvertaking=/\b(?:farlig\s+forbikjøring(?:en)?|forbikjøring(?:en)?\b[^.!?]{0,100}\bfarlig)\b/i.test(publicText);
-            const classification=/fartskontroll|trafikkontroll|laserkontroll|hastighetskontroll/i.test(publicText)
+            const classification=kind==='annen'?categoryLabel:kind==='orden'?(roadHazard?'Hendelse i veibanen':'Ro og orden'):/fartskontroll|trafikkontroll|laserkontroll|hastighetskontroll/i.test(publicText)
               ? 'Trafikkontroll'
               : kind==='trafikk'&&(/trafikkulykke|utforkjøring/i.test(publicText)||(!avoidedCollision&&/kollisjon/i.test(publicText)))
                 ? 'Trafikkulykke'
@@ -1001,27 +1009,28 @@ export default {
               ['Bergsøysundbrua',/\bbergsøysundbru(?:a|en)?\b/i],
               ['Sørsundbrua',/\bsørsundbru(?:a|en)?\b/i]
             ].filter(([,pattern])=>pattern.test(area+' '+publicText));
-            const landmark=classification!=='Trafikkontroll'&&structures.length===1?structures[0][0]:null;
+            const landmark=mapEligible&&classification!=='Trafikkontroll'&&structures.length===1?structures[0][0]:null;
             // Per the official feed, we only have textual area labels.
             // Never fabricate latitude/longitude from place names.
             // Extract only a public street name, never house numbers or narratives.
             // Accept both compound street names (Langveien, Dalegata)
             // and multiword names (Helsings gate). The frontend must confirm
             // an exact street-name match in the municipal address register.
-            const suffix='(?:gate|gata|vei|veien|veg|vegen|allé|alleen)';
+            const suffix='(?:gate|gata|vei|veien|veg|vegen|allé|alleen|bakke|bakken|plass|plassen|stred|stredet|kai|kaia|torg|torget|sving|svingen|lia|lien|haugen|veita|stien|trappa|trappen)';
             const streetPattern=new RegExp('\\b(?:i|ved|på)\\s+([A-ZÆØÅ][\\p{L}-]*(?:\\s+[\\p{L}-]+){0,3}\\s'+suffix+'|[A-ZÆØÅ][\\p{L}-]*'+suffix+')(?=\\s|[.,;:()]|$)','u');
             const areaPattern=new RegExp('^(?:Kristiansund\\s*[,–-]\\s*)?([\\p{L} -]{2,65}'+suffix+')$','iu');
             const streetMatch=area.match(areaPattern)||publicText.match(streetPattern);
-            const street=classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
+            const street=mapEligible&&classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
+            const safeArea=mapEligible&&/^[\p{L}][\p{L} /,-]{0,74}$/u.test(area)?area:'Kristiansund';
             records.set(id, { id, category:kind, label:classification==='Redningsmelding'&&category.trim()==='sjø'?'Sjømelding':classification,
-              area, street, landmark, updated_at:new Date(timestamp).toISOString(), active,
+              area:safeArea, street, landmark, map_eligible:mapEligible&&classification!=='Trafikkontroll', updated_at:new Date(timestamp).toISOString(), active,
               ...(classification!=='Trafikkontroll'?publicPoliceContext(messages,kind):{}) });
           }
           if (!body.hasMoreResults || !body.messageThreads.length) break;
         }
         if (!sawValidFormat) throw new Error("Mangler svar fra Politiloggen");
         const incidents = [...records.values()]
-          .sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at)).slice(0,10);
+          .sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at));
         const out = new Response(JSON.stringify({
           ok:true, source:"Politiet – Politiloggen (NLOD 2.0)",
           checked_at:new Date().toISOString(), partial: pages === 3,
