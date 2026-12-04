@@ -50,3 +50,31 @@ test('one scheduled shared snapshot; real server test and separate sound',()=>{
  assert.match(app,/function proximityCrossings/);
  for(const id of ['push-aircraft50','push-aircraft25','push-test','push-category-save','push-category-status'])assert.equal(html.split('id="'+id+'"').length,2);
 });
+
+test('push diagnostics distinguish payload, fetch and provider failures without secrets',async()=>{
+ const start=worker.indexOf('function pushReady('),end=worker.indexOf('export class TrackStore',start);
+ assert.ok(start>=0&&end>start);
+ const env={VAPID_PUBLIC_KEY:'PUBLIC-SECRET-FIXTURE',VAPID_PRIVATE_KEY:'PRIVATE-SECRET-FIXTURE',VAPID_SUBJECT:'mailto:private@example.test'};
+ const sub={endpoint:'https://web.push.apple.com/private-endpoint',keys:{p256dh:'private-p256dh',auth:'private-auth'}};
+ const run=async(build,send)=>{
+  const logs=[];
+  const deliver=new Function('buildPushPayload','fetch','validPushSubscription','console',worker.slice(start,end)+';return deliverPush')(build,send,()=>true,{warn:(...args)=>logs.push(args)});
+  let status;try{status=await deliver(env,sub,'title','body','tag')}catch{}
+  const serialized=JSON.stringify(logs);
+  for(const secret of ['PRIVATE-SECRET','PUBLIC-SECRET','private@example','private-endpoint','private-p256dh','private-auth','raw-error'])assert.ok(!serialized.includes(secret),secret);
+  return {status,logs};
+ };
+ const fail=()=>{throw new DOMException('raw-error private-auth','DataError')};
+ const payload=await run(fail,()=>{assert.fail('fetch must not run')});
+ assert.deepEqual(payload.logs,[['Push delivery diagnostic',{stage:'payload',errorName:'DataError'}]]);
+ const network=await run(()=>({}),()=>{throw new TypeError('raw-error private-endpoint')});
+ assert.deepEqual(network.logs,[['Push delivery diagnostic',{stage:'fetch',errorName:'TypeError'}]]);
+ const reply=reason=>new Response(JSON.stringify({reason}),{status:403,headers:{'content-type':'application/json','content-length':String(JSON.stringify({reason}).length)}});
+ const rejected=await run(()=>({}),()=>reply('BadJwtToken'));
+ assert.equal(rejected.status,403);
+ assert.deepEqual(rejected.logs,[['Push delivery diagnostic',{stage:'provider',status:403,reason:'BadJwtToken'}]]);
+ const unknown=await run(()=>({}),()=>reply('private-endpoint'));
+ assert.deepEqual(unknown.logs,[['Push delivery diagnostic',{stage:'provider',status:403}]]);
+ const accepted=await run(()=>({}),()=>new Response(null,{status:201}));
+ assert.equal(accepted.status,201);assert.deepEqual(accepted.logs,[]);
+});
