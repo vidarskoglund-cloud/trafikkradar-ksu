@@ -14,6 +14,11 @@ const FLIGHTAWARE_MONTHLY_BUDGET_USD = 4.50;
 const FLIGHTAWARE_USAGE_CACHE_MS = 10 * 60 * 1000;
 
 // Allowlisted generic public event context; never copy source narrative or personal details.
+// Only explicit public roadway hazards from "Ro og orden", not individual incidents.
+function publicOrderRoadHazard(text){
+ return /\b(?:sjanglet|sjangler|gått|går|løpt|løper)\s+ut\s*i\s+veibanen\b/iu.test(text)
+  || /\b(?:gjenstand|hindring|trafikkfare)\s+(?:i|på)\s+veibanen\b/iu.test(text);
+}
 function publicPoliceContext(messages,kind){
  if(!Array.isArray(messages))return {};
  const report=/^(?:melding om|meldt om|det er meldt om|politiet har mottatt melding om)\s+/i;
@@ -937,7 +942,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=7");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=8");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -972,6 +977,7 @@ export default {
             if (/trafikk|ulykke/.test(category)) kind = "trafikk";
             else if (/brann/.test(category)) kind = "brann";
             else if (/redning|sjø|vaer|vær/.test(category)) kind = "redning";
+            else if (category.trim()==="ro og orden") kind = "orden";
             else continue;
             const dateRaw = row?.updatedOn || row?.createdOn || "";
             const timestamp = Date.parse(dateRaw);
@@ -984,9 +990,10 @@ export default {
             // narrative/person details or guess a road from a broad area.
             const messages=Array.isArray(row?.messages)?row.messages:[];
             const publicText=messages.map(m=>String(m?.text||m?.message||m?.content||'')).join(' ').slice(0,900);
+            if(kind==='orden'&&!publicOrderRoadHazard(publicText))continue;
             const avoidedCollision=/\b(?:hindre|unngå|avverge)\s+(?:en\s+)?kollisjon\b/i.test(publicText);
             const dangerousOvertaking=/\b(?:farlig\s+forbikjøring(?:en)?|forbikjøring(?:en)?\b[^.!?]{0,100}\bfarlig)\b/i.test(publicText);
-            const classification=/fartskontroll|trafikkontroll|laserkontroll|hastighetskontroll/i.test(publicText)
+            const classification=kind==='orden'?'Hendelse i veibanen':/fartskontroll|trafikkontroll|laserkontroll|hastighetskontroll/i.test(publicText)
               ? 'Trafikkontroll'
               : kind==='trafikk'&&(/trafikkulykke|utforkjøring/i.test(publicText)||(!avoidedCollision&&/kollisjon/i.test(publicText)))
                 ? 'Trafikkulykke'
@@ -1008,13 +1015,13 @@ export default {
             // Accept both compound street names (Langveien, Dalegata)
             // and multiword names (Helsings gate). The frontend must confirm
             // an exact street-name match in the municipal address register.
-            const suffix='(?:gate|gata|vei|veien|veg|vegen|allé|alleen)';
+            const suffix='(?:gate|gata|vei|veien|veg|vegen|allé|alleen|bakke|bakken|plass|plassen|stred|stredet|kai|kaia|torg|torget|sving|svingen|lia|lien|haugen|veita|stien|trappa|trappen)';
             const streetPattern=new RegExp('\\b(?:i|ved|på)\\s+([A-ZÆØÅ][\\p{L}-]*(?:\\s+[\\p{L}-]+){0,3}\\s'+suffix+'|[A-ZÆØÅ][\\p{L}-]*'+suffix+')(?=\\s|[.,;:()]|$)','u');
             const areaPattern=new RegExp('^(?:Kristiansund\\s*[,–-]\\s*)?([\\p{L} -]{2,65}'+suffix+')$','iu');
             const streetMatch=area.match(areaPattern)||publicText.match(streetPattern);
             const street=classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
             records.set(id, { id, category:kind, label:classification==='Redningsmelding'&&category.trim()==='sjø'?'Sjømelding':classification,
-              area, street, landmark, updated_at:new Date(timestamp).toISOString(), active,
+              area:kind==='orden'?'Kristiansund':area, street, landmark, updated_at:new Date(timestamp).toISOString(), active,
               ...(classification!=='Trafikkontroll'?publicPoliceContext(messages,kind):{}) });
           }
           if (!body.hasMoreResults || !body.messageThreads.length) break;
