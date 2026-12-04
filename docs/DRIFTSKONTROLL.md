@@ -254,3 +254,10 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 - 22/22 offline tester bestod i run 47365052735 og 47365099229.
 - På testgrenen, ikke main: separat kontrollmodul map/power-main-pilot.mjs (a05974d), app.js (e5fd4af) og index.html (5868ccb) klargjør et deaktivert kartlag. Eksisterende kildestatus Strøm · Mellom forblir not-connected. Ingen polling eller automatisk fokus tilkoblet. Tre nye tester i 065ee4d; workflow 57c4c94 kjører samlet 25 tester, resultat ikke verifisert ved dette notatet.
 - Neste: bekreft testkjøring og full kartregresjon før eventuell merge. Avvent Mellom om tillatelse og intervall, og verifiser aktivt strømbruddformat samt Worker-tilgang. Ikke aktiver strømdata, røde områder eller pushvarsler før dette. Hovedkart i produksjon uendret; kun separat fiktiv testside publisert.
+
+
+### 04.12.2026 kl. 17.27 – reell Cloudflare-forbindelse bekreftet
+
+- Engangstest 47375907589 kl. 17.26 feilet med TypeError i fetch; HTTP 502 var vår egen respons, ingen bekreftet upstream-status. Årsak ikke fastslått.
+- Revidert diagnose 6bd630b / dbb7898 bruker redirect:manual og avgrenset feilkategori. GitHub Actions run 47376081770 logget 16:27:33.089Z: ok=true, stage=json, http_status=200, content_type=application/json, expected_arrays=true, active_entries=0, planned_entries=9. Ingen omdirigering fulgt, ingen autentiseringsomgåelse og ingen rådata logget. Midlertidig remote preview, ikke produksjonsdeploy.
+- Offline testserie 25/25 bestod i run 47376081516. Gmail-søk etter svar fra Mellom ga ingen treff ved kontroll. Faktisk aktivt strømbruddformat er fortsatt ikke observert. Før produksjonsaktivering: avklar viderebruk og intervall, full regresjonstest og integrasjonstest; ingen kontinuerlig innhenting aktivert.
