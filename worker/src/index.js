@@ -338,7 +338,7 @@ export class TrackStore extends DurableObject {
     if (request.method === "GET" && url.pathname === "/aircraft-shared") {
       const now = Date.now();
       const cached = (await this.ctx.storage.get("aircraftSharedSnapshot")) || null;
-      if (cached && Number.isFinite(Number(cached.generated_at_ms)) &&
+      if (cached?.source_transport==="flight-data-server" && Number.isFinite(Number(cached.generated_at_ms)) &&
           now - Number(cached.generated_at_ms) < 60000) {
         return new Response(JSON.stringify({ ...cached, cache: "hit" }), {
           headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -347,48 +347,35 @@ export class TrackStore extends DurableObject {
 
       if (!this.aircraftFetchPromise) {
         this.aircraftFetchPromise = (async () => {
-          const adsbUrl =
-            `https://opendata.adsb.fi/api/v3/lat/${KSU.lat}/lon/${KSU.lon}/dist/${KSU.radiusNm}`;
-
-          // Respect provider rate limits across requests and scheduled jobs.
+          // One shared polling path for the scheduled push and Worker aircraft API.
+          // On first use, verify both existing cached servers once. After that,
+          // query the reserve only on primary failure or cooldown.
           const cooldown = (await this.ctx.storage.get("aircraftSourceCooldown")) || {};
-          // Use adsb.fi v3 as the sole aircraft provider.
-          const providers = [["adsb.fi", adsbUrl]];
-          const results = {};
-          for (const [name, sourceUrl] of providers) {
-            const previous = cooldown[name];
-            const blockedUntil = Number(previous?.retry_at ?? previous ?? 0);
-            if (blockedUntil > Date.now()) {
-              results[name] = { name, ok: false, status: previous?.status ?? null, ac: [], last_attempt_at: previous?.last_attempt_at ?? null, retry_at: blockedUntil, waiting: true };
-              continue;
-            }
-            const result = await getSource(name, sourceUrl);
-            results[name] = result;
-            if (!result.ok) {
-              result.last_attempt_at = Date.now();
-              result.retry_at = result.last_attempt_at + (result.status === 403 ? 15 * 60000 :
-                result.status === 429 ? 5 * 60000 : 2 * 60000);
-              cooldown[name] = { status: result.status, last_attempt_at: result.last_attempt_at, retry_at: result.retry_at };
-            } else {
-              delete cooldown[name];
-              break; // One working source is enough; avoid unnecessary requests.
-            }
-          }
-          await this.ctx.storage.put("aircraftSourceCooldown", cooldown);
-          const adsb = results["adsb.lol"] || { name:"adsb.lol", ok:false, status:0, ac:[] };
-          const airplanes = results["airplanes.live"] || { name:"airplanes.live", ok:false, status:0, ac:[] };
-          const adsbfi = results["adsb.fi"] || { name:"adsb.fi", ok:false, status:0, ac:[] };
-
+          const verifyBoth=!(await this.ctx.storage.get("aircraftProxyVerifiedV1"));
+          const result=await readFlightServers(cooldown,verifyBoth);
+          await this.ctx.storage.put("aircraftSourceCooldown",result.cooldown);
+          if(result.verifiedBoth)await this.ctx.storage.put("aircraftProxyVerifiedV1",true);
+          const selected=result.selected;
+          const attempted=Object.values(result.diagnostics);
+          const failure=attempted.find(x=>x.reason!=="cooldown")||attempted[0]||{};
+          const adsbfi={name:"adsb.fi",ok:Boolean(selected),status:selected?.status??failure.status??0,ac:selected?.ac||[],
+            waiting:!selected&&attempted.length>0&&attempted.every(x=>x.reason==="cooldown")};
+          const generated=Date.now();
           const snapshot = {
-            ok: Boolean(adsb.ok || airplanes.ok || adsbfi.ok),
-            generated_at: new Date().toISOString(),
-            generated_at_ms: Date.now(),
+            ok: adsbfi.ok,
+            generated_at: new Date(generated).toISOString(),
+            generated_at_ms: generated,
+            source_updated_at_ms: selected?.sourceAt??null,
+            source_transport:"flight-data-server",
+            source_server:selected?.server??null,
+            proxy_status:result.diagnostics,
             sources: {
-              "adsb.lol": { ok: adsb.ok, status: adsb.status, count: adsb.ac.length, last_attempt_at: adsb.last_attempt_at ?? null, retry_at: adsb.retry_at ?? null, waiting: adsb.waiting === true },
-              "airplanes.live": { ok: airplanes.ok, status: airplanes.status, count: airplanes.ac.length },
-              "adsb.fi": { ok: adsbfi.ok, status: adsbfi.status, count: adsbfi.ac.length },
+              "adsb.lol": { ok:false,status:0,count:0 },
+              "airplanes.live": { ok:false,status:0,count:0 },
+              "adsb.fi": { ok:adsbfi.ok,status:adsbfi.status,count:adsbfi.ac.length,waiting:adsbfi.waiting,
+                transport:"flight-data-server",server:selected?.server??null }
             },
-            ac: mergeAircraft(adsb, airplanes, adsbfi),
+            ac: mergeAircraft(adsbfi),
           };
 
           if (snapshot.ok) {
@@ -794,36 +781,48 @@ async function flightAwareRoute(env, callsign, recentOnly = false) {
   };
 }
 
-async function getSource(name, url) {
-  try {
-    const response = await fetch(url, {
-      headers: { "Accept": "application/json" },
-    });
-
-    if (!response.ok) {
-      return { name, ok: false, status: response.status, ac: [] };
-    }
-
-    const json = await response.json();
-    return {
-      name,
-      ok: true,
-      status: response.status,
-      ac: Array.isArray(json?.ac)
-        ? json.ac
-        : Array.isArray(json?.aircraft)
-          ? json.aircraft
-          : [],
-    };
-  } catch (error) {
-    return {
-      name,
-      ok: false,
-      status: 0,
-      error: error instanceof Error ? error.message : String(error),
-      ac: [],
-    };
+// Reuse the two existing browser flight-data servers, not direct adsb.fi
+// requests from Cloudflare. These endpoints already provide cached snapshots.
+const FLIGHT_DATA_SERVERS=Object.freeze([{"name":"Flydataserver 1","id":"server1","url":"https://desktop-vtqabk8.tail5aa693.ts.net/aircraft"},{"name":"Flydataserver 2","id":"server2","url":"https://desktop-h4q75hk.tail5aa693.ts.net/aircraft"}]);
+const FLIGHT_SOURCE_MAX_AGE_MS=60000;
+async function fetchFlightServer(server,fetcher=fetch,clock=Date.now){
+ let response;
+ try{
+  response=await fetcher(server.url,{headers:{Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(8000)});
+ }catch{return {ok:false,status:0,reason:"network"};}
+ if(!response.ok)return {ok:false,status:response.status,reason:"http"};
+ let data;
+ try{data=await response.json();}catch{return {ok:false,status:502,reason:"invalid-json"};}
+ const ac=Array.isArray(data?.ac)?data.ac:data?.aircraft;
+ const updated=Date.parse(typeof data?.updated==="string"?data.updated:"");
+ const now=clock(),age=now-updated;
+ if(data?.ok!==true||!Array.isArray(ac)||!Number.isFinite(updated))return {ok:false,status:502,reason:"invalid-format"};
+ if(age>FLIGHT_SOURCE_MAX_AGE_MS||age< -5000)return {ok:false,status:502,reason:"stale-or-future-snapshot"};
+ return {ok:true,status:response.status,reason:"ok",ac,sourceAt:Math.min(updated,now)};
+}
+async function readFlightServers(previous={},verifyBoth=false,fetcher=fetch,clock=Date.now){
+ const cooldown={...previous},diagnostics={};
+ let selected=null,attempted=0;
+ for(const server of FLIGHT_DATA_SERVERS){
+  if(selected&&!verifyBoth)break;
+  const old=cooldown[server.id],now=clock();
+  if(!verifyBoth&&Number(old?.retry_at)>now){
+   diagnostics[server.id]={status:old.status??0,reason:"cooldown",retry_at:old.retry_at};
+   continue;
   }
+  const result=await fetchFlightServer(server,fetcher,clock);
+  attempted++;
+  diagnostics[server.id]={status:result.status,reason:result.reason};
+  if(result.ok){
+   delete cooldown[server.id];
+   if(!selected)selected={...result,server:server.name};
+  }else{
+   const retry=clock()+(result.status===429?300000:result.status===403?900000:120000);
+   cooldown[server.id]={status:result.status,retry_at:retry};
+   diagnostics[server.id].retry_at=retry;
+  }
+ }
+ return {selected,diagnostics,cooldown,verifiedBoth:verifyBoth&&attempted===FLIGHT_DATA_SERVERS.length};
 }
 
 // Kvernberget METAR observations and Kristiansund forecast are separate
@@ -2281,6 +2280,7 @@ export default {
           ok: false,
           error: "All aircraft sources failed",
           sources: shared?.sources || {},
+          proxy_status: shared?.proxy_status || {},
         }),
         {
           status: 502,
@@ -2353,17 +2353,20 @@ export default {
       try{
         const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
         const response=await stub.fetch("https://track-store/aircraft-shared");
+        const shared=await response.json().catch(()=>null);
+        stats.source=shared?.source_server??null;
+        stats.proxyStatus=shared?.proxy_status??{};
         if(!response.ok){stats.stage="source-unavailable";stats.sourceStatus=response.status;return;}
-        const shared=await response.json();
-        const at=Number(shared.generated_at_ms);
-        if(!shared.ok||!Array.isArray(shared.ac)||!Number.isFinite(at)||Date.now()-at>120000){stats.stage="invalid-or-stale-snapshot";return;}
+        const at=Number(shared?.source_updated_at_ms??shared?.generated_at_ms);
+        if(!shared?.ok||!Array.isArray(shared.ac)||!Number.isFinite(at)||Date.now()-at>120000){stats.stage="invalid-or-stale-snapshot";return;}
         stats.sourceRows=shared.ac.length;
         stats.snapshotAgeSec=Math.max(0,Math.round((Date.now()-at)/1000));
         const observations=shared.ac.flatMap(a=>{
           if(a.lat==null||a.lon==null||a.lat===""||a.lon===""||a.seen_pos==null)return [];
-          const lat=Number(a.lat),lon=Number(a.lon),age=Number(a.seen_pos);
+          const lat=Number(a.lat),lon=Number(a.lon),reportedAge=Number(a.seen_pos);
+          const age=reportedAge+Math.max(0,(Date.now()-at)/1000);
           const key=keyFor(a);
-          if(!/^[a-f0-9]{6}$/.test(key)||!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(age)||age<0||age>60)return [];
+          if(!/^[a-f0-9]{6}$/.test(key)||!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(reportedAge)||reportedAge<0||!Number.isFinite(age)||age>60)return [];
           const distance=distanceNm(KSU.lat,KSU.lon,lat,lon);
           return [{key,distance,label:aircraftLabel(a).slice(0,24)}];
         });
