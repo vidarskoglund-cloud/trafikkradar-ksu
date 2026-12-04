@@ -13,4 +13,5 @@ jobs:
         with:
           node-version: 24
       - run: node --check worker/src/power-normalizer.mjs
-      - run: node --test tests/power-normalizer.test.mjs
+      - run: node --check worker/src/power-pilot.mjs
+      - run: node --test tests/power-normalizer.test.mjs tests/power-pilot.test.mjs
