@@ -1,0 +1,33 @@
+name: Power production smoke check
+on:
+  push:
+    branches: [release/mellom-power-20261204]
+    paths: ['.github/workflows/power-production-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read public production endpoints once; no upstream power request
+        shell: python
+        run: |
+          import json, urllib.request, urllib.error
+          base='https://flyradar-ksu.vidar-skoglund.workers.dev'
+          def get(url):
+              req=urllib.request.Request(url,headers={'Accept':'application/json','User-Agent':'KristiansundLive/production-check'})
+              try:
+                  with urllib.request.urlopen(req,timeout=15) as r:
+                      return r.status,json.load(r)
+              except urllib.error.HTTPError as e:
+                  return e.code,json.load(e)
+          status,health=get(base+'/health')
+          print('health HTTP',status)
+          assert status==200
+          status,power=get(base+'/power-outages')
+          print('power HTTP',status,'state',power.get('state'),'activeKnown',power.get('activeKnown'))
+          assert status==503 and power.get('state')=='disabled' and power.get('activeKnown') is False
+          status,version=get('https://vidarskoglund-cloud.github.io/trafikkradar-ksu/version.json')
+          print('Pages HTTP',status,'build',version.get('build'))
+          assert status==200 and version.get('build')=='de765b8baf047cad7b5bd0e50d454edce8e42c37'
