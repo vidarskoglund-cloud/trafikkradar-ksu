@@ -6,7 +6,9 @@
   "workers_dev": true,
   "keep_vars": true,
   "triggers": {
-    "crons": ["* * * * *"]
+    "crons": [
+      "* * * * *"
+    ]
   },
   "durable_objects": {
     "bindings": [
@@ -19,7 +21,22 @@
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["TrackStore"]
+      "new_sqlite_classes": [
+        "TrackStore"
+      ]
     }
-  ]
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": false
+    }
+  }
 }
