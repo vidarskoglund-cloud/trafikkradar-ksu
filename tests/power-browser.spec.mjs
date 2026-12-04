@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+test.use({serviceWorkers:'block',viewport:{width:1280,height:900}});
 
 test('main map renders the power layer with synthetic upstream and preserves existing layer controls',async({page})=>{
  const errors=[];
@@ -15,9 +16,10 @@ test('main map renders the power layer with synthetic upstream and preserves exi
    return route.continue();
   }
   if(url.hostname==='unpkg.com'&&url.pathname.startsWith('/leaflet@1.9.4/'))return route.continue();
+  if(/^(?:[abc]\.)?tile\.openstreetmap\.org$/.test(url.hostname)&&route.request().resourceType()==='image')return route.continue();
   if(url.pathname==='/power-outages'){
    powerRequests++;
-   return route.fulfill({json:{available:true,activeKnown:true,activeCount:0,partial:false,planned:[{from:'2026-12-07T08:00:00Z',to:'2026-12-07T11:00:00Z',description:'Fiktiv integrasjonstest',status:'planned',polygon:[[63.12,7.69],[63.13,7.73],[63.11,7.74]]}]}});
+   return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{available:true,activeKnown:true,activeCount:0,partial:false,planned:[{from:'2026-12-07T08:00:00Z',to:'2026-12-07T11:00:00Z',description:'Fiktiv integrasjonstest',status:'planned',polygon:[[63.12,7.69],[63.13,7.73],[63.11,7.74]]}]}});
   }
   return route.abort();
  });
