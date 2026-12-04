@@ -5,7 +5,7 @@ const path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const source=read('worker/src/push-aircraft.js');
 const worker=read('worker/src/index.js'),app=read('app.js'),html=read('index.html');
-const {pushCategories,validPushSubscription,advanceAircraftPush,selectAircraftPush,advancePolicePush}=new Function(source.replace(/^export /gm,'')+';return {pushCategories,validPushSubscription,advanceAircraftPush,selectAircraftPush,advancePolicePush}')();
+const {pushCategories,validPushSubscription,advanceAircraftPush,selectAircraftPush,advancePolicePush,publicAircraftRole,LOCAL_PUSH_SOURCES,localPushSnapshot,advanceLocalPush}=new Function(source.replace(/^export /gm,'')+';return {pushCategories,validPushSubscription,advanceAircraftPush,selectAircraftPush,advancePolicePush,publicAircraftRole,LOCAL_PUSH_SOURCES,localPushSnapshot,advanceLocalPush}')();
 test('only explicitly supported categories opt in',()=>{
  assert.deepEqual(pushCategories(null),[]);
  assert.deepEqual(pushCategories(['police','aircraft25','aircraft25','unknown']),['aircraft25','police']);
@@ -96,7 +96,7 @@ test('scheduled aircraft diagnostics report one aggregate summary for idle, deli
   }};
   const env={TRACK_STORE:{get:()=>stub,idFromName:()=>1}};
   const ctx={waitUntil:p=>tasks.push(p)};
-  new Function('env','ctx','console','keyFor','distanceNm','KSU','aircraftLabel','pushReady','selectAircraftPush','deliverPush','safePushErrorName',worker.slice(start,end))(env,ctx,{log:(...a)=>logs.push(a),warn:()=>{}},a=>a.hex,()=>20,{lat:63,lon:7},()=> 'test-flight',()=>true,selectAircraftPush,async()=>{if(delivery instanceof Error)throw delivery;return delivery},()=> 'Error');
+  new Function('env','ctx','console','keyFor','distanceNm','KSU','aircraftLabel','pushReady','selectAircraftPush','deliverPush','safePushErrorName','publicAircraftRole',worker.slice(start,end))(env,ctx,{log:(...a)=>logs.push(a),warn:()=>{}},a=>a.hex,()=>20,{lat:63,lon:7},()=> 'test-flight',()=>true,selectAircraftPush,async()=>{if(delivery instanceof Error)throw delivery;return delivery},()=> 'Error',publicAircraftRole);
   await Promise.all(tasks);
   assert.equal(logs.length,1);assert.equal(logs[0][0],'Aircraft push cycle');
   assert.ok(!JSON.stringify(logs).includes('private-endpoint'));
@@ -169,10 +169,10 @@ test('police push uses opt-in, first baseline, freshness, generic labels and thr
  assert.deepEqual(advancePolicePush(partial.state,[row('new-1',now+600000)],now+600000).events,[]);
  assert.deepEqual(advancePolicePush(partial.state,[row('after-gap',now+1500000)],now+1500000).events,[]);
  assert.match(html,/id="push-police"/);
- assert.match(app,/PUSH_CATEGORY_KEYS=\['aircraft50','aircraft25','police'\]/);
+ assert.match(app,/PUSH_CATEGORY_KEYS=\['aircraft50','aircraft25','police','water','roads','weather','lightning','rescue','ambulance'\]/);
 });
 test('scheduled police delivery is independent, skips source without opt-in and deduplicates using existing public source',async()=>{
- const a=worker.indexOf('// Police is independent of the aircraft source'),b=worker.indexOf('// Use the existing once-per-minute shared aircraft request',a);
+ const a=worker.indexOf('// Police is independent of the aircraft source'),b=worker.indexOf('// Stagger the remaining public source checks',a);
  assert.ok(a>=0&&b>a);
  const run=async(opted,minute)=>{
   const now=Date.now(),calls=[],tasks=[],logs=[],sent=[];
@@ -196,4 +196,46 @@ test('scheduled police delivery is independent, skips source without opt-in and 
  const none=await run(false,5);assert.equal(none.calls.length,1);assert.equal(none.logs[0][1].stage,'no-opt-in');
  const sent=await run(true,5);assert.ok(sent.calls.includes('/police'));assert.equal(sent.sent.length,1);assert.equal(sent.logs[0][1].accepted,1);
  assert.ok(!JSON.stringify(sent.sent).includes('private'));
+});
+
+test('phase two source snapshots reject stale or unverified data and deduplicate local notices',()=>{
+ const now=Date.parse('2026-12-04T11:00:00Z'),iso=t=>new Date(t).toISOString(),checked_at=iso(now);
+ const read=(category,fields,time=now)=>localPushSnapshot(category,{ok:true,checked_at:iso(time),...fields},time,()=>20);
+ assert.deepEqual(pushCategories(['water','roads','weather','lightning','rescue','ambulance','power']),['water','roads','weather','lightning','rescue','ambulance']);
+ const water=read('water',{notices:[{id:'1234',title:'untrusted text'}]});
+ assert.equal(water.events.length,1);assert.equal(water.events[0].title,'Ny vannmelding');
+ const base=advanceLocalPush(null,water,'water');assert.deepEqual(base.events,[]);
+ const fresh=read('water',{notices:[{id:'1234'},{id:'5678'}]},now+300000);
+ const next=advanceLocalPush(base.state,fresh,'water');assert.equal(next.events.length,1);
+ assert.deepEqual(advanceLocalPush(next.state,read('water',{notices:[{id:'5678'}]},now+600000),'water').events,[]);
+ assert.equal(localPushSnapshot('water',{ok:true,checked_at:iso(now-1000000),notices:[]},now,()=>20),null);
+ const road={place:'Nordsundbrua',message:'Veien er stengt',start:iso(now-60000),end:iso(now+60000),validity:'active'};
+ const roads=read('roads',{roads:{Nordsundbrua:[road]},local:[road,{...road,message:'Ikke stengt'},{...road,place:'expired',end:iso(now-1)},{...road,place:'planned',start:iso(now+60000)},{...road,place:'unverified',validity:null}]});
+ assert.equal(roads.events.length,1);
+ assert.equal(read('roads',{stale:true,roads:{},local:[]}),null);
+ const alerts=read('weather',{alerts:[{id:'a',title:'Vind',area:'Kristiansund',level:'orange',start:iso(now),end:iso(now+3600000)},{id:'b',level:'yellow',start:iso(now),end:iso(now+3600000)}]});
+ assert.equal(alerts.events.length,1);assert.equal(alerts.events[0].title,'Oransje MET-farevarsel');
+ const strike=t=>({lat:63.1,lon:7.8,time:iso(t)});
+ const stormBase=advanceLocalPush(null,read('lightning',{lightning:{state:'ok',strikes:[]}}),'lightning');
+ const storm=advanceLocalPush(stormBase.state,read('lightning',{lightning:{state:'ok',strikes:[strike(now+300000)]}},now+300000),'lightning');
+ assert.equal(storm.events.length,1);
+ assert.deepEqual(advanceLocalPush(storm.state,read('lightning',{lightning:{state:'ok',strikes:[strike(now+600000)]}},now+600000),'lightning').events,[]);
+ assert.equal(read('lightning',{lightning:{state:'unavailable',strikes:[]}}),null);
+ assert.equal(new Set(LOCAL_PUSH_SOURCES.map(x=>x.offset%5)).size,4);
+ for(const id of ['water','roads','weather','lightning','rescue','ambulance'])assert.match(html,new RegExp('id="push-'+id+'"'));
+});
+test('special role opt-in is generic, evidence-based and does not replay aircraft on upgrade',()=>{
+ assert.equal(publicAircraftRole({flight:'HKS483',t:'S92'}),null);
+ assert.equal(publicAircraftRole({ownOp:'Air Ambulance Service'}),'ambulance');
+ assert.equal(publicAircraftRole({flight:'SAR123'}),'rescue');
+ let t=1000000;
+ const p=(distance,role)=>({key:'abcdef',distance,role,label:'TEST'});
+ let r=advanceAircraftPush({at:t-60000,items:{}},[p(20,'rescue')],t);
+ assert.deepEqual(r.events.map(e=>e.category),['aircraft25','aircraft50']);
+ r=advanceAircraftPush(r.state,[p(30,'rescue')],t+=60000);
+ r=advanceAircraftPush(r.state,[p(20,'rescue')],t+=60000);
+ assert.equal(selectAircraftPush(r.events,['rescue','aircraft25'])[0].category,'rescue');
+ assert.equal(selectAircraftPush(r.events,['aircraft25'])[0].category,'aircraft25');
+ assert.deepEqual(selectAircraftPush(r.events,['ambulance']),[]);
+ assert.equal(r.events.find(e=>e.category==='rescue').label,undefined);
 });
