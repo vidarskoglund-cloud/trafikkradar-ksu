@@ -1,8 +1,10 @@
 name: Power main map browser integration
 on:
   push:
-    branches: [release/mellom-power-20261204]
+    branches: [release/mellom-power-20261204, release/mellom-power-live-20261204]
     paths:
+      - 'app.js'
+      - 'index.html'
       - '.github/workflows/power-browser.yml'
       - 'tests/power-browser.spec.mjs'
 permissions:

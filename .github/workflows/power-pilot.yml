@@ -1,7 +1,7 @@
 name: Power pilot offline tests
 on:
   push:
-    branches: [release/mellom-power-20261204]
+    branches: [release/mellom-power-20261204, release/mellom-power-live-20261204]
 permissions:
   contents: read
 jobs:
