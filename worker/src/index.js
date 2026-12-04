@@ -1,3 +1,5 @@
+import { createPowerPilot } from './power-pilot.mjs';
+const readPowerPilot = createPowerPilot();
 import { DurableObject } from "cloudflare:workers";
 import { advanceHarbourStays, publicHarbourStays } from "./harbour-stays.js";
 import { advanceVesselTrails, publicVesselTrails } from "./vessel-trails.js";
@@ -1518,6 +1520,15 @@ export default {
     // Independent thunder feed: official warning polygons and Frost observations.
     // Public municipal notices: article links only, no inferred active outage status.
     // Diagnostic only: inspect the public integration, not private grid data.
+    // Offline pilot only: no upstream loader until reuse is approved.
+    if(url.pathname==='/power-outages'){
+      if(request.method!=='GET')return new Response(null,{status:405,headers:{...corsHeaders(),Allow:'GET'}});
+      const result=await readPowerPilot();
+      return new Response(JSON.stringify(result),{
+        status:result.available?200:503,
+        headers:{...corsHeaders(),"Cache-Control":"no-store"}
+      });
+    }
     if(url.pathname==='/power-source-check'){
       const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/power-source-check?v=3');
       const cached=await caches.default.match(key);if(cached)return cached;
