@@ -18,7 +18,7 @@ export function createPowerBudget({storage,read,clock=Date.now}){
    let result=unknown();
    try{result=await read();}catch{}
    if(result?.available!==true)result=unknown();
-   await storage.put('power-budget-v1',{...reservation,result});
+   await storage.put('power-budget-v1',{nextAt:Math.max(reservation.nextAt,clock()+INTERVAL),result});
    return current({result},clock());
   }catch{return unknown();}
  }
