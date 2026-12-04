@@ -5,10 +5,10 @@ const path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const source=read('worker/src/push-aircraft.js');
 const worker=read('worker/src/index.js'),app=read('app.js'),html=read('index.html');
-const {pushCategories,validPushSubscription,advanceAircraftPush,selectAircraftPush}=new Function(source.replace(/^export /gm,'')+';return {pushCategories,validPushSubscription,advanceAircraftPush,selectAircraftPush}')();
+const {pushCategories,validPushSubscription,advanceAircraftPush,selectAircraftPush,advancePolicePush}=new Function(source.replace(/^export /gm,'')+';return {pushCategories,validPushSubscription,advanceAircraftPush,selectAircraftPush,advancePolicePush}')();
 test('only explicitly supported categories opt in',()=>{
  assert.deepEqual(pushCategories(null),[]);
- assert.deepEqual(pushCategories(['police','aircraft25','aircraft25']),['aircraft25']);
+ assert.deepEqual(pushCategories(['police','aircraft25','aircraft25','unknown']),['aircraft25','police']);
  assert.deepEqual(pushCategories(['aircraft50','aircraft25']),['aircraft50','aircraft25']);
  assert.match(worker,/Array\.isArray\(data\?\.categories\)\?pushCategories\(data.categories\):pushCategories\(old\?\.categories\)/);
 });
@@ -154,4 +154,46 @@ test('worker reuses the exact browser flight server pair and verifies both once'
  assert.doesNotMatch(shared,/opendata\.adsb\.fi/);
  assert.match(shared,/aircraftProxyVerifiedV1/);
  assert.match(shared,/source_updated_at_ms/);
+});
+
+test('police push uses opt-in, first baseline, freshness, generic labels and thread deduplication',()=>{
+ const start=Date.parse('2026-12-04T11:00:00Z');
+ const row=(id,at,extra={})=>({id,category:'trafikk',updated_at:new Date(at).toISOString(),active:true,area:'private address',text:'private narrative',...extra});
+ const baseline=advancePolicePush(null,[row('known-1',start)],start);
+ assert.deepEqual(baseline.events,[]);
+ const now=start+300000;
+ const result=advancePolicePush(baseline.state,[row('known-1',now),row('new-1',now),row('old-1',now-720000),row('closed-1',now,{active:false}),row('new-2',now,{category:'constructor'}),row('new-1',now)],now);
+ assert.deepEqual(result.events,[{key:'new-1',category:'police',title:'Trafikkmelding'},{key:'new-2',category:'police',title:'Politihendelse'}]);
+ assert.ok(!JSON.stringify(result).includes('private'));
+ const partial=advancePolicePush(result.state,[],now+300000);
+ assert.deepEqual(advancePolicePush(partial.state,[row('new-1',now+600000)],now+600000).events,[]);
+ assert.deepEqual(advancePolicePush(partial.state,[row('after-gap',now+1500000)],now+1500000).events,[]);
+ assert.match(html,/id="push-police"/);
+ assert.match(app,/PUSH_CATEGORY_KEYS=\['aircraft50','aircraft25','police'\]/);
+});
+test('scheduled police delivery is independent, skips source without opt-in and deduplicates using existing public source',async()=>{
+ const a=worker.indexOf('// Police is independent of the aircraft source'),b=worker.indexOf('// Use the existing once-per-minute shared aircraft request',a);
+ assert.ok(a>=0&&b>a);
+ const run=async(opted,minute)=>{
+  const now=Date.now(),calls=[],tasks=[],logs=[],sent=[];
+  const stub={fetch:async(url,options)=>{
+    calls.push(url);
+    if(url.endsWith('/subscriptions'))return Response.json({subscriptions:opted?[{subscription:{endpoint:'test'},categories:['police']}]:[]});
+    if(url.endsWith('/police-push-state')){
+     const payload=JSON.parse(options.body);
+     assert.equal(payload.incidents[0].area,undefined);
+     return Response.json({events:[{key:'test-1',title:'Brannmelding',category:'police'}]});
+    }
+    throw Error('unexpected');
+  }};
+  const self={fetch:async request=>{calls.push(new URL(request.url).pathname);return Response.json({ok:true,checked_at:new Date(now).toISOString(),location_scope:'Kristiansund kommune',incidents:[{id:'test-1',category:'brann',active:true,updated_at:new Date(now).toISOString(),area:'private'}]});}};
+  const execute=new Function('env','ctx','controller','pushReady','deliverPush','safePushErrorName','console',worker.slice(a,b));
+  execute.call(self,{TRACK_STORE:{get:()=>stub,idFromName:()=>1}},{waitUntil:p=>tasks.push(p)},{scheduledTime:Date.UTC(2026,11,4,11,minute)},()=>true,async(env,sub,title,body,tag)=>{sent.push({title,body,tag});return 201},()=> 'Error',{log:(...x)=>logs.push(x)});
+  await Promise.all(tasks);
+  return {calls,sent,logs};
+ };
+ assert.deepEqual((await run(true,1)).calls,[]);
+ const none=await run(false,5);assert.equal(none.calls.length,1);assert.equal(none.logs[0][1].stage,'no-opt-in');
+ const sent=await run(true,5);assert.ok(sent.calls.includes('/police'));assert.equal(sent.sent.length,1);assert.equal(sent.logs[0][1].accepted,1);
+ assert.ok(!JSON.stringify(sent.sent).includes('private'));
 });
