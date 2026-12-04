@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="nb"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kristiansund Live – strømpilot (test)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#111c2b;color:#eef4fa}main{max-width:1100px;margin:auto;padding:16px}h1{font-size:1.4rem;margin:0}p{margin:8px 0}button{font:inherit;padding:8px 12px;margin:4px 3px 4px 0;border-radius:6px;border:1px solid #718299;background:#24354a;color:#fff;cursor:pointer}button[aria-pressed=true]{background:#b45309}#map{height:55vh;min-height:300px;border:1px solid #62748b;border-radius:8px;background:#dce3e9}#summary{padding:10px 0}#events{padding-left:22px}.notice{color:#ffd166}a{color:#9ed3ff}
+</style></head><body><main>
+<h1>Kristiansund Live – strømstatus, test</h1>
+<p class="notice">Kun fiktive testdata. Ingen strømbrudd eller nettstasjoner vises fra Mellom. Ingen forespørsler til strøm-API-et.</p>
+<div role="group" aria-label="Testscenario"><button data-case="planned" aria-pressed="true">Planlagt</button><button data-case="empty" aria-pressed="false">Ingen meldinger</button><button data-case="unknown" aria-pressed="false">Kildeutfall</button><button data-case="limited" aria-pressed="false">Ukjent aktivt format</button><button data-case="window" aria-pressed="false">Planlagt tidsrom pågår</button></div>
+<p id="summary" role="status" aria-live="polite">Laster testkart …</p><div id="map" aria-label="Kart med fiktive strømområder"></div><ul id="events"></ul>
+<p>Oransje: planlagt strømstans. Ingen automatisk kartfokus ved planlagte hendelser. Kartgrunnlag: OpenStreetMap.</p>
+</main><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Offline normalizer for Mellom public outage-map responses.
+// Not imported by production Worker; no network requests.
+function normalizePlannedPower(payload, now = Date.now()) {
+  if (!payload || !Array.isArray(payload.outages) || !Array.isArray(payload.plannedOutages)) {
+    return { available: false, activeKnown: false, planned: [] };
+  }
+  const planned = [];
+  let rejected = 0;
+  for (const item of payload.plannedOutages) {
+    if (item?.showOnOutageMap !== true) continue;
+    const from = Date.parse(item.from), to = Date.parse(item.to);
+    const validPolygon = Array.isArray(item.polygon) && item.polygon.length >= 3 &&
+      item.polygon.every(p => Array.isArray(p) && p.length === 2 &&
+        p.every(Number.isFinite) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || !validPolygon) {
+      rejected++; continue;
+    }
+    if (to <= now) continue;
+    planned.push({ from: new Date(from).toISOString(), to: new Date(to).toISOString(),
+      status: from <= now ? 'scheduled-window' : 'planned',
+      description: typeof item.description === 'string' ? item.description.trim() : '',
+      polygon: item.polygon.map(p => [p[0], p[1]]) });
+  }
+  // Active outage schema is not verified. A nonempty array must not be
+  // interpreted as normal operation or mapped until its schema is confirmed.
+  return { available: true, activeKnown: payload.outages.length === 0,
+    activeCount: payload.outages.length === 0 ? 0 : null,
+    partial: rejected > 0 || payload.outages.length > 0, rejected, planned };
+}
+
+// Pure presentation model for offline power pilot; no network or map side effects.
+function powerMapModel(feed) {
+  if (feed?.available !== true) return { state:'unavailable', groups:[], activeCount:null };
+  const groups = new Map();
+  for (const item of feed.planned ?? []) {
+    const key=JSON.stringify([item.from,item.to,item.description,item.status]);
+    if (!groups.has(key)) groups.set(key,{from:item.from,to:item.to,description:item.description,
+      status:item.status, color:'#f59e0b', autoFocus:false, polygons:[]});
+    groups.get(key).polygons.push(item.polygon);
+  }
+  return {state:feed.partial||!feed.activeKnown?'limited':'available',
+    activeCount:feed.activeKnown?feed.activeCount:null, groups:[...groups.values()]};
+}
+function formatPowerTime(iso) {
+  return new Intl.DateTimeFormat('nb-NO',{timeZone:'Europe/Oslo',day:'2-digit',
+    month:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(iso));
+}
+// Render only into an explicitly supplied Leaflet layer; no auto focus.
+function renderPowerPilot(L, layer, model) {
+  layer.clearLayers();
+  for (const group of model.groups) {
+    for (const polygon of group.polygons) {
+      const shape=L.polygon(polygon,{color:group.color,weight:2,fillOpacity:0.2});
+      const content=document.createElement('div');
+      content.textContent=(group.status==='scheduled-window'?'Planlagt tidsrom pågår':'Planlagt strømstans')+
+        ' | '+formatPowerTime(group.from)+' - '+formatPowerTime(group.to)+' | '+group.description+' | Kilde: Mellom';
+      shape.bindPopup(content); shape.addTo(layer);
+    }
+  }
+}
+
+try {
+if(typeof L==='undefined')throw new Error('Kartbiblioteket kunne ikke lastes. Kontroller internettilkoblingen.');
+const summary=document.querySelector('#summary'),events=document.querySelector('#events');
+const map=L.map('map').setView([63.115,7.76],10);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+L.control.layers(null,{'Planlagte strømstanser (test)':layer},{collapsed:false}).addTo(map);
+const now=Date.parse('2026-12-04T12:00:00Z');
+const example={showOnOutageMap:true,from:'2026-12-07T08:00:00Z',to:'2026-12-07T11:00:00Z',description:'Fiktivt vedlikehold – kun test',polygon:[[63.12,7.69],[63.13,7.73],[63.11,7.74]]};
+const planned=[example,{...example,polygon:[[63.09,7.77],[63.10,7.81],[63.08,7.82]]}];
+function show(which){
+ const feed=which==='unknown'?null:{outages:which==='limited'?[{synthetic:true}]:[],plannedOutages:which==='empty'?[]:planned};
+ const result=normalizePlannedPower(feed,which==='window'?Date.parse(example.from):now);
+ const model=powerMapModel(result);
+ renderPowerPilot(L,layer,model);events.replaceChildren();
+ const state=model.state==='unavailable'?'Datakilden utilgjengelig – ukjent strømstatus':model.state==='limited'?'Begrensede data – aktive strømbrudd uavklart':'Ingen aktive strømbrudd i testresponsen';
+ summary.textContent=state+' | '+model.groups.length+' planlagte arbeider (test)';
+ for(const g of model.groups){const li=document.createElement('li');li.textContent=(g.status==='scheduled-window'?'Planlagt tidsrom pågår: ':'')+g.description+' · '+formatPowerTime(g.from)+'–'+formatPowerTime(g.to)+' · '+g.polygons.length+' områder';events.append(li);}
+ document.querySelectorAll('[data-case]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.case===which)));
+}
+document.querySelectorAll('[data-case]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.case)));show('planned');
+} catch(error) { document.querySelector('#summary').textContent='Testkartet kunne ikke startes: '+error.message; }
+</script></body></html>
