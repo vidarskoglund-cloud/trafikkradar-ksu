@@ -1,0 +1,80 @@
+name: Power Durable Object runtime test
+on:
+  push:
+    branches: [test/mellom-power-20261204]
+    paths:
+      - '.github/workflows/power-workerd.yml'
+      - 'tests/power-workerd.mjs'
+      - 'worker/src/power-budget.mjs'
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install existing Worker toolchain
+        working-directory: worker
+        run: npm install --no-audit --no-fund
+      - name: Validate production bundle without uploading
+        working-directory: worker
+        run: ./node_modules/.bin/wrangler deploy --dry-run --outdir "$RUNNER_TEMP/power-dry-run"
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+      - name: Check isolated local Durable Object concurrency and persistence
+        shell: bash
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          pid=''
+          trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
+          cp tests/power-workerd.mjs "$work/entry.mjs"
+          mkdir -p "$work/worker/src" "$work/tests"
+          mv "$work/entry.mjs" "$work/tests/entry.mjs"
+          cp worker/src/power-budget.mjs "$work/worker/src/"
+          cat > "$work/wrangler.json" <<'JSON'
+          {"name":"power-offline-runtime-test","main":"tests/entry.mjs","compatibility_date":"2026-11-15","durable_objects":{"bindings":[{"name":"POWER_STORE","class_name":"PowerStore"}]},"migrations":[{"tag":"v1","new_sqlite_classes":["PowerStore"]}],"workers_dev":false}
+          JSON
+          start() {
+            worker/node_modules/.bin/wrangler dev --local --config "$work/wrangler.json" --persist-to "$work/state" --ip 127.0.0.1 --port 8798 > "$work/run.log" 2>&1 &
+            pid=$!
+            for i in $(seq 1 45); do
+              if curl -fsS --max-time 2 http://127.0.0.1:8798/ready >/dev/null 2>&1; then return; fi
+              if ! kill -0 "$pid" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            cat "$work/run.log"
+            return 1
+          }
+          start
+          python - <<'PY'
+          import concurrent.futures, json, urllib.request
+          def get(path):
+              with urllib.request.urlopen('http://127.0.0.1:8798'+path, timeout=10) as r:
+                  return json.load(r)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=20) as ex:
+              rows=list(ex.map(lambda _:get('/power-outages'),range(20)))
+          assert all(r['available'] for r in rows)
+          assert get('/count')['calls']==1
+          print('20 simultaneous requests, 1 synthetic source read')
+          PY
+          kill "$pid"
+          wait "$pid" || true
+          pid=''
+          start
+          python - <<'PY'
+          import json, urllib.request
+          def get(path):
+              with urllib.request.urlopen('http://127.0.0.1:8798'+path, timeout=10) as r:
+                  return json.load(r)
+          assert get('/power-outages')['available']
+          assert get('/count')['calls']==1
+          print('Persistent budget and cache survived runtime restart')
+          PY
