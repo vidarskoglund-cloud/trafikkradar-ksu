@@ -4,7 +4,7 @@ import { advanceVesselTrails, publicVesselTrails } from "./vessel-trails.js";
 import { rescueIdentity } from "./redningsselskapet-registry.js";
 import { ambulanceIdentity } from "./ambulance-vessels.js";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
-import { pushCategories, validPushSubscription, advanceAircraftPush, selectAircraftPush, advancePolicePush } from "./push-aircraft.js";
+import { pushCategories, validPushSubscription, advanceAircraftPush, selectAircraftPush, advancePolicePush, publicAircraftRole, LOCAL_PUSH_SOURCES, localPushSnapshot, advanceLocalPush } from "./push-aircraft.js";
 
 const ADSB_PAUSE_UNTIL_MS = 0; // ADS-B tracking enabled.
 const KSU = { lat: 63.1118, lon: 7.8245, radiusNm: 150 };
@@ -515,6 +515,18 @@ export class TrackStore extends DurableObject {
         await this.ctx.storage.put("subscriptions",subscriptions);
       }
       return Response.json({ok:true});
+    }
+
+    if(request.method==="POST"&&url.pathname==="/local-push-state"){
+      const data=await request.json();
+      const category=data.category,snapshot=data.snapshot,at=Number(snapshot?.at);
+      if(!LOCAL_PUSH_SOURCES.some(x=>x.category===category)||!Number.isFinite(at)||Date.now()-at>900000||at>Date.now()+60000||!Array.isArray(snapshot?.events))return Response.json({ok:false},{status:400});
+      const key="local-push-state-v1:"+category;
+      const previous=await this.ctx.storage.get(key);
+      if(at<=Number(previous?.at||0))return Response.json({ok:true,events:[]});
+      const result=advanceLocalPush(previous,snapshot,category);
+      await this.ctx.storage.put(key,result.state);
+      return Response.json({ok:true,events:result.events});
     }
 
     if(request.method==="POST"&&url.pathname==="/police-push-state"){
@@ -1747,7 +1759,7 @@ export default {
           const geometry=validatedWeatherAlertGeometry(f.geometry);
           return [{id:String(p.id),level,title:String(p.eventAwarenessName||p.event||'Farevarsel'),area:String(p.area||'Kristiansund'),start:interval[0],end:interval[1],geometry}];
         });
-        const out=new Response(JSON.stringify({ok:true,alerts}),{headers:{...corsHeaders(),'Cache-Control':'public, max-age=600, s-maxage=600'}});
+        const out=new Response(JSON.stringify({ok:true,alerts,checked_at:new Date().toISOString()}),{headers:{...corsHeaders(),'Cache-Control':'public, max-age=600, s-maxage=600'}});
         try{await caches.default.put(key,out.clone());}catch(_){}
         return out;
       }catch(e){return new Response(JSON.stringify({ok:false}),{status:503,headers:{...corsHeaders(),'Cache-Control':'no-store'}});}
@@ -2404,6 +2416,52 @@ export default {
         finally{console.log("Police push cycle",stats);}
       })());
     }
+    // Stagger the remaining public source checks across separate cron minutes.
+    // Only subscribed categories cause a source request; existing caches apply.
+    const minute=new Date(controller.scheduledTime).getUTCMinutes();
+    const due=LOCAL_PUSH_SOURCES.find(x=>minute%x.every===x.offset);
+    if(due&&env.TRACK_STORE&&ctx?.waitUntil&&pushReady(env)){
+      ctx.waitUntil((async()=>{
+        const stats={category:due.category,stage:"subscriptions",subscribers:0,events:0,attempted:0,accepted:0,failed:0};
+        try{
+          const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
+          const response=await stub.fetch("https://track-store/subscriptions");
+          if(!response.ok){stats.stage="subscriptions-unavailable";return;}
+          const data=await response.json();
+          const subscribers=(data.subscriptions||[]).filter(row=>row.categories.includes(due.category));
+          stats.subscribers=subscribers.length;
+          if(!subscribers.length){stats.stage="no-opt-in";return;}
+          stats.stage="source";
+          const feed=await this.fetch(new Request("https://flyradar-ksu.vidar-skoglund.workers.dev"+due.path),env,ctx);
+          if(!feed.ok){stats.stage="source-unavailable";stats.sourceStatus=feed.status;return;}
+          const snapshot=localPushSnapshot(due.category,await feed.json(),Date.now(),(lat,lon)=>distanceNm(KSU.lat,KSU.lon,lat,lon));
+          if(!snapshot){stats.stage="invalid-or-stale-source";return;}
+          stats.stage="state";
+          const state=await stub.fetch("https://track-store/local-push-state",{method:"POST",body:JSON.stringify({category:due.category,snapshot})});
+          if(!state.ok){stats.stage="state-unavailable";return;}
+          const {events}=await state.json();
+          stats.events=events?.length||0;
+          stats.stage="dispatch";
+          const bodies={water:"Kristiansund kommune har publisert en vannmelding. Se kilden for gjeldende status.",roads:"Registrert i Statens vegvesens DATEX. Kontroller aktuell vegstatus.",weather:"Offentlig farevarsel fra MET for Kristiansund. Se varselet for detaljer.",lightning:"Lyn registrert innen 25 NM. Dette er en observasjon, ikke et offentlig farevarsel."};
+          for(const row of subscribers){
+            for(const event of events||[]){
+              if(stats.attempted>=20){stats.stage="batch-limit";return;}
+              stats.attempted++;
+              try{
+                const status=await deliverPush(env,row.subscription,event.title,bodies[due.category],"ksu-"+due.category+"-"+event.key);
+                if(status>=200&&status<300)stats.accepted++;else stats.failed++;
+                if(status===404||status===410){
+                  try{await stub.fetch("https://track-store/subscriptions?endpoint="+encodeURIComponent(row.subscription.endpoint),{method:"DELETE"});}catch{}
+                  break;
+                }
+              }catch{stats.failed++;}
+            }
+          }
+          stats.stage=stats.attempted?"dispatch-complete":"no-new-events";
+        }catch(error){stats.stage="cycle-error";stats.errorName=safePushErrorName(error);}
+        finally{console.log("Local push cycle",stats);}
+      })());
+    }
     // Use the existing once-per-minute shared aircraft request, not a second poll.
     if(env.TRACK_STORE&&ctx?.waitUntil)ctx.waitUntil((async()=>{
       const stats={stage:"snapshot",sourceRows:0,eligible:0,within50:0,within25:0,events50:0,events25:0,subscribers:0,attempted:0,accepted:0,failed:0};
@@ -2425,7 +2483,7 @@ export default {
           const key=keyFor(a);
           if(!/^[a-f0-9]{6}$/.test(key)||!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(reportedAge)||reportedAge<0||!Number.isFinite(age)||age>60)return [];
           const distance=distanceNm(KSU.lat,KSU.lon,lat,lon);
-          return [{key,distance,label:aircraftLabel(a).slice(0,24)}];
+          return [{key,distance,label:aircraftLabel(a).slice(0,24),role:publicAircraftRole(a)}];
         });
         stats.eligible=observations.length;
         stats.within50=observations.filter(a=>a.distance<=50).length;
@@ -2437,6 +2495,7 @@ export default {
         const {events}=await state.json();
         stats.events50=events?.filter(e=>e.category==="aircraft50").length||0;
         stats.events25=events?.filter(e=>e.category==="aircraft25").length||0;
+        stats.roleEvents=events?.filter(e=>["rescue","ambulance"].includes(e.category)).length||0;
         if(!pushReady(env)){stats.stage="push-disabled";return;}
         if(!events?.length){stats.stage="no-new-events";return;}
         stats.stage="subscriptions";
@@ -2453,7 +2512,10 @@ export default {
             stats.attempted++;
             const radius=event.category==="aircraft25"?25:50;
             try{
-              const status=await deliverPush(env,row.subscription,"Fly innen "+radius+" NM",event.label+" · "+event.distance.toFixed(1)+" NM fra KSU","ksu-"+event.key+"-"+radius);
+              const role=event.category==="rescue"||event.category==="ambulance";
+              const status=role
+                ? await deliverPush(env,row.subscription,event.category==="rescue"?"Redningsluftfartøy observert":"Luftambulanse observert","Registrert i regionen rundt Kristiansund. Ikke bekreftelse på et oppdrag.","ksu-"+event.category)
+                : await deliverPush(env,row.subscription,"Fly innen "+radius+" NM",event.label+" · "+event.distance.toFixed(1)+" NM fra KSU","ksu-"+event.key+"-"+radius);
               if(status>=200&&status<300)stats.accepted++;else stats.failed++;
               if(status===404||status===410){
                 try{await stub.fetch("https://track-store/subscriptions?endpoint="+encodeURIComponent(row.subscription.endpoint),{method:"DELETE"});}catch(error){console.warn("Expired push subscription cleanup failed",safePushErrorName(error));}
