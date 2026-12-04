@@ -44,6 +44,6 @@ jobs:
             echo 'Cloudflare temporary preview did not start; no source lookup performed.'
             exit 1
           fi
-          # Exactly one request to /check; no retry, no raw source body.
+          # Diagnostic revision 2: report redirect or error category; exactly one source request, no retry.
           curl --fail-with-body --max-time 25 http://127.0.0.1:8799/check
           echo
