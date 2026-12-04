@@ -4,7 +4,7 @@ import { advanceVesselTrails, publicVesselTrails } from "./vessel-trails.js";
 import { rescueIdentity } from "./redningsselskapet-registry.js";
 import { ambulanceIdentity } from "./ambulance-vessels.js";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
-import { pushCategories, validPushSubscription, advanceAircraftPush, selectAircraftPush } from "./push-aircraft.js";
+import { pushCategories, validPushSubscription, advanceAircraftPush, selectAircraftPush, advancePolicePush } from "./push-aircraft.js";
 
 const ADSB_PAUSE_UNTIL_MS = 0; // ADS-B tracking enabled.
 const KSU = { lat: 63.1118, lon: 7.8245, radiusNm: 150 };
@@ -515,6 +515,16 @@ export class TrackStore extends DurableObject {
         await this.ctx.storage.put("subscriptions",subscriptions);
       }
       return Response.json({ok:true});
+    }
+
+    if(request.method==="POST"&&url.pathname==="/police-push-state"){
+      const data=await request.json();
+      const at=Number(data.at);
+      const previous=await this.ctx.storage.get("police-push-state-v1");
+      if(!Number.isFinite(at)||at<=Number(previous?.at||0)||Date.now()-at>600000||at>Date.now()+60000)return Response.json({ok:true,events:[]});
+      const result=advancePolicePush(previous,Array.isArray(data.incidents)?data.incidents:[],at);
+      await this.ctx.storage.put("police-push-state-v1",result.state);
+      return Response.json({ok:true,events:result.events});
     }
 
     if(request.method==="POST"&&url.pathname==="/aircraft-push-state"){
@@ -2348,6 +2358,50 @@ export default {
           const response=await this.fetch(new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/vessels"),env,ctx);
           if(!response.ok)console.warn("Scheduled harbour AIS unavailable",response.status);
         }catch(error){console.warn("Scheduled harbour check failed",String(error?.message||error));}
+      })());
+    }
+    // Police is independent of the aircraft source and only polls when opted in.
+    // Every fifth minute, reuse the existing cached public feed and store only
+    // thread identifiers for deduplication. No catch-up alerts after a gap.
+    if(env.TRACK_STORE&&ctx?.waitUntil&&pushReady(env)&&new Date(controller.scheduledTime).getUTCMinutes()%5===0){
+      ctx.waitUntil((async()=>{
+        const stats={stage:"subscriptions",subscribers:0,events:0,attempted:0,accepted:0,failed:0};
+        try{
+          const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
+          const response=await stub.fetch("https://track-store/subscriptions");
+          if(!response.ok){stats.stage="subscriptions-unavailable";return;}
+          const data=await response.json();
+          const subscribers=(data.subscriptions||[]).filter(row=>row.categories.includes("police"));
+          stats.subscribers=subscribers.length;
+          if(!subscribers.length){stats.stage="no-opt-in";return;}
+          stats.stage="source";
+          const feed=await this.fetch(new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police"),env,ctx);
+          if(!feed.ok){stats.stage="source-unavailable";stats.sourceStatus=feed.status;return;}
+          const snapshot=await feed.json(),at=Date.parse(snapshot?.checked_at||"");
+          if(!snapshot?.ok||snapshot.location_scope!=="Kristiansund kommune"||!Array.isArray(snapshot.incidents)||!Number.isFinite(at)||Date.now()-at>600000||at>Date.now()+60000){stats.stage="invalid-or-stale-source";return;}
+          stats.stage="state";
+          const state=await stub.fetch("https://track-store/police-push-state",{method:"POST",body:JSON.stringify({at,incidents:snapshot.incidents.map(({id,category,active,updated_at})=>({id,category,active,updated_at}))})});
+          if(!state.ok){stats.stage="state-unavailable";return;}
+          const {events}=await state.json();
+          stats.events=events?.length||0;
+          stats.stage="dispatch";
+          for(const row of subscribers){
+            for(const event of events||[]){
+              if(stats.attempted>=20){stats.stage="batch-limit";return;}
+              stats.attempted++;
+              try{
+                const status=await deliverPush(env,row.subscription,event.title,"Politiloggen · Kristiansund kommune. Se Kristiansund Live for offentlig melding.","ksu-police-"+event.key);
+                if(status>=200&&status<300)stats.accepted++;else stats.failed++;
+                if(status===404||status===410){
+                  try{await stub.fetch("https://track-store/subscriptions?endpoint="+encodeURIComponent(row.subscription.endpoint),{method:"DELETE"});}catch{}
+                  break;
+                }
+              }catch{stats.failed++;}
+            }
+          }
+          stats.stage=stats.attempted?"dispatch-complete":"no-new-events";
+        }catch(error){stats.stage="cycle-error";stats.errorName=safePushErrorName(error);}
+        finally{console.log("Police push cycle",stats);}
       })());
     }
     // Use the existing once-per-minute shared aircraft request, not a second poll.
