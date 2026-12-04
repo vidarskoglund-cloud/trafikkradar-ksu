@@ -308,3 +308,10 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 - PR #145, squash 216c1feec61a7e35cb9405a990e056e8752659db, kun seks nye filer under preview/main-power/. Hovedkart og Worker-kode uendret. Forhåndsvisningen bruker hovedkartets utforming, to syntetiske strømområder, tydelig testbanner, CSP connect-src none, ingen PWA-registrering, varsling eller analytics, minnebasert settings-isolasjon. Øvrige livekilder ikke tilgjengelige i denne forhåndsvisningen; kartfliser tillatt. URL https://vidarskoglund-cloud.github.io/trafikkradar-ksu/preview/main-power/. Pages-utrulling og faktisk nettleserverifisering av den publiserte varianten ikke bekreftet ved notatet. Bruker kan teste visning, popup og kartlag. Ingen reelle Mellom-data publisert.
 
 - Pages run 47379167567 completed success for commit 216c1feec. Publisering bekreftet av GitHub, men direkte åpning via chat-verktøyet utilgjengelig. Brukertest av publisert side gjenstår. Ingen produksjons-Worker endret.
+
+
+### 04.12.2026 kl. 17.47 – deaktivert produksjonsutrulling
+
+- Brukeren godkjente integrert visuell forhåndsvisning. Release PR #146, squash de765b8baf047cad7b5bd0e50d454edce8e42c37, begge live-gates av. Release-tester 47379694983, 47379695125 og 47379695003 bestod.
+- Produksjonskjøringer 47379909617 (regresjon), 47379909599 (Worker) og 47379909633 (Pages) alle success. Worker-logg viser TRACK_STORE og POWER_STORE, versjon 37bd8b25-923d-4aaa-964b-87894da7d50e, utrulling kl. 17.47.54 norsk tid.
+- Direkte kontroll via chatens webverktøy var ikke tilgjengelig. Separat lesebasert smoke-check på releasegrenen b99ed3d kontrollerer /health, /power-outages (503 disabled) og Pages build; ingen direkte Mellom-oppslag. Resultat foreløpig ikke bekreftet ved notatet. Viderebruk, intervall og format for aktive strømbrudd fortsatt uavklart. Ingen live-aktivering. Behold eksisterende TRACK_STORE og POWER_STORE ved eventuell deaktivering.
