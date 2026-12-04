@@ -280,3 +280,10 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 
 - Sammenligningsskriptet i 20f4618 hadde en regex-sitatfeil (run 47376956384); rettet i 8ade7a9 uten å endre noen eksisterende tester.
 - Run 47377119960: success. Eksakt baseline 538dd289 og pilotkandidat: begge 369 eksisterende tester, 356 bestått, 13 feilet, 0 avbrutt/hoppet over. Identisk sett av 13 feilnavn; ingen nye feil. 34/34 separate strømtester bestod. Dette dokumenterer ingen ekstra observerte testfeil, ikke at eksisterende funksjoner er feilfrie. Behandle eksisterende feil separat (kartfokus/fartøy/flybevegelse/rute/politi). Full live-integrasjon er ikke aktivert. Ingen nye kildeoppslag eller produksjonsdeploy. Avventer avklaring fra Mellom; før aktivering må global oppslagsbegrensning og aktivt format avklares.
+
+
+### 04.12.2026 – felles oppslagsbegrensning
+
+- 0c1cfcf / 7505e29: persistent oppslagsbudsjett i egen globalt navngitt PowerStore (mellom-global-v1). Reservasjon lagres før kildeoppslag, minst fem minutter mellom forsøk; feil, samtidige klienter og restart håndteres uten lokal fallback. Bare normalisert resultat lagres. Utgåtte planlagte områder filtreres ved lesing.
+- 2509ca9 / 6843071: separat POWER_STORE-binding og v2 SQLite-migrasjon klargjort på testgren, eksisterende TRACK_STORE beholdt. POWER_SOURCE_ENABLED=false, frontend fortsatt deaktivert. Ingen Cloudflare-deploy, ingen nye Mellom-oppslag. Faktisk global garanti er avhengig av korrekt utrulling av én Durable Object-identitet; dette er ikke verifisert i Cloudflare ennå. Engangsdiagnostikk separat, ikke del av ordinær innhenting.
+- 6 nye tester i b770074, workflow 329df34, integrasjon utvidet gjennom simulert felles binding i 6738db6. Samlet 40 strømtester planlagt kjørt; resultat ikke verifisert ved notatet. Gmail-søk uten svar fra Mellom. Viderebruk og intervall må avklares, og aktive strømbrudd har fortsatt ukjent format.
