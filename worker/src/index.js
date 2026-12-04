@@ -1,5 +1,5 @@
-import { createPowerPilot } from './power-pilot.mjs';
-const readPowerPilot = createPowerPilot();
+import { createMellomReader } from './mellom-reader.mjs';
+const readPowerPilot = createMellomReader({enabled:false});
 import { DurableObject } from "cloudflare:workers";
 import { advanceHarbourStays, publicHarbourStays } from "./harbour-stays.js";
 import { advanceVesselTrails, publicVesselTrails } from "./vessel-trails.js";
@@ -1520,7 +1520,7 @@ export default {
     // Independent thunder feed: official warning polygons and Frost observations.
     // Public municipal notices: article links only, no inferred active outage status.
     // Diagnostic only: inspect the public integration, not private grid data.
-    // Offline pilot only: no upstream loader until reuse is approved.
+    // Source adapter prepared; explicitly disabled until reuse is approved.
     if(url.pathname==='/power-outages'){
       if(request.method!=='GET')return new Response(null,{status:405,headers:{...corsHeaders(),Allow:'GET'}});
       const result=await readPowerPilot();
