@@ -300,3 +300,9 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 
 - Etter brukerens ønske fortsetter teknisk klargjøring parallelt med avklaring fra Mellom. Run 47378125383 (fc88a98) bestod: Wrangler dry-run av faktisk Worker-bundle og bindingene, inkludert POWER_STORE, uten opplasting. Separat lokal workerd-runtime med faktisk SQLite Durable Object-lagring og fiktiv kilde: 20 samtidige forespørsler ga ett kildeoppslag; cache og budsjett overlevde prosessomstart. Ingen reelle kildeoppslag, ingen ekstern Cloudflare-migrasjon/deploy. Dette er lokal runtimeverifikasjon, ikke verifikasjon av global produksjonsdrift.
 - 750aacc / 2643dec / 0c1a074: kartlagets valg huskes når funksjonen aktiveres, kildestatus koblet til faktisk frontendmodell. Av som standard, viser ikke tilkoblet. CI for disse siste endringene ikke verifisert ved notatet. Planlagt neste praktiske kontroll: integrert kartvisning og aktiveringsplan; ordinær Mellom-polling fortsatt av.
+
+
+### 04.12.2026 kl. 17.43 – integrert hovedkart-forhåndsvisning
+
+- Browser integration run 47378627417 (f928327) bestod i Chromium med simulert power-feed. 40/40 strømtester og ingen nye regresjonsfeil i 47378627529. Skjermbilde i Actions artifact 15861283740 (7 dager).
+- PR #145, squash 216c1feec61a7e35cb9405a990e056e8752659db, kun seks nye filer under preview/main-power/. Hovedkart og Worker-kode uendret. Forhåndsvisningen bruker hovedkartets utforming, to syntetiske strømområder, tydelig testbanner, CSP connect-src none, ingen PWA-registrering, varsling eller analytics, minnebasert settings-isolasjon. Øvrige livekilder ikke tilgjengelige i denne forhåndsvisningen; kartfliser tillatt. URL https://vidarskoglund-cloud.github.io/trafikkradar-ksu/preview/main-power/. Pages-utrulling og faktisk nettleserverifisering av den publiserte varianten ikke bekreftet ved notatet. Bruker kan teste visning, popup og kartlag. Ingen reelle Mellom-data publisert.
