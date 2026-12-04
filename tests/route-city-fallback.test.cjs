@@ -58,3 +58,18 @@ test('route drawing preserves manual zoom and avoids stale async endpoints',()=>
  assert.match(app,/dashArray:'7 8'/);
  assert.match(app,/Omtrentlig byområde:/);
 });
+
+test('Kristiansund city reference is separate from the verified KSU airport route endpoint',()=>{
+ const a=app.indexOf('function localKsuRouteEndpoint('),b=app.indexOf('function routeAirportEndpoint(',a);
+ assert.ok(a>=0&&b>a);
+ const resolve=new Function('mapAreas',app.slice(a,b)+';return localKsuRouteEndpoint')({airport:{lat:63.1118,lon:7.8245},city:{lat:63.1103,lon:7.7279}});
+ for(const row of [{iata:'KSU',city:'Kristiansund'},{icao:'ENKB'},{code:'KSU',lat:63.1103,lon:7.7279}]){
+  assert.deepEqual(resolve(row),{point:[63.1118,7.8245],approximate:false,label:'KSU · Kvernberget'});
+ }
+ assert.equal(resolve({iata:'BGO'}),null);
+ assert.match(app,/cityReferenceMarker=L\.marker\(\[mapAreas\.city\.lat,mapAreas\.city\.lon\]/);
+ assert.match(app,/city-reference-marker">Sentrum</);
+ assert.match(app,/async function overflightRoutePoint\(airport\)\{\s*const local=localKsuRouteEndpoint\(airport\)/);
+ assert.match(app,/function routeAirportEndpoint\(a\)\{\s*const local=localKsuRouteEndpoint\(a\)/);
+ assert.match(app,/function settings\(\)\{return \{lat:63\.1118,lon:7\.8245/);
+});

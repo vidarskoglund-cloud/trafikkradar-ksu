@@ -677,7 +677,19 @@ let home=L.marker([63.1118,7.8245],{
   icon:airportIcon('KSU','Kvernberget','home',true),
   zIndexOffset:900
 }).bindTooltip('KSU / Kvernberget',{direction:'top'}).addTo(map);
+// The city reference is not an airport or a selected-flight endpoint.
+const cityReferenceMarker=L.marker([mapAreas.city.lat,mapAreas.city.lon],{
+  icon:L.divIcon({className:'city-reference-wrap',html:'<span class="city-reference-marker">Sentrum</span>',iconSize:[64,22],iconAnchor:[32,11]}),
+  zIndexOffset:200
+}).bindTooltip('Kristiansund sentrum',{direction:'top'});
+function updateCityReferenceMarker(){
+  const zoom=map.getZoom();
+  const visible=zoom>=10&&zoom<=15;
+  if(visible&&!map.hasLayer(cityReferenceMarker))cityReferenceMarker.addTo(map);
+  else if(!visible&&map.hasLayer(cityReferenceMarker))map.removeLayer(cityReferenceMarker);
+}
 function updateHomeAirportMarker(){
+  updateCityReferenceMarker();
   const zoom=map.getZoom();
   if(zoom>=13){
     if(map.hasLayer(home))map.removeLayer(home);
@@ -2715,6 +2727,8 @@ function higherPriorityOverflightTraffic(list){
 const overflightCityLookups=new Map();
 const overflightIntroPending=new Set();
 async function overflightRoutePoint(airport){
+  const local=localKsuRouteEndpoint(airport);
+  if(local)return local;
   const exact=airportCoords(airport);
   if(exact)return {point:exact,approximate:false,label:airportLabel(airport)};
   const city=String(airport?.city||'').trim();
@@ -4793,7 +4807,14 @@ const KNOWN_ROUTE_AIRPORTS=Object.freeze({
   DFW:[32.8998,-97.0403],
   KDFW:[32.8998,-97.0403]
 });
+function localKsuRouteEndpoint(a){
+  const code=String(a?.iata||a?.icao||a?.code||'').trim().toUpperCase();
+  if(code!=='KSU'&&code!=='ENKB')return null;
+  return {point:[mapAreas.airport.lat,mapAreas.airport.lon],approximate:false,label:'KSU · Kvernberget'};
+}
 function routeAirportEndpoint(a){
+  const local=localKsuRouteEndpoint(a);
+  if(local)return local;
   const code=String(a?.iata||a?.icao||a?.code||'').trim().toUpperCase();
   const known=KNOWN_ROUTE_AIRPORTS[code];
   if(!airportCoords(a)&&known)return {point:known,approximate:false,label:airportLabel(a)};
