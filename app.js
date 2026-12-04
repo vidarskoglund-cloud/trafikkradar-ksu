@@ -489,6 +489,16 @@ function policePublicContextMarkup(item){
   (validLatest?'<div><b>Siste oppdatering '+time+':</b> '+safeTrafficText(latest)+'</div>':'')+
   '<small>Kortversjon basert på Politiloggen</small></div>';
 }
+function policeTimelineMarkup(item){
+ const first=Date.parse(item.first_at||''),latest=Date.parse(item.updated_at||'');
+ const validFirst=Number.isFinite(first)&&Number.isFinite(latest)&&first<=latest;
+ const day=t=>new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Oslo'}).format(t);
+ const showDate=validFirst&&day(first)!==day(latest);
+ const format=t=>new Intl.DateTimeFormat('nb-NO',{...(showDate?{day:'2-digit',month:'2-digit'}:{}),hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'}).format(t);
+ return '<div>Første melding: '+(validFirst?format(first):'Ikke oppgitt')+'</div>'+
+  '<div>Siste oppdatering: '+(Number.isFinite(latest)?format(latest):'Ikke oppgitt')+'</div>'+
+  '<div>Status: '+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div>';
+}
 function renderPoliceAreaNotices(){
  const now=Date.now();
  const current=policeResolved.filter(({item})=>{
@@ -503,10 +513,9 @@ function renderPoliceAreaNotices(){
  for(const {item,area} of current){
  const kind=item.active?(({brann:'fire',trafikk:'police',redning:'rescue',orden:'info'})[item.category]||'info'):'ended';
  const label=safeTrafficText(item.label||'Politihendelse');
- const time=new Date(item.updated_at).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'});
  const id=String(item.id||'');
  const url=/^[a-zA-Z0-9_-]{4,70}$/.test(id)?'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(id):'https://www.politiet.no/politiloggen';
- const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><div>'+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div>'+policePublicContextMarkup(item)+'<small>'+(area.landmark?'Markering av navngitt tunnel/bru (Kartverket), ikke hendelsens eksakte posisjon.':'Omtrentlig plassering, ikke eksakt hendelsessted.')+'</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
+ const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+'</div>'+policeTimelineMarkup(item)+policePublicContextMarkup(item)+'<small>'+(area.landmark?'Markering av navngitt tunnel/bru (Kartverket), ikke hendelsens eksakte posisjon.':'Omtrentlig plassering, ikke eksakt hendelsessted.')+'</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
  L.marker([area.lat,area.lon],{pane:'policeNoticePane',icon:localEventIcon(kind),title:label+' – '+area.name,localEventId:id}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(policeNoticeLayer);
  }
 }

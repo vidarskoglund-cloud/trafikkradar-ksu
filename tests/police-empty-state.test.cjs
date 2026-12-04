@@ -56,7 +56,7 @@ test('public police context extracts generic report and latest dated status with
  assert.deepEqual(context([{createdOn:'2026-12-03T15:30:00Z',text:'Mulig elektrisk feil undersøkes som årsak til brannen.'}],'brann'),{latest_context:'Mulig elektrisk feil undersøkes som årsak',latest_context_at:'2026-12-03T15:30:00.000Z'});
  assert.deepEqual(context([{text:'En redningsmelding uten nærmere klassifisering.'}],'redning'),{});
  assert.match(worker,/classification!=='Trafikkontroll'\?publicPoliceContext\(messages,kind\):\{\}/);
- assert.match(worker,/workers\.dev\/police\?v=9/);
+ assert.match(worker,/workers\.dev\/police\?v=10/);
 });
 test('police popup shows optional public context and retains original source link and location caveat',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
@@ -135,4 +135,26 @@ test('all recent official categories appear, but private events and controls do 
  assert.ok(items.every(i=>!i.mapSource&&!i.mapId));
  assert.equal(items[0].message,'Tyveri · Kristiansund');
  assert.equal(items[1].message,'Ro og orden · Kristiansund');
+});
+
+test('police timeline distinguishes initial publication from later update',()=>{
+ const worker=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const a=worker.indexOf('function firstPoliceMessageAt('),b=worker.indexOf('function publicPoliceContext(',a);
+ assert.ok(a>=0&&b>a);
+ const first=new Function(worker.slice(a,b)+';return firstPoliceMessageAt')();
+ const latest=Date.parse('2026-12-04T08:14:00Z');
+ assert.equal(first({},[{createdOn:'2026-12-04T08:14:00Z'},{publishedOn:'2026-12-04T07:13:00Z',updatedOn:'2026-12-04T08:14:00Z'}],latest),'2026-12-04T07:13:00.000Z');
+ assert.equal(first({createdOn:'2026-12-04T07:13:00Z'},[],latest),'2026-12-04T07:13:00.000Z');
+ assert.equal(first({},[{updatedOn:'2026-12-04T08:14:00Z'}],latest),null);
+ assert.equal(first({},[{createdOn:'2026-12-04T09:15:00Z'}],latest),null);
+ const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
+ const x=app.indexOf('function policeTimelineMarkup('),y=app.indexOf('function renderPoliceAreaNotices(',x);
+ const render=new Function(app.slice(x,y)+';return policeTimelineMarkup')();
+ const html=render({first_at:'2026-12-04T07:13:00Z',updated_at:'2026-12-04T08:14:00Z',active:false});
+ assert.match(html,/Første melding: 08:13/);
+ assert.match(html,/Siste oppdatering: 09:14/);
+ assert.match(html,/Status: Avsluttet/);
+ assert.match(render({updated_at:'2026-12-04T08:14:00Z',active:true}),/Første melding: Ikke oppgitt/);
+ assert.match(render({first_at:'2026-12-03T22:30:00Z',updated_at:'2026-12-04T08:14:00Z',active:true}),/03[./]12/);
+ assert.match(app.slice(y,app.indexOf('function focusPoliceNotice()',y)),/policeTimelineMarkup\(item\)/);
 });
