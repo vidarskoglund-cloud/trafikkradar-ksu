@@ -40,8 +40,8 @@ jobs:
           import collections, pathlib, re, sys
           def report(name, rc):
               data=pathlib.Path('/tmp/'+name+'.tap').read_text()
-              failures=collections.Counter(re.findall(r'^not ok \d+ - (.+),data,re.M))
-              totals=dict(re.findall(r'^# (tests|pass|fail|cancelled|skipped) (\d+),data,re.M))
+              failures=collections.Counter(re.findall(r'^not ok \d+ - (.+)' + chr(36),data,re.M))
+              totals=dict(re.findall(r'^# (tests|pass|fail|cancelled|skipped) (\d+)' + chr(36),data,re.M))
               print(name, 'exit='+rc, totals)
               for label,n in sorted(failures.items()):
                   print('FAIL',n,label)
