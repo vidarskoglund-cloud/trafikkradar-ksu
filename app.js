@@ -514,7 +514,7 @@ function focusPoliceNotice(){
  const now=Date.now();
  if(cameraPopupOpen||manualGestureActive||now<manualMapUntil||!mapTrafficLayerEnabled('police'))return false;
  if(now<policeFocusUntil)return true;
- const entry=policeResolved.find(({item,area})=>item.active&&item.category!=='orden'&&now-Date.parse(item.updated_at)<30*60000&&!policeFocused.has(item.id)&&cityFocusDistanceNm(area.lat,area.lon)<=LOCAL_FOCUS_NM);
+ const entry=policeResolved.find(({item,area})=>item.active&&item.category!=='orden'&&item.category!=='annen'&&now-Date.parse(item.updated_at)<30*60000&&!policeFocused.has(item.id)&&cityFocusDistanceNm(area.lat,area.lon)<=LOCAL_FOCUS_NM);
  if(!entry)return false;
  policeFocused.add(entry.item.id);policeFocusUntil=now+30000;
  autoMapTransition=true;map.once('moveend',()=>{autoMapTransition=false;});
@@ -523,7 +523,7 @@ function focusPoliceNotice(){
 }
 window.KsuPoliceMap={async update(items){
  const generation=++policeGeneration;
- const eligible=(Array.isArray(items)?items:[]).filter(i=>!/kontroll/i.test(i.label||'')&&['trafikk','brann','redning','orden'].includes(i.category)&&Date.now()-Date.parse(i.updated_at)<(i.active?6:3)*3600000).slice(0,8);
+ const eligible=(Array.isArray(items)?items:[]).filter(i=>!/kontroll/i.test(i.label||'')&&i.map_eligible!==false&&['trafikk','brann','redning','orden'].includes(i.category)&&Date.now()-Date.parse(i.updated_at)<(i.active?6:3)*3600000).slice(0,8);
  const resolved=await Promise.all(eligible.map(async item=>{
  const area=(item.landmark?await resolvePoliceLandmark(item.landmark):null)||(item.street?await resolvePoliceStreet(item.street):null)||KNOWN_POLICE_AREAS.find(x=>x.pattern.test(String(item.area||'').trim()));
  return area?{item,area}:null;
