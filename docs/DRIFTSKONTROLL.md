@@ -261,3 +261,10 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 - Engangstest 47375907589 kl. 17.26 feilet med TypeError i fetch; HTTP 502 var vår egen respons, ingen bekreftet upstream-status. Årsak ikke fastslått.
 - Revidert diagnose 6bd630b / dbb7898 bruker redirect:manual og avgrenset feilkategori. GitHub Actions run 47376081770 logget 16:27:33.089Z: ok=true, stage=json, http_status=200, content_type=application/json, expected_arrays=true, active_entries=0, planned_entries=9. Ingen omdirigering fulgt, ingen autentiseringsomgåelse og ingen rådata logget. Midlertidig remote preview, ikke produksjonsdeploy.
 - Offline testserie 25/25 bestod i run 47376081516. Gmail-søk etter svar fra Mellom ga ingen treff ved kontroll. Faktisk aktivt strømbruddformat er fortsatt ikke observert. Før produksjonsaktivering: avklar viderebruk og intervall, full regresjonstest og integrasjonstest; ingen kontinuerlig innhenting aktivert.
+
+
+### 04.12.2026 – full dataflyt klargjort, fortsatt deaktivert
+
+- Mellom-reader 18f0154 og Worker-tilkobling 55e416d bruker verifisert offentlig kart-endepunkt, GET, redirect:manual, JSON-validering, 12 s timeout, fem minutters cache per Worker-instans og fem minutters pause ved feil. Eksplisitt enabled:false. Ingen nye reelle kildeoppslag i denne fasen.
+- Frontend polling 968adde og app.js bde4044 klargjør oppslag mot egen /power-outages hvert femte minutt, men POWER_PILOT_ENABLED=false. Ingen automatisk kartfokus eller push. Kildestatus forblir not-connected.
+- Syv nye tester; workflow ddeed6e kjører 32 isolerte tester. Resultat ikke bekreftet ved dette notatet. Full kartregresjon og end-to-end-integrasjon er fortsatt utestet; per-instans cache er ikke en garanti for global kildefrekvens. Før aktivering: avklar vilkår/frekvens med Mellom, vurder delt cache/overordnet begrensning, verifiser aktivt strømbruddformat og test hele dataflyten. Hovedgren og produksjons-Worker uendret.
