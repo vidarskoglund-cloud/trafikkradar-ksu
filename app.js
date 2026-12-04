@@ -182,8 +182,15 @@ setInterval(refreshThunder,60000);
 // Municipal notices: only exact street-name matches from the public address register.
 const waterNoticeLayer=L.layerGroup().addTo(map);
 // Power pilot remains disabled until the upstream reuse and schema are verified.
-import('./map/power-main-pilot.mjs').then(({attachPowerLayer})=>{
- attachPowerLayer({L,map,input:document.getElementById('map-layer-power'),enabled:false});
+const POWER_PILOT_ENABLED=false;
+Promise.all([import('./map/power-main-pilot.mjs'),import('./map/power-polling.mjs')]).then(([{attachPowerLayer},{startPowerPolling}])=>{
+ const input=document.getElementById('map-layer-power');
+ const controller=attachPowerLayer({L,map,input,enabled:POWER_PILOT_ENABLED});
+ startPowerPolling({enabled:POWER_PILOT_ENABLED,controller,load:async()=>{
+   const r=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/power-outages',{signal:AbortSignal.timeout(20000),cache:'no-store'});
+   if(!r.ok)throw Error('Power feed unavailable');
+   return r.json();
+ }});
 }).catch(()=>{/* Existing map stays available even if the optional pilot fails. */});
 let waterMapRows=[],waterMapPending=false,waterMapCheckedAt=0,waterFocusUntil=0;
 const waterFocused=new Set();let waterFocusId='';
