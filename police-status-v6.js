@@ -4,7 +4,7 @@
 'use strict';
 const URL='https://flyradar-ksu.vidar-skoglund.workers.dev/police';
 const REFRESH=60*1000;
-const POLICE_UI_VERSION='7';
+const POLICE_UI_VERSION='8';
 const list=document.getElementById('police-incidents');
 const stamp=document.getElementById('police-update');
 let incidents=[],lastGood=0,healthy=false,partial=false;
@@ -20,9 +20,9 @@ function clock(value){
  return Number.isFinite(t)?new Intl.DateTimeFormat('nb-NO',
   {hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'}).format(t):'';
 }
-function validCategory(kind){return ['trafikk','brann','redning'].includes(kind);}
+function validCategory(kind){return ['trafikk','brann','redning','orden'].includes(kind);}
 function categoryName(kind){
- return kind==='brann'?'Brann':kind==='trafikk'?'Trafikk':'Redning';
+ return kind==='brann'?'Brann':kind==='trafikk'?'Trafikk':kind==='orden'?'Ro og orden':'Redning';
 }
 function localTime(value){const t=Date.parse(value||'');return Number.isFinite(t)?t:0;}
 // Compare the displayed Oslo clock as an independent safety guard too.
@@ -138,7 +138,7 @@ window.KsuNews={publish(item){
 }};
 function announcePoliceNews(){
  for(const item of recent()){
- if(!item.active||isTrafficControl(item)||Date.now()-localTime(item.updated_at)>30*60000||announced.has(item.id)||!item.id)continue;
+ if(item.category==='orden'||!item.active||isTrafficControl(item)||Date.now()-localTime(item.updated_at)>30*60000||announced.has(item.id)||!item.id)continue;
  if(item.category==='trafikk'&&!/ulykke/i.test(item.label||''))continue;
  announced.add(item.id);newsQueue.push(item);
  }
