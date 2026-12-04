@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Read public production endpoints once; no upstream power request
+      - name: Read public production endpoints once through shared power budget
         shell: python
         run: |
           import json, urllib.request, urllib.error
@@ -26,8 +26,9 @@ jobs:
           print('health HTTP',status)
           assert status==200
           status,power=get(base+'/power-outages')
-          print('power HTTP',status,'state',power.get('state'),'activeKnown',power.get('activeKnown'))
-          assert status==503 and power.get('state')=='disabled' and power.get('activeKnown') is False
+          print('power HTTP',status,'state',power.get('state'),'activeKnown',power.get('activeKnown'),'planned entries',len(power.get('planned',[])))
+          assert status==200 and power.get('available') is True and isinstance(power.get('planned'),list)
+          assert all(p.get('status') in ('planned','scheduled-window') for p in power['planned'])
           status,version=get('https://vidarskoglund-cloud.github.io/trafikkradar-ksu/version.json')
           print('Pages HTTP',status,'build',version.get('build'))
-          assert status==200 and version.get('build')=='de765b8baf047cad7b5bd0e50d454edce8e42c37'
+          assert status==200 and version.get('build')=='2838e79692027353749fc1d54d2873b797967b40'
