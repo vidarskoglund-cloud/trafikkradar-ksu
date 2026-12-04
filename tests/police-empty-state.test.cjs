@@ -56,7 +56,7 @@ test('public police context extracts generic report and latest dated status with
  assert.deepEqual(context([{createdOn:'2026-12-03T15:30:00Z',text:'Mulig elektrisk feil undersøkes som årsak til brannen.'}],'brann'),{latest_context:'Mulig elektrisk feil undersøkes som årsak',latest_context_at:'2026-12-03T15:30:00.000Z'});
  assert.deepEqual(context([{text:'En redningsmelding uten nærmere klassifisering.'}],'redning'),{});
  assert.match(worker,/classification!=='Trafikkontroll'\?publicPoliceContext\(messages,kind\):\{\}/);
- assert.match(worker,/workers\.dev\/police\?v=7/);
+ assert.match(worker,/workers\.dev\/police\?v=8/);
 });
 test('police popup shows optional public context and retains original source link and location caveat',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
@@ -96,4 +96,29 @@ test('police popup formats first and latest known timestamps in Oslo time',()=>{
  const result=render({event_context:'Funn av mulig surfebrett i fjæra',event_context_at:'2026-12-03T15:33:00Z',latest_context:'Eieren av brettet er kontaktet',latest_context_at:'2026-12-03T16:34:00Z'});
  assert.match(result,/16:33/);assert.match(result,/17:34/);
  assert.match(result,/Eieren av brettet er kontaktet/);
+});
+
+test('public roadway hazard appears in local events without exposing individual details',async()=>{
+ const now=new Date().toISOString();
+ const h=harness({response:{ok:true,incidents:[{id:'26vnxq',category:'orden',label:'Hendelse i veibanen',street:'Kaibakken',area:'Kristiansund',updated_at:now,active:true}]}});
+ await h.settle();
+ const items=h.window.KsuPoliceStatus.localEvents().items;
+ assert.equal(items.length,1);
+ assert.equal(items[0].message,'Hendelse i veibanen · Kaibakken');
+ assert.equal(items[0].mapId,'26vnxq');
+});
+test('worker recognizes public road hazards and Kaibakken without copying narrative',()=>{
+ const worker=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const a=worker.indexOf('function publicOrderRoadHazard('),b=worker.indexOf('function publicPoliceContext(',a);
+ const hazard=new Function(worker.slice(a,b)+';return publicOrderRoadHazard')();
+ assert.equal(hazard('Politiet har fått melding om en person som har sjanglet uti veibanen ved Kaibakken.'),true);
+ assert.equal(hazard('Politiet rykket ut etter melding om musikkstøy.'),false);
+ assert.equal(hazard('Krangling mellom samboere.'),false);
+ const x=worker.indexOf('const suffix='),y=worker.indexOf('const streetMatch=',x);
+ const patterns=new Function(worker.slice(x,y)+';return {streetPattern,areaPattern}')();
+ assert.equal('ved Kaibakken.'.match(patterns.streetPattern)[1],'Kaibakken');
+ assert.equal('Kaibakken'.match(patterns.areaPattern)[1],'Kaibakken');
+ assert.equal('ved Rådhusplassen.'.match(patterns.streetPattern)[1],'Rådhusplassen');
+ assert.equal('ved Helsings gate.'.match(patterns.streetPattern)[1],'Helsings gate');
+ assert.match(worker,/kind==='orden'&&!publicOrderRoadHazard\(publicText\)/);
 });
