@@ -25,5 +25,5 @@ test('injected synthetic successful feed returns JSON',async()=>{
  assert.equal(r.status,200);assert.equal((await r.json()).activeCount,0);
 });
 test('production entry in test branch has no enabled upstream loader',()=>{
- assert.match(source,/const readPowerPilot = createPowerPilot\(\);/);
+ assert.match(source,/const readPowerPilot = createMellomReader\(\{enabled:false\}\);/);
 });
