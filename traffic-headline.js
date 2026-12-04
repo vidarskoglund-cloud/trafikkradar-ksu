@@ -84,7 +84,7 @@ function renderSourceHealth(police,road,alerts,thunder){
   ['Politiloggen',police?.available?police.partial?'limited':'available':'unavailable'],
   ['Veitrafikk · DATEX',road&&!road.stale?road.complete?'available':'limited':'unavailable'],
   ['Vannmeldinger',waterCheckedAt>0&&Date.now()-waterCheckedAt<=600000?'available':'unavailable'],
-  ['Strøm · Mellom','not-connected'],
+  ['Strøm · Mellom',window.KsuPowerHealth?.()||'not-connected'],
   ['Værprognose · MET',weather.forecast||'pending'],
   ['Målinger · Kvernberget',weather.observation||'pending'],
   ['Røde/oransje farevarsler',alerts?.available?'available':'unavailable'],

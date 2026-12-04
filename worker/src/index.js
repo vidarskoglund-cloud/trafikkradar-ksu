@@ -1,4 +1,20 @@
+import { createMellomReader } from './mellom-reader.mjs';
+import { createPowerBudget, createSharedPowerReader } from './power-budget.mjs';
 import { DurableObject } from "cloudflare:workers";
+const POWER_SOURCE_ENABLED=false;
+const readPowerPilot = createSharedPowerReader({enabled:POWER_SOURCE_ENABLED});
+export class PowerStore extends DurableObject {
+  constructor(ctx,env){
+    super(ctx,env);
+    this.read=createPowerBudget({storage:ctx.storage,read:createMellomReader({enabled:POWER_SOURCE_ENABLED})});
+  }
+  async fetch(request){
+    if(request.method!=='GET'||new URL(request.url).pathname!=='/read')return new Response(null,{status:404});
+    if(!POWER_SOURCE_ENABLED)return Response.json({available:false,activeKnown:false,planned:[],state:'disabled'},{status:503});
+    const result=await this.read();
+    return Response.json(result,{status:result.available?200:503});
+  }
+}
 import { advanceHarbourStays, publicHarbourStays } from "./harbour-stays.js";
 import { advanceVesselTrails, publicVesselTrails } from "./vessel-trails.js";
 import { rescueIdentity } from "./redningsselskapet-registry.js";
@@ -1518,6 +1534,15 @@ export default {
     // Independent thunder feed: official warning polygons and Frost observations.
     // Public municipal notices: article links only, no inferred active outage status.
     // Diagnostic only: inspect the public integration, not private grid data.
+    // Source adapter prepared; explicitly disabled until reuse is approved.
+    if(url.pathname==='/power-outages'){
+      if(request.method!=='GET')return new Response(null,{status:405,headers:{...corsHeaders(),Allow:'GET'}});
+      const result=await readPowerPilot(env);
+      return new Response(JSON.stringify(result),{
+        status:result.available?200:503,
+        headers:{...corsHeaders(),"Cache-Control":"no-store"}
+      });
+    }
     if(url.pathname==='/power-source-check'){
       const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/power-source-check?v=3');
       const cached=await caches.default.match(key);if(cached)return cached;

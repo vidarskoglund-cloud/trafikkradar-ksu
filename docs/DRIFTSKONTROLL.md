@@ -237,3 +237,74 @@ Brukerbeslutning etter nye skjermbilder: kun vesentlig informasjon i normal PC-v
 - PR #119: av/på for nettleservarsler, uavhengig av nærhetslyd. Begge CI-jobber godkjent, merge 242f60d. Reell push-avmelding og påmelding i nettleser gjenstår å verifisere.
 - Ny mobilvisning på samme URL, vanlig nettleser under 900 px. Kart med flystatus øverst, snarveier Kart/Hendelser/Fly/Sjø/Vær, to ordinære hendelser som utgangspunkt (alle høyprioriterte beholdes), samme aktive objekt og rutetidsgrupper som PC, kompakt vær, stor innstillingsdialog. Skjul duplikate rutetids-/værpaneler, behold utvidede vei- og politidata via innstillinger. Fullskjermmodus og installert app har fortsatt tidligere egne oppsett.
 - Ingen endringer i Worker, kilder, kartprioritet eller oppdateringsintervall. Avventer CI og faktisk mobiltest (stående/liggende, berøring, snarveier, fullskjerm, varsler og dialog). PC-regresjon må kontrolleres. Rollback: revert fase-PR.
+
+
+### 04.12.2026 – Mellom: offline pilot (testgren, ikke produksjon)
+
+- Bruker bekreftet direkte nettlesertilgang til offentlig kart-endepunkt med HTTP 200 og JSON. Responsen hadde tom `outages` og ni `plannedOutages`, fordelt på tre vedlikeholdsarbeider. Polygoner er [lat, lon], tider UTC, og `showOnOutageMap` styrer visning. Ingen autentiseringskrav observert i brukerens direkte test; anonym tilgang fra Worker ikke verifisert.
+- Brukeren sendte forespørsel til Mellom 04.12 om API og viderebruk. Avventer svar. Ingen automatisk ekstern innhenting, offentlig publisering eller kostnad godkjent i denne piloten.
+- Testgren `test/mellom-power-20261204`, basert på 538dd289. Normalisering, fem minutters lokal cache, deaktivert Worker-rute /power-outages (503 ved deaktivert), og separat Leaflet-presentasjonsmodul med oransje polygoner, gruppering, Oslo-tid og ingen automatisk zoom. Ikke koblet til aktiv kartside. Ingen faktiske nettstasjonsdata lagret i testene.
+- GitHub Actions run 47364836345 bestod 17/17 offline tester. Kartmodulen og fem nye tester er lagt til; samlet 22-testresultat ikke bekreftet ved dette notatet. Testene er ikke en Cloudflare live-test eller faktisk Leaflet-visuell test.
+- Neste: sjekk samlet testkjøring, vurder visuell test med syntetiske data. Aktivt strømbruddformat, tillatelse, oppdateringsintervall og Worker-tilgang må avklares før aktivering. Ved kildefeil skal status være ukjent, ikke normal. Ingen automatisk fokus ved planlagte hendelser. Produksjon/main uendret.
+
+
+### 04.12.2026 – visuell pilot og klargjort hovedkart
+
+- PR #144 (fa60dc4) publiserte kun den separate, fiktive testsiden /preview/power/. Brukerens iPhone-skjermbilde bekreftet kartgrunnlag, to oransje områder og én gruppert hendelse; bruker meldte at det så bra ut. Andre scenarioer og popup er ikke individuelt bekreftet i nettleseren. Ingen Mellom-oppslag fra testsiden.
+- 22/22 offline tester bestod i run 47365052735 og 47365099229.
+- På testgrenen, ikke main: separat kontrollmodul map/power-main-pilot.mjs (a05974d), app.js (e5fd4af) og index.html (5868ccb) klargjør et deaktivert kartlag. Eksisterende kildestatus Strøm · Mellom forblir not-connected. Ingen polling eller automatisk fokus tilkoblet. Tre nye tester i 065ee4d; workflow 57c4c94 kjører samlet 25 tester, resultat ikke verifisert ved dette notatet.
+- Neste: bekreft testkjøring og full kartregresjon før eventuell merge. Avvent Mellom om tillatelse og intervall, og verifiser aktivt strømbruddformat samt Worker-tilgang. Ikke aktiver strømdata, røde områder eller pushvarsler før dette. Hovedkart i produksjon uendret; kun separat fiktiv testside publisert.
+
+
+### 04.12.2026 kl. 17.27 – reell Cloudflare-forbindelse bekreftet
+
+- Engangstest 47375907589 kl. 17.26 feilet med TypeError i fetch; HTTP 502 var vår egen respons, ingen bekreftet upstream-status. Årsak ikke fastslått.
+- Revidert diagnose 6bd630b / dbb7898 bruker redirect:manual og avgrenset feilkategori. GitHub Actions run 47376081770 logget 16:27:33.089Z: ok=true, stage=json, http_status=200, content_type=application/json, expected_arrays=true, active_entries=0, planned_entries=9. Ingen omdirigering fulgt, ingen autentiseringsomgåelse og ingen rådata logget. Midlertidig remote preview, ikke produksjonsdeploy.
+- Offline testserie 25/25 bestod i run 47376081516. Gmail-søk etter svar fra Mellom ga ingen treff ved kontroll. Faktisk aktivt strømbruddformat er fortsatt ikke observert. Før produksjonsaktivering: avklar viderebruk og intervall, full regresjonstest og integrasjonstest; ingen kontinuerlig innhenting aktivert.
+
+
+### 04.12.2026 – full dataflyt klargjort, fortsatt deaktivert
+
+- Mellom-reader 18f0154 og Worker-tilkobling 55e416d bruker verifisert offentlig kart-endepunkt, GET, redirect:manual, JSON-validering, 12 s timeout, fem minutters cache per Worker-instans og fem minutters pause ved feil. Eksplisitt enabled:false. Ingen nye reelle kildeoppslag i denne fasen.
+- Frontend polling 968adde og app.js bde4044 klargjør oppslag mot egen /power-outages hvert femte minutt, men POWER_PILOT_ENABLED=false. Ingen automatisk kartfokus eller push. Kildestatus forblir not-connected.
+- Syv nye tester; workflow ddeed6e kjører 32 isolerte tester. Resultat ikke bekreftet ved dette notatet. Full kartregresjon og end-to-end-integrasjon er fortsatt utestet; per-instans cache er ikke en garanti for global kildefrekvens. Før aktivering: avklar vilkår/frekvens med Mellom, vurder delt cache/overordnet begrensning, verifiser aktivt strømbruddformat og test hele dataflyten. Hovedgren og produksjons-Worker uendret.
+
+
+### 04.12.2026 – integrasjons- og regresjonstest
+
+- 14bc22d: to nye integrasjonstester med fiktiv upstream, faktisk Worker-ruteblokk, polling og kartkontroller; kontroll av kildeutfall, cache, ukjent aktivt format og isolasjon av eksisterende kartlag. 34/34 strømpilottester og syntakskontroller bestod i 47376840754.
+- Samme kjøring av eksisterende CJS-testfiler feilet på flere eksisterende funksjonsområder. Årsak ikke fastslått. 20f4618 starter sammenligning med eksakt opprinnelig main 538dd289, samme testkommando, uten å endre gamle tester. Resultat ikke bekreftet ved dokumentasjon. Ingen nye reelle Mellom-oppslag, ingen produksjonsendring. Gmail-søk etter svar fra Mellom uten treff.
+
+
+### 04.12.2026 kl. 17.32 – regresjonssammenligning fullført
+
+- Sammenligningsskriptet i 20f4618 hadde en regex-sitatfeil (run 47376956384); rettet i 8ade7a9 uten å endre noen eksisterende tester.
+- Run 47377119960: success. Eksakt baseline 538dd289 og pilotkandidat: begge 369 eksisterende tester, 356 bestått, 13 feilet, 0 avbrutt/hoppet over. Identisk sett av 13 feilnavn; ingen nye feil. 34/34 separate strømtester bestod. Dette dokumenterer ingen ekstra observerte testfeil, ikke at eksisterende funksjoner er feilfrie. Behandle eksisterende feil separat (kartfokus/fartøy/flybevegelse/rute/politi). Full live-integrasjon er ikke aktivert. Ingen nye kildeoppslag eller produksjonsdeploy. Avventer avklaring fra Mellom; før aktivering må global oppslagsbegrensning og aktivt format avklares.
+
+
+### 04.12.2026 – felles oppslagsbegrensning
+
+- 0c1cfcf / 7505e29: persistent oppslagsbudsjett i egen globalt navngitt PowerStore (mellom-global-v1). Reservasjon lagres før kildeoppslag, minst fem minutter mellom forsøk; feil, samtidige klienter og restart håndteres uten lokal fallback. Bare normalisert resultat lagres. Utgåtte planlagte områder filtreres ved lesing.
+- 2509ca9 / 6843071: separat POWER_STORE-binding og v2 SQLite-migrasjon klargjort på testgren, eksisterende TRACK_STORE beholdt. POWER_SOURCE_ENABLED=false, frontend fortsatt deaktivert. Ingen Cloudflare-deploy, ingen nye Mellom-oppslag. Faktisk global garanti er avhengig av korrekt utrulling av én Durable Object-identitet; dette er ikke verifisert i Cloudflare ennå. Engangsdiagnostikk separat, ikke del av ordinær innhenting.
+- 6 nye tester i b770074, workflow 329df34, integrasjon utvidet gjennom simulert felles binding i 6738db6. Samlet 40 strømtester planlagt kjørt; resultat ikke verifisert ved notatet. Gmail-søk uten svar fra Mellom. Viderebruk og intervall må avklares, og aktive strømbrudd har fortsatt ukjent format.
+
+
+### 04.12.2026 – siste integrasjonskontroll og aktiveringsstopp
+
+- 47377643178 (6738db6) og 47377697032 (5ad6966): begge success; 40/40 strømtester, inkludert simulert komplett kjede gjennom felles oppslagsbudsjett, og sammenligning med baseline uten nye feil. De 13 eksisterende testfeilene er ikke rettet.
+- Ingen svar fra Mellom ved Gmail-kontroll. Ikke start flere rutinemessige kildeoppslag eller deploy før avklaring. Foreslått femminutters intervall er ikke godkjent av kilden. Aktive strømbrudd, global begrensning i utrullet Cloudflare og faktisk hovedkartvisning er ikke ferdig verifisert.
+- Ved avklaring: kontroller vilkår og intervall, gjennomgå testgren mot da gjeldende main, verifiser separat PowerStore-migrasjon og global begrensning med fiktiv upstream først; kontroller kildehelse, kartlag og deaktivering før godkjent begrenset live-aktivering. Ukjent aktivt format skal fortsatt gi begrenset status, ikke røde områder eller automatisk fokus. Behold begge gates av frem til aktivering er godkjent. Ved feil: deaktiver først frontend og upstream, behold eksisterende kart og TRACK_STORE. Ikke reverser migrasjonen ved å slette lagrede objekter.
+
+
+### 04.12.2026 kl. 17.38 – praktisk runtimekontroll og kildestatus
+
+- Etter brukerens ønske fortsetter teknisk klargjøring parallelt med avklaring fra Mellom. Run 47378125383 (fc88a98) bestod: Wrangler dry-run av faktisk Worker-bundle og bindingene, inkludert POWER_STORE, uten opplasting. Separat lokal workerd-runtime med faktisk SQLite Durable Object-lagring og fiktiv kilde: 20 samtidige forespørsler ga ett kildeoppslag; cache og budsjett overlevde prosessomstart. Ingen reelle kildeoppslag, ingen ekstern Cloudflare-migrasjon/deploy. Dette er lokal runtimeverifikasjon, ikke verifikasjon av global produksjonsdrift.
+- 750aacc / 2643dec / 0c1a074: kartlagets valg huskes når funksjonen aktiveres, kildestatus koblet til faktisk frontendmodell. Av som standard, viser ikke tilkoblet. CI for disse siste endringene ikke verifisert ved notatet. Planlagt neste praktiske kontroll: integrert kartvisning og aktiveringsplan; ordinær Mellom-polling fortsatt av.
+
+
+### 04.12.2026 kl. 17.43 – integrert hovedkart-forhåndsvisning
+
+- Browser integration run 47378627417 (f928327) bestod i Chromium med simulert power-feed. 40/40 strømtester og ingen nye regresjonsfeil i 47378627529. Skjermbilde i Actions artifact 15861283740 (7 dager).
+- PR #145, squash 216c1feec61a7e35cb9405a990e056e8752659db, kun seks nye filer under preview/main-power/. Hovedkart og Worker-kode uendret. Forhåndsvisningen bruker hovedkartets utforming, to syntetiske strømområder, tydelig testbanner, CSP connect-src none, ingen PWA-registrering, varsling eller analytics, minnebasert settings-isolasjon. Øvrige livekilder ikke tilgjengelige i denne forhåndsvisningen; kartfliser tillatt. URL https://vidarskoglund-cloud.github.io/trafikkradar-ksu/preview/main-power/. Pages-utrulling og faktisk nettleserverifisering av den publiserte varianten ikke bekreftet ved notatet. Bruker kan teste visning, popup og kartlag. Ingen reelle Mellom-data publisert.
+
+- Pages run 47379167567 completed success for commit 216c1feec. Publisering bekreftet av GitHub, men direkte åpning via chat-verktøyet utilgjengelig. Brukertest av publisert side gjenstår. Ingen produksjons-Worker endret.
