@@ -503,6 +503,11 @@ function policePublicContextMarkup(item){
   (validLatest?'<div><b>Siste oppdatering '+time+':</b> '+safeTrafficText(latest)+'</div>':'')+
   '<small>Kortversjon basert på Politiloggen</small></div>';
 }
+function policeEventIcon(item){
+ const color=!item.active?'#2563eb':['brann','redning'].includes(item.category)?'#dc2626':'#ea580c';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><circle cx="18" cy="18" r="16" fill="'+color+'" stroke="white" stroke-width="2"/><path d="M18 7l9 4v7c0 5-4 9-9 12-5-3-9-7-9-12v-7z" fill="none" stroke="white" stroke-width="1.7"/><text x="18" y="22" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="white">P</text></svg>';
+ return L.divIcon({className:'local-event-pin-wrap',html:svg,iconSize:[36,36],iconAnchor:[18,18],popupAnchor:[0,-19]});
+}
 function renderPoliceAreaNotices(){
  const now=Date.now();
  const current=policeResolved.filter(({item})=>{
@@ -521,7 +526,7 @@ function renderPoliceAreaNotices(){
  const id=String(item.id||'');
  const url=/^[a-zA-Z0-9_-]{4,70}$/.test(id)?'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(id):'https://www.politiet.no/politiloggen';
  const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><div>'+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div>'+policePublicContextMarkup(item)+'<small>'+(area.landmark?'Markering av navngitt tunnel/bru (Kartverket), ikke hendelsens eksakte posisjon.':'Omtrentlig plassering, ikke eksakt hendelsessted.')+'</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
- L.marker([area.lat,area.lon],{pane:'policeNoticePane',icon:localEventIcon(kind),title:label+' – '+area.name,localEventId:id}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(policeNoticeLayer);
+ L.marker([area.lat,area.lon],{pane:'policeNoticePane',icon:policeEventIcon(item),title:label+' – '+area.name,localEventId:id}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(policeNoticeLayer);
  }
 }
 function focusPoliceNotice(){
