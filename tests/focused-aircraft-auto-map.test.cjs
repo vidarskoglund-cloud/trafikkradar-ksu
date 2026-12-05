@@ -16,7 +16,7 @@ assert.ok(policy);
 function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5,cityDistance=distanceNm,localEvent=false,waterEvent=false,responseRole=null}={}){
  const now=Date.now();
  const chosen={hex:'a1',lat:offscreen?64.5:63.11,lon:offscreen?10:7.8,signalLost:lost,d:distanceNm,cityDistance,alt:2000,gs:180};
- const changes={extended:[],fit:[],fly:[]};
+ const changes={extended:[],fit:[],fly:[],banner:[]};
  class Bounds {
   constructor(points){this.points=points.map(p=>[Number(p[0]),Number(p[1])]);}
   contains(p){
@@ -40,7 +40,7 @@ function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5,cityDista
   Date,Number,Math,L:{latLngBounds:p=>new Bounds(p),point:(a,b)=>[a,b]},
   map,mapAreas:{city:{lat:63.11,lon:7.8}},
   planes:[chosen],selected:chosen,selectedVesselTypeKey:'',
-  ksuDistanceNm:()=>distanceNm,render:()=>{},manualVesselSelectionUntil:now+60000,
+  ksuDistanceNm:()=>distanceNm,render:()=>{},renderProximityAlert:()=>changes.banner.push(ctx.smartMapTarget?.key),manualVesselSelectionUntil:now+60000,
   manualMapUntil:manual?now+60000:0,
   smartMapTarget:{key:'normal',rank:0},smartMapChangedAt:0,
   smartMapLastTrafficAt:0,smartMapLastMoveAt:0,
@@ -89,6 +89,7 @@ test('local thunder wins over an otherwise higher-ranked 40 NM arrival',()=>{
  const {ctx,chosen,changes}=setup({distanceNm:40,localEvent:true});
  ctx.fitMap([chosen],{});
  assert.equal(ctx.smartMapTarget.key,'thunder:local');
+ assert.equal(changes.banner.at(-1),'thunder:local');
  assert.equal(changes.fit[0].bounds.contains([chosen.lat,chosen.lon]),false);
  assert.equal(changes.fit[0].bounds.contains([63.11,7.8]),true);
 });
@@ -96,6 +97,7 @@ test('eligible local arrival retains Kristiansund and its own position in the bo
  const {ctx,chosen,changes}=setup({distanceNm:15});
  ctx.fitMap([chosen],{});
  assert.equal(ctx.smartMapTarget.key,'fly:a1');
+ assert.equal(changes.banner.at(-1),'fly:a1');
  assert.equal(changes.fit[0].bounds.contains([chosen.lat,chosen.lon]),true);
  assert.equal(changes.fit[0].bounds.contains([63.11,7.8]),true);
 });
