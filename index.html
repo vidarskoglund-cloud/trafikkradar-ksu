@@ -2498,7 +2498,7 @@ body.personal-overview-active main>#mobile-weather,
 body.personal-overview-active main>#mobile-departures{display:none!important}
 /* Fill spare mobile viewport space only when the personal overview is folded. */
 @media(max-width:899px){
- body.personal-overview-active main>#map{height:var(--personal-map-height,calc(54svh + 47px));max-height:none}
+ body.personal-overview-active main>#map{height:var(--personal-map-height,calc(54svh + 47px))!important;max-height:none!important;flex:0 0 auto!important}
  body.personal-overview-active.personal-overview-empty main>.nearest-panel{display:none!important}
 }
 </style>
@@ -2866,9 +2866,9 @@ body.personal-overview-active main>#mobile-departures{display:none!important}
    const viewport=window.visualViewport?.height||window.innerHeight;
    const top=mapElement.getBoundingClientRect().top+window.scrollY;
    const style=getComputedStyle(main),gap=parseFloat(style.rowGap)||0;
-   const following=[...main.children].filter(el=>el!==mapElement&&getComputedStyle(el).display!=='none'&&el.getBoundingClientRect().top>=mapElement.getBoundingClientRect().bottom-1);
-   const reserved=following.reduce((sum,el)=>sum+el.getBoundingClientRect().height+gap,0);
-   height=Math.max(260,Math.floor(viewport-top-reserved-(parseFloat(style.paddingBottom)||0)))+'px';
+   const reserved=visible.length?visible.reduce((sum,row)=>sum+nodes.get(row.id).getBoundingClientRect().height+gap,0)+gap:0;
+   const extra=advanced?[...main.children].filter(el=>el.matches('#mobile-road,.police-side')&&getComputedStyle(el).display!=='none').reduce((sum,el)=>sum+el.getBoundingClientRect().height+gap,0):0;
+   height=Math.max(260,Math.floor(viewport-top-reserved-extra-(parseFloat(style.paddingBottom)||0)))+'px';
   }
   if(mapElement.style.getPropertyValue('--personal-map-height')!==height){
    if(height)mapElement.style.setProperty('--personal-map-height',height);
