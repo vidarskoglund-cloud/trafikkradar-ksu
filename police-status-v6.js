@@ -4,13 +4,13 @@
 'use strict';
 const URL='https://flyradar-ksu.vidar-skoglund.workers.dev/police';
 const REFRESH=60*1000;
-const POLICE_UI_VERSION='9';
+const POLICE_UI_VERSION='10';
 const list=document.getElementById('police-incidents');
 const stamp=document.getElementById('police-update');
 let incidents=[],lastGood=0,healthy=false,partial=false;
 function isTrafficControl(i){return /trafikk?kontroll|fartskontroll|hastighetskontroll/i.test(String(i.label||''));}
 function eventLabel(i){return String(i.label||categoryName(i.category)).slice(0,44);}
-function maxAge(i){return isTrafficControl(i)?30*60000:i.active?6*3600000:3*3600000;}
+function maxAge(i){return isTrafficControl(i)?30*60000:i.active?6*3600000:24*3600000;}
 function policeUrl(i){
  const id=String(i.id||'');
  return /^[a-zA-Z0-9_-]{4,70}$/.test(id)?'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(id):'';
