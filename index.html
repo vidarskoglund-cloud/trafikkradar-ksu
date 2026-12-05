@@ -2398,6 +2398,15 @@ body.display-on .pwa-install-banner,body.radar-immersive .pwa-install-banner{dis
 .push-category-actions{display:flex;gap:8px;flex-wrap:wrap}
 .push-category-actions button{flex:1 1 125px;min-height:44px;padding:8px;border:1px solid #4b96bb;border-radius:8px;background:#245979;color:#fff}
 .push-category-actions button:disabled{opacity:.5}
+/* Hide routine flight statistics and reclaim the map space. Keep DOM counters for existing updates. */
+#stats{display:none!important}
+@media(max-width:899px){
+ body:not(.display-on):not(.radar-immersive) main>#map{height:calc(54svh + 47px);max-height:607px}
+}
+@media(min-width:900px) and (display-mode:browser), (min-width:900px) and (display-mode:standalone){
+ body:not(.display-on):not(.radar-immersive) main{grid-template-areas:"rule aircraft" "map aircraft"}
+ body:not(.display-on):not(.radar-immersive) main:has(>#vessel-live-status[data-state="available"]){grid-template-areas:"map aircraft";grid-template-rows:minmax(0,1fr)}
+}
 </style>
 </head>
 <body>
