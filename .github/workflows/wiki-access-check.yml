@@ -1,4 +1,4 @@
-name: Diagnose historical catalog response
+name: Historical photo road geometry pilot
 on:
   push:
     branches: [test/lokalhistoriewiki-access]
@@ -6,29 +6,53 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
+  road-geometry:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
-      - name: Compare diagnostic and catalog response
+      - name: Locate four named streets on OpenStreetMap road geometry
         run: |
           python3 - <<'PY'
-          import urllib.request, urllib.error, json, concurrent.futures
-          base='https://flyradar-ksu.vidar-skoglund.workers.dev'
-          def probe(path):
-              request=urllib.request.Request(base+path,headers={'User-Agent':'KristiansundLive inventory diagnostic'})
-              try:
-                  with urllib.request.urlopen(request,timeout=40) as r:
-                      d=json.load(r)
-                      print(path,'HTTP',r.status,'CF-Ray',r.headers.get('CF-Ray'),flush=True)
-                      if 'items' in d:
-                          print('Catalog',json.dumps({k:v for k,v in d.items() if k!='items'},ensure_ascii=False),flush=True)
-                          print('Sample',json.dumps(d['items'][:2],ensure_ascii=False)[:7000],flush=True)
-                      else: print(json.dumps(d,ensure_ascii=False)[:5000],flush=True)
-              except urllib.error.HTTPError as e:
-                  print(path,'HTTP',e.code,'CF-Ray',e.headers.get('CF-Ray'),'body',e.read(3000).decode('utf-8','replace'),flush=True)
-              except Exception as e:
-                  print(path,type(e).__name__,str(e),flush=True)
-          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-              list(pool.map(probe,['/historical-wiki-check','/historical-wiki-catalog']))
+          import urllib.request, urllib.parse, json, math
+          names=['ABC-veien','Algeaveien','Alkeveien','Amundbergan']
+          # Restrict the search to the urban Kristiansund pilot area.
+          q='[out:json][timeout:25];way["highway"]["name"~"^(Abc-veien|Algeaveien|Alkeveien|Amundbergan)$",i](63.05,7.65,63.17,7.88);out geom;'
+          u='https://overpass-api.de/api/interpreter?'+urllib.parse.urlencode({'data':q})
+          request=urllib.request.Request(u,headers={'User-Agent':'KristiansundLive/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/) four-street read-only pilot'})
+          with urllib.request.urlopen(request,timeout=45) as r:
+              data=json.load(r)
+          def distance(a,b):
+              return math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111195*math.cos(math.radians((a[0]+b[0])/2)))
+          for name in names:
+              ways=[w for w in data.get('elements',[]) if w.get('type')=='way' and w.get('tags',{}).get('name','').casefold()==name.casefold() and len(w.get('geometry',[]))>=2]
+              if not ways:
+                  print(json.dumps({'name':name,'state':'not_found'},ensure_ascii=False),flush=True)
+                  continue
+              # Merge connected ways using shared OSM node IDs. Reject disconnected name matches.
+              components=[]
+              for w in ways:
+                  nodes=set(w.get('nodes',[]))
+                  hit=[c for c in components if nodes & c[0]]
+                  if hit:
+                      joined=(nodes.union(*(c[0] for c in hit)),[w]+[x for c in hit for x in c[1]])
+                      components=[c for c in components if c not in hit]+[joined]
+                  else: components.append((nodes,[w]))
+              if len(components)!=1:
+                  print(json.dumps({'name':name,'state':'ambiguous','ways':[w['id'] for w in ways],'components':len(components)},ensure_ascii=False),flush=True)
+                  continue
+              segments=[]
+              for w in ways:
+                  coords=[(p['lat'],p['lon']) for p in w['geometry']]
+                  for a,b in zip(coords,coords[1:]):
+                      length=distance(a,b)
+                      if length>0: segments.append((a,b,length,w['id']))
+              total=sum(s[2] for s in segments)
+              if not total: continue
+              # Select the road segment midpoint closest to the length-weighted geometric center.
+              # The selected position is always on the returned road geometry, not an address point.
+              center=tuple(sum((a[k]+b[k])/2*l for a,b,l,_ in segments)/total for k in (0,1))
+              def midpoint(s): return tuple((s[0][k]+s[1][k])/2 for k in (0,1))
+              seg=min(segments,key=lambda s:distance(midpoint(s),center))
+              p=midpoint(seg)
+              print(json.dumps({'name':name,'state':'road_geometry_match','lat':p[0],'lon':p[1],'osm_way':seg[3],'all_ways':[w['id'] for w in ways],'length_m':round(total),'segment':[seg[0],seg[1]],'source':'OpenStreetMap','precision':'representative street location; not camera GPS'},ensure_ascii=False),flush=True)
           PY
