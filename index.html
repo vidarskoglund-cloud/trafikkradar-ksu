@@ -2506,6 +2506,13 @@ body.personal-overview-active main>#mobile-departures{display:none!important}
 #mobile-radar-toggle .radar-collapse{display:none}
 #mobile-radar-toggle[aria-pressed="true"] .radar-expand{display:none}
 #mobile-radar-toggle[aria-pressed="true"] .radar-collapse{display:inline}
+/* Three persistent immersive detail levels; hidden has a recoverable control. */
+#immersive-sheet-reopen,#immersive-sheet-hide{display:none}
+body.radar-immersive.immersive-sheet-hidden .nearest-panel,body.radar-immersive:not(.immersive-sheet-has-target) .nearest-panel{display:none!important}
+body.radar-immersive.immersive-sheet-hidden.immersive-sheet-has-target #immersive-sheet-reopen{display:block;position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));right:12px;z-index:10030;min-height:44px;background:#102f45f5;color:#e3eff8;border:1px solid #84e4f6;padding:0 12px}
+body.radar-immersive.immersive-sheet-has-target:not(.immersive-sheet-hidden) #immersive-sheet-hide{display:block;position:absolute;right:8px;top:5px;z-index:2;width:44px;min-height:44px;padding:0;background:#102f45;color:#dcecf5;font-size:22px}
+body.radar-immersive.immersive-sheet-has-target .immersive-sheet-handle{padding-right:58px!important}
+body.radar-immersive.immersive-sheet-has-target:not(.immersive-sheet-open) .nearest-panel{height:auto!important;max-height:none!important;min-height:0!important;padding-bottom:env(safe-area-inset-bottom,0px)!important}
 </style>
 </head>
 <body>
@@ -2684,7 +2691,7 @@ body.personal-overview-active main>#mobile-departures{display:none!important}
  function apply(enabled){
   document.body.classList.toggle('radar-immersive',enabled);
   syncWake();
-  if(!enabled){document.body.classList.remove('immersive-sheet-open','immersive-sheet-compact');const h=document.getElementById('immersive-sheet-handle');h?.setAttribute('aria-expanded','false');}
+  if(enabled){syncSheet();setSheet(preference,false);}else{document.body.classList.remove('immersive-sheet-open','immersive-sheet-compact','immersive-sheet-hidden');const h=document.getElementById('immersive-sheet-handle');h?.setAttribute('aria-expanded','false');}
   button.title=enabled?'Avslutt fullskjerm':'Fullskjerm';
   button.setAttribute('aria-pressed',String(enabled));
   button.setAttribute('aria-label',enabled?'Avslutt radarmodus':'Vis radar i fullskjerm');
@@ -2697,31 +2704,43 @@ body.personal-overview-active main>#mobile-departures{display:none!important}
  const sheetFacts=document.getElementById('immersive-sheet-facts');
  const typeInfo=document.getElementById('type-info');
  const cards=document.getElementById('cards');
+ const reopen=document.createElement('button');
+ reopen.id='immersive-sheet-reopen';reopen.type='button';reopen.textContent='Detaljer ↑';reopen.setAttribute('aria-controls','immersive-sheet-content');reopen.setAttribute('aria-label','Vis detaljer for valgt fly eller fartøy');document.getElementById('map').append(reopen);
+ const sheetKey='ksu-immersive-sheet-level-v2';
+ let preference=1;
+ try{const raw=localStorage.getItem(sheetKey);if(raw!==null&&/^[012]$/.test(raw))preference=Number(raw);}catch(_){}
+ let hasTarget=false;
  function syncSheet(){
   const vessel=document.getElementById('vessel-detail-name');
+  const title=cards?.querySelector('.aircraft-title .call')?.textContent;
   if(vessel){
    sheetName.textContent=vessel.textContent||'Fartøy';
    const speed=document.querySelector('[data-vessel-speed]')?.textContent||'–';
    const course=document.querySelector('[data-vessel-course]')?.textContent||'–';
    sheetFacts.textContent=document.querySelector('.vessel-detail-stationary')?'Ligger stille':speed+' · '+course;
   }else{
-   const title=cards?.querySelector('.aircraft-title .call')?.textContent;
    sheetName.textContent=title||'Fly og fartøy';
    const metrics=[...cards?.querySelectorAll('.aircraft-metrics b')||[]];
    sheetFacts.textContent=metrics.length>=3?metrics[0].textContent+' · '+metrics[1].textContent:'Trykk for detaljer';
   }
+  const next=Boolean(vessel||title);
+  if(next!==hasTarget){hasTarget=next;document.body.classList.toggle('immersive-sheet-has-target',next);setSheet(preference,false);}
  }
-
+ 
  let handleStartY=null,ignoreClickUntil=0;
- const portrait=()=>window.matchMedia('(orientation:portrait)').matches;
- function setSheet(level){
-  document.body.classList.toggle('immersive-sheet-open',level>0);
-  document.body.classList.toggle('immersive-sheet-compact',level===1);
-  sheetHandle.setAttribute('aria-expanded',String(level>0));
-  sheetHandle.setAttribute('aria-label',level?'Endre panelhøyde':'Vis detaljer');
-  requestAnimationFrame(resizeMap);
+ function setSheet(level,persist=true){
+  level=Math.max(0,Math.min(2,level));
+  if(persist){preference=level;try{localStorage.setItem(sheetKey,String(level));}catch(_){}}
+  const shown=hasTarget?level:0;
+  document.body.classList.toggle('immersive-sheet-hidden',shown===0);
+  document.body.classList.toggle('immersive-sheet-open',shown===2);
+  document.body.classList.remove('immersive-sheet-compact');
+  sheetHandle.setAttribute('aria-expanded',String(shown===2));
+  sheetHandle.setAttribute('aria-label',shown===2?'Lukk detaljer til kompakt visning':'Utvid detaljer');
+  if(state())requestAnimationFrame(resizeMap);
  }
- function sheetLevel(){return !document.body.classList.contains('immersive-sheet-open')?0:document.body.classList.contains('immersive-sheet-compact')?1:2;}
+ function sheetLevel(){return document.body.classList.contains('immersive-sheet-hidden')?0:document.body.classList.contains('immersive-sheet-open')?2:1;}
+ reopen.addEventListener('click',()=>{if(state()&&hasTarget)setSheet(1);});
  sheetHandle?.addEventListener('touchstart',e=>{handleStartY=e.touches.length===1?e.touches[0].clientY:null;},{passive:true});
  sheetHandle?.addEventListener('touchcancel',()=>{handleStartY=null;});
  sheetHandle?.addEventListener('touchend',e=>{
@@ -2729,12 +2748,15 @@ body.personal-overview-active main>#mobile-departures{display:none!important}
   const delta=e.changedTouches[0].clientY-handleStartY;handleStartY=null;
   if(Math.abs(delta)<35)return;
   e.preventDefault();ignoreClickUntil=Date.now()+500;
-  setSheet(portrait()?Math.max(0,Math.min(2,sheetLevel()+(delta<0?1:-1))):delta<0?2:0);
+  setSheet(sheetLevel()+(delta<0?1:-1));
  },{passive:false});
  sheetHandle?.addEventListener('click',()=>{
   if(!state()||Date.now()<ignoreClickUntil)return;
-  setSheet(portrait()?(sheetLevel()+1)%3:sheetLevel()?0:2);
+  setSheet(sheetLevel()===2?1:2);
  });
+ const hide=document.createElement('button');hide.type='button';hide.id='immersive-sheet-hide';hide.textContent='×';hide.setAttribute('aria-label','Skjul detaljpanel');
+ sheetHandle.insertAdjacentElement('afterend',hide);
+ hide.addEventListener('click',()=>setSheet(0));
  for(const el of [typeInfo,cards]){
   if(el)new MutationObserver(syncSheet).observe(el,{childList:true,subtree:true,characterData:true});
  }
