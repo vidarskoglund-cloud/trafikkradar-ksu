@@ -1,0 +1,44 @@
+# Lokale fartøybilder – Kristiansund Live
+
+Kontrollgrunnlag: 5. desember 2026. Del av [havne- og AIS-arbeidet, issue #20](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/20).
+
+## Bilder og identiteter
+
+De fem JPEG-filene i `images/vessels/` er fotografiene brukeren leverte for publisering. De er gjenbrukt fra den tidligere klargjorte bildepakken, uten ny bildebehandling. Fotograf krediteres som **Vidar Skoglund**. Ingen Commons-lisens eller tillatelse til fri viderebruk er lagt til. Det felles originalbildet av Vågøy og Tarefjord har separate, allerede klargjorte utsnitt.
+
+| Fil | Fartøy | MMSI | IMO | Vist type |
+| --- | --- | --- | --- | --- |
+| `aqua-king.jpg` | Aqua King | 257037570 | Ikke verifisert | Servicefartøy (havbruk) |
+| `multi-electric.jpg` | Multi Electric | 259014530 | 9923683 | Servicefartøy (havbruk) |
+| `froy-junior.jpg` | Frøy Junior | 257096170 | 9894911 | Servicefartøy (havbruk) |
+| `tarefjord.jpg` | Tarefjord, nybygg 2026 | 259047520 | 1061116 | Taretråler |
+| `vaagoy.jpg` | Vågøy | 257066890 | Ikke verifisert | Taretråler |
+
+Navnene Aqua King, Frøy Junior, Tarefjord og Vågøy kan leses på brukerbildene. Multi Electric er identifisert gjennom skrog-/designopplysninger og fartøydata. Tarefjord og Vågøy er i tillegg visuelt sammenlignet med henholdsvis verftets publiserte nybyggfoto og designerens fartøyfoto. Referansebildene inngår ikke i publiseringen. Tarefjord-koblingen gjelder 2026-nybygget, ikke eldre fartøy med samme navn.
+
+### Kilder
+
+- Aqua King: [Heimli, designer og fartøyrolle](https://www.heimli.com/referanser/ms-aqua-king-w15x12), [AIS-identitet og LH2606](https://wingo-marine.com/ship/aqua-king-257037570).
+- Multi Electric: [FSV Groups flåte](https://www.fsvgroup.com/en/fleet1), [MarineTraffic, MMSI/IMO](https://www.marinetraffic.com/en/ais/details/ships/shipid:7482423/mmsi:259014530/vessel:MULTI%20ELECTRIC), [Skipsrevyen, design S-1787-SV og IMO](https://batomtaler.skipsrevyen.no/fsv-group-multi-electric-sletta-verft/ms-multi-electric/1502108).
+- Frøy Junior: [rederiets servicebåtside og LGBX](https://froygruppen.no/fleet/froy-junior/), [Uavpic, MMSI/IMO og AIS-navnet FROEY JUNIOR](https://uavpic.com/froy-junior/).
+- Vågøy: [Møre Maritime, MachoTrawl15 og foto](https://moremaritime.no/vagoy/), [Global Fishing Watch, VAAGOEY / 257066890 / LF6448](https://globalfishingwatch.org/platform/vessel/061d3bf0c-c922-8b01-7f94-46530e3fea66), [Fleetphoto, design og identitet](https://fleetphoto.ru/vessel/133716/).
+- Tarefjord: [Maritimt Magasin, 2026-nybygget og foto fra Moen Verft](https://maritimt.com/tarefjord-2026-05), [VesselFinder, IMO 1061116 / MMSI 259047520](https://www.vesselfinder.com/vessels/details/1061116).
+- [Sjøfartsdirektoratet](https://www.sdir.no/naringsfartoy/fartoystyper/fiskefartoy/taretralere/) klassifiserer taretrålere som fiske- og fangstfartøy. Derfor brukes eksisterende grønt fiskefartøysymbol med den mer presise teksten «Taretråler».
+
+## Virkemåte og avgrensning
+
+`local-vessels.js` er ett felles register for bilde, typebetegnelse og kartsymbol. Det krever eksakt MMSI, eller kjent eksakt IMO når MMSI mangler. Oppgitt avvikende MMSI, motstridende kjent IMO eller motstridende navn avvises. Navn alene gir aldri treff. Eksplisitte AIS-skrivemåter, inkludert FROEY JUNIOR og VAAGOEY, støttes. IMO-verdi 0 behandles som manglende.
+
+`vessel-photos.js` bruker det lokale bildet før Commons-oppslag og tidligere positive eller negative søkeresultater. Bildet vises i kartets popup og valgt fartøys detaljkort. Portrettutsnittene vises i sin helhet med `object-fit: contain`. Feil ved bildelasting beholder en nøytral reservevisning. Utdaterte asynkrone svar eller bildehendelser kan ikke overskrive et nytt valg.
+
+Typen justeres bare i presentasjonen. Original AIS-kategori, posisjoner, dimensjoner, oppdateringsintervall, utvalg av fartøy og automatisk kartfokus beholdes. Bildene oppretter ingen statiske kartposisjoner og hentes først når fartøyets bildevisning åpnes. Servicefartøyene får et kompakt oransje symbol. Worker-endringer er ikke nødvendige.
+
+## Kontroll og videreføring
+
+- Alle fem JPEG-er er åpnet visuelt og validert som lesbare bilder uten EXIF-data. De er til sammen 768 740 byte.
+- GitHub-blobenes SHA-1 er kontrollert mot lokale Git-objekthasher; alle fem er identiske med de klargjorte filene.
+- 59 målrettede tester er bestått for identiteter, lokal bildeprioritet, feilidentiteter, Commons-kreditering, gamle bildehendelser, reservevisning, fartøykort og eksisterende fartøysymboler.
+- Første PR-kjøring avdekket utdatert testoppsett i `flight-status-button` og `header-map-focus`: 4 av 15 tilfeller feilet identisk både på endringen og på urørt base `01e71bed9ed6646d3fc1d6fc78b9f771593b781f`. Berørte produksjonsfunksjoner var byte-identiske. Testoppsettene er ajourført med dagens fokusstyrte banner og nødvendige avhengigheter; fly- og kartlogikken er ikke endret som følge av dette.
+- De nye testene inngår i pull request-kontrollen `Map focus regression tests`. Publisert versjon og Pages-resultat kontrolleres ved sammenslåing; lokal test alene er ikke live-verifikasjon.
+
+Tilbakeføring: reverser denne avgrensede endringen samlet, inkludert skriptreferansen i `index.html`. Datakildene og Worker krever ingen tilbakeføring. For nye fotografier: identifiser fartøyet, kontroller kilder og eventuelle navnebrødre, legg til originalt fotografi og én registeroppføring, og utvid de målrettede identitetstestene.

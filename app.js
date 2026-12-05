@@ -3078,6 +3078,8 @@ function vesselMapIconPixels(v,base,viewbox=32,shapeLength=26){
  return Math.round(Math.max(base,Math.min(150,visualPx*viewbox/shapeLength)));
 }
 function vesselIcon(v){
+  const localVessel=globalThis.KsuLocalVessels?.identify(v);
+  const displayCategory=localVessel?.category||v?.category;
   const tr=vesselHeading(v);
   const selected=vesselKey(v)===selectedVesselTypeKey?' selected':'';
   const focused=selected?' is-focused':'';
@@ -3106,7 +3108,7 @@ function vesselIcon(v){
         '</div><span class="vessel-focus-label">Redningsskøyte '+label+'</span>',
       iconSize:[size,size],iconAnchor:[size/2,size/2]});
   }
-  if(v?.category==='losbat'){
+  if(displayCategory==='losbat'){
     const size=vesselMapIconPixels(v,36);
     const label=escapeVesselText(v.name||'Losbåt');
     const symbol='<svg viewBox="0 0 40 40" width="'+size+'" height="'+size+'" aria-hidden="true">'+
@@ -3120,7 +3122,7 @@ function vesselIcon(v){
       iconSize:[size,size],iconAnchor:[size/2,size/2]});
   }
   // Keep fast ferries and coastal ships visibly distinct even at zero speed.
-  if(v?.category==='hurtigbat'||v?.category==='mulig_hurtigbat'){
+  if(displayCategory==='hurtigbat'||displayCategory==='mulig_hurtigbat'){
     const size=vesselMapIconPixels(v,36);
     const label=escapeVesselText(v.name||'Hurtigbåt');
     const symbol='<svg viewBox="0 0 40 40" width="'+size+'" height="'+size+'" aria-hidden="true">'+
@@ -3132,7 +3134,7 @@ function vesselIcon(v){
         '</div><span class="vessel-priority-label">'+label+'</span>',
       iconSize:[size,size],iconAnchor:[size/2,size/2]});
   }
-  if(v?.category==='hurtigrute'){
+  if(displayCategory==='hurtigrute'){
     const size=vesselMapIconPixels(v,38);
     const label=escapeVesselText(v.name||'Hurtigruten/Havila');
     const symbol='<svg viewBox="0 0 40 40" width="'+size+'" height="'+size+'" aria-hidden="true">'+
@@ -3144,21 +3146,22 @@ function vesselIcon(v){
         '</div><span class="vessel-priority-label">'+label+'</span>',
       iconSize:[size,size],iconAnchor:[size/2,size/2]});
   }
-  if(['slepebat','fiskefartoy','lokalferge'].includes(v?.category)){
+  if(['slepebat','fiskefartoy','lokalferge','servicefartoy'].includes(displayCategory)){
     // Secondary classes stay compact to avoid cluttering dense harbour views.
     const style={
       slepebat:{fill:'#31547a',edge:'#93c5fd',text:'Slepebåt'},
       fiskefartoy:{fill:'#166534',edge:'#86efac',text:'Fiskefartøy'},
-      lokalferge:{fill:'#2563eb',edge:'#bfdbfe',text:'Lokalferge'}
-    }[v.category];
+      lokalferge:{fill:'#2563eb',edge:'#bfdbfe',text:'Lokalferge'},
+      servicefartoy:{fill:'#b45309',edge:'#fde68a',text:'Servicefartøy'}
+    }[displayCategory];
     const size=vesselMapIconPixels(v,29);
-    const name=escapeVesselText(v.name||style.text);
+    const name=escapeVesselText(v.name||localVessel?.name||style.text);
     const showName=map.getZoom()>=14;
     const symbol='<svg viewBox="0 0 40 40" width="'+size+'" height="'+size+'" aria-hidden="true">'+
       '<path d="M20 3 L28 14 L29 28 L20 36 L11 28 L12 14 Z" fill="'+style.fill+'" stroke="'+style.edge+'" stroke-width="3"/>'+
       '<path d="M15 15 H25 V26 H15 Z" fill="#eaf4ff" fill-opacity=".9"/>'+
       '</svg>';
-    return L.divIcon({className:'vessel-wrap vessel-wrap-secondary vessel-wrap-'+v.category+focused,
+    return L.divIcon({className:'vessel-wrap vessel-wrap-secondary vessel-wrap-'+displayCategory+focused,
       html:'<div class="vessel-marker vessel-secondary-marker'+selected+'" style="width:'+size+'px;height:'+size+'px;transform:rotate('+tr+'deg)">'+symbol+
         '</div><span class="vessel-secondary-label'+(showName?' is-visible':'')+'">'+name+'</span>',
       iconSize:[size,size],iconAnchor:[size/2,size/2]});
@@ -3190,7 +3193,7 @@ function vesselIcon(v){
       iconSize:[40,40],iconAnchor:[20,20]
     });
   }
-  if(v?.category==='hurtigrute'){
+  if(displayCategory==='hurtigrute'){
     // The AIS feed groups Hurtigruten and Havila under this category.
     // Use the observed AIS name; escape it before putting it in the marker HTML.
     const name=String(v.name||('MMSI '+(v.mmsi||'ukjent'))).trim();
@@ -3223,6 +3226,8 @@ function vesselIcon(v){
   });
 }
 function vesselKind(v){
+  const localVessel=globalThis.KsuLocalVessels?.identify(v);
+  if(localVessel)return localVessel.label;
   const t=Number(v.shipType);
   if(t>=40&&t<=49)return 'Hurtiggående passasjerfartøy';
   if(t>=60&&t<=69)return 'Passasjerskip';
@@ -3499,7 +3504,7 @@ function compactStayMarkup(v){
 }
 function vesselDetail(v){
  const name=v.name||('MMSI '+(v.mmsi||'ukjent'));
- const category=v?.category==='slepebat'?'Slepebåt':v?.category==='fiskefartoy'?'Fiskefartøy':v?.category==='lokalferge'?'Lokalferge':v?.category==='losbat'?'Losbåt':v?.ambulance?.name?'Ambulansebåt':v?.rescue?.rs?'Redningsskøyte '+v.rescue.rs:v.category==='hurtigrute'?'Hurtigruten/Havila':v.category==='hurtigbat'?'Hurtigbåt':v.category==='mulig_hurtigbat'?'Mulig hurtigbåt':vesselKind(v);
+ const category=globalThis.KsuLocalVessels?.identify(v)?.label||(v?.category==='slepebat'?'Slepebåt':v?.category==='fiskefartoy'?'Fiskefartøy':v?.category==='lokalferge'?'Lokalferge':v?.category==='losbat'?'Losbåt':v?.ambulance?.name?'Ambulansebåt':v?.rescue?.rs?'Redningsskøyte '+v.rescue.rs:v.category==='hurtigrute'?'Hurtigruten/Havila':v.category==='hurtigbat'?'Hurtigbåt':v.category==='mulig_hurtigbat'?'Mulig hurtigbåt':vesselKind(v));
  const stationary=compactHarbourVessel(v);
  const technical=[
   ['MMSI',v.mmsi],['Fart',Number.isFinite(Number(v.speed))?Number(v.speed).toFixed(1)+' knop':''],
@@ -3670,7 +3675,7 @@ function vesselDimensionIllustration(v){
 }
 function vesselTypeCard(v){
  const title=v.name||('MMSI '+(v.mmsi||'ukjent'));
- const category=v?.category==='slepebat'?'Slepebåt':v?.category==='fiskefartoy'?'Fiskefartøy':v?.category==='lokalferge'?'Lokalferge':v?.category==='losbat'?'Losbåt':v?.ambulance?.name?'Ambulansebåt':v?.rescue?.rs?'Redningsskøyte '+v.rescue.rs:v.category==='hurtigrute'?'Hurtigruten/Havila':v.category==='hurtigbat'?'Hurtigbåt':v.category==='mulig_hurtigbat'?'Mulig hurtigbåt':vesselKind(v);
+ const category=globalThis.KsuLocalVessels?.identify(v)?.label||(v?.category==='slepebat'?'Slepebåt':v?.category==='fiskefartoy'?'Fiskefartøy':v?.category==='lokalferge'?'Lokalferge':v?.category==='losbat'?'Losbåt':v?.ambulance?.name?'Ambulansebåt':v?.rescue?.rs?'Redningsskøyte '+v.rescue.rs:v.category==='hurtigrute'?'Hurtigruten/Havila':v.category==='hurtigbat'?'Hurtigbåt':v.category==='mulig_hurtigbat'?'Mulig hurtigbåt':vesselKind(v));
  const berth=sharedHarbourStay(v),stationary=compactHarbourVessel(v);
  const fields=[...(berth?[['Observert opphold',sharedHarbourStayLabel(berth)+(berth.kind==='quay'?' (AIS-estimat)':'')]]:[]),['MMSI',v.mmsi],['IMO',/^[1-9]\d{6}$/.test(String(v.imo))?v.imo:null],['Oppgitt AIS-destinasjon',v.destination],['Lengde',v.length&&v.length+' m'],['Bredde',v.width&&v.width+' m'],['Siste AIS-posisjon',formatAisTime(v.msgtime)]];
  const speed=v.speed!=null&&v.speed!==''&&Number.isFinite(Number(v.speed))?Number(v.speed).toFixed(1)+' knop':'–';

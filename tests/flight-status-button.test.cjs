@@ -53,13 +53,71 @@ test('explicit Avinor departure or cancellation overrides a cached KSU arrival r
  assert.equal(check({info:{direction:'Ankomst KSU',status:''},ksuFlight:{_inferredKsuMatch:true}}),false);
  assert.equal(check({}),true);
 });
-test('proximity banner agrees with matched aircraft detail and does not assume approach from destination alone',()=>{
- const banner={textContent:'',classList:{toggle(){}}};
- const c=vm.createContext({$:()=>banner,ksuDistanceNm:p=>p.d,isHelicopter:()=>true,ksuFlightInfo:p=>p.info,isGroundOrTaxi:()=>false,confirmedKsuArrival:()=>true,ksuOperationalStatus:p=>p.operational,ksuMovementStatus:p=>({label:p.movement}),Number,String});
- vm.runInContext(section('function withinKsuAlertArea(','// Lightweight local diagnostics'),c);
- const p={flight:'HKS417',type:'S92',d:7.1,alt:1600,gs:141,info:{direction:'Avgang KSU',status:'Forsinket'},operational:'Har forlatt Kvernberget'};
- c.renderProximityAlert([p]);assert.match(banner.textContent,/Har forlatt Kvernberget/);assert.doesNotMatch(banner.textContent,/innflyging/);
- c.renderProximityAlert([{...p,info:{direction:'Ankomst KSU',status:''},operational:'Planlagt ankomst KSU'}]);assert.match(banner.textContent,/Planlagt ankomst KSU/);
- c.renderProximityAlert([{...p,info:null,movement:'Flyr nordover'}]);assert.match(banner.textContent,/Fly med destinasjon KSU/);
- c.renderProximityAlert([{...p,info:null,movement:'Ser ut til å være på innflyging'}]);assert.match(banner.textContent,/På innflyging mot KSU/);
+function bannerFixture(){
+ const banner={textContent:'',hidden:true,dataset:{},classList:{remove(){}}};
+ const enabled=new Set(['aircraft']);
+ const c=vm.createContext({
+  $:id=>id==='proximity-alert'?banner:null,
+  manualMapUntil:0,manualBannerTarget:null,policeFocusUntil:0,
+  smartMapTarget:{key:'fly:target'},
+  mapTrafficLayerEnabled:key=>enabled.has(key),
+  planeKey:p=>p.hex,smartPlaneIdentity:p=>'fly:'+p.hex,
+  ksuDistanceNm:p=>p.d,isHelicopter:p=>p.type==='S92',
+  ksuFlightInfo:p=>p.info,ksuMovementStatus:p=>({label:p.movement}),
+  ksuParkedState:()=>null,ksuGroundContext:()=>null,nm:x=>x,
+  Number,String,Date
+ });
+ // Exercise the same operational-status function used in the aircraft details.
+ vm.runInContext(section('function ksuOperationalStatus(','function base64UrlToUint8Array(')+
+  section('function withinKsuAlertArea(','// Lightweight local diagnostics'),c);
+ return {c,banner,enabled};
+}
+test('focused aircraft banner agrees with detail status and retains uncertainty about approach',()=>{
+ const {c,banner}=bannerFixture();
+ const p={hex:'target',flight:'HKS417',type:'S92',d:7.1,alt:1600,gs:141,
+  info:{direction:'Avgang KSU',status:'Forsinket'},movement:'Har forlatt KSU'};
+ c.renderProximityAlert([p]);
+ assert.match(banner.textContent,/Har forlatt Kvernberget/);
+ assert.doesNotMatch(banner.textContent,/innflyging/);
+ assert.equal(banner.hidden,false);
+ const cases=[
+  [{...p,info:{direction:'Ankomst KSU',status:''},movement:'Flyr nordover'},'Planlagt ankomst KSU'],
+  [{...p,info:null,movement:'Flyr nordover'},'Flyr nordover'],
+  [{...p,info:null,movement:'Ser ut til å være på innflyging'},'Ser ut til å være på innflyging'],
+  [{...p,info:{direction:'Ankomst KSU',status:''},movement:'Ser ut til å være på innflyging'},'På innflyging til Kvernberget']
+ ];
+ for(const [plane,expected] of cases){
+  c.renderProximityAlert([plane]);
+  assert.equal(c.ksuOperationalStatus(plane),expected);
+  assert.ok(banner.textContent.includes(expected));
+  if(expected==='Flyr nordover')assert.doesNotMatch(banner.textContent,/innflyging|destinasjon KSU/);
+ }
+});
+test('banner follows the active target and hides when that aircraft is removed, stale or disabled',()=>{
+ const {c,banner,enabled}=bannerFixture();
+ const target={hex:'target',flight:'HKS417',type:'S92',d:7.1,movement:'Flyr nordover'};
+ const other={hex:'other',flight:'SAS999',d:2,movement:'På vei til KSU'};
+ c.renderProximityAlert([other,target]);
+ assert.match(banner.textContent,/HKS417/);assert.doesNotMatch(banner.textContent,/SAS999/);
+ c.renderProximityAlert([other]);assert.equal(banner.hidden,true);
+ c.renderProximityAlert([other,{...target,signalLost:true}]);assert.equal(banner.hidden,true);
+ c.renderProximityAlert([target]);assert.equal(banner.hidden,false);
+ enabled.delete('aircraft');
+ c.renderProximityAlert([target]);assert.equal(banner.hidden,true);
+ enabled.add('aircraft');c.smartMapTarget={key:'normal'};
+ c.renderProximityAlert([other,target]);assert.equal(banner.hidden,true);
+});
+test('manual banner target overrides automatic focus only while the manual selection is active',()=>{
+ const {c,banner}=bannerFixture();
+ const target={hex:'target',flight:'HKS417',type:'S92',d:7.1,movement:'Flyr nordover'};
+ const other={hex:'other',flight:'SAS999',d:2,movement:'På vei til KSU'};
+ c.manualMapUntil=Date.now()+60000;
+ c.manualBannerTarget={source:'aircraft',id:'other'};
+ c.renderProximityAlert([target,other]);
+ assert.match(banner.textContent,/SAS999/);assert.doesNotMatch(banner.textContent,/HKS417/);
+ c.manualBannerTarget=null;
+ c.renderProximityAlert([target,other]);assert.equal(banner.hidden,true);
+ c.manualMapUntil=0;
+ c.renderProximityAlert([target,other]);
+ assert.equal(banner.hidden,false);assert.match(banner.textContent,/HKS417/);
 });
