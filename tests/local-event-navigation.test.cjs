@@ -22,7 +22,7 @@ function fixture(){
  const navigation=src.slice(src.indexOf('function localEventMarker('),src.indexOf('const norwayAirports='));
  assert.ok(roadSource.includes('function roadEventId'));
  assert.ok(navigation.includes('window.KsuLocalEventMap='));
- new Function('window','document','map','Event','holdManualMapControl','autoMapTransition','cameraPopupOpen','waterMapCheckedAt','policeResolved','policeNoticeLayer','waterNoticeLayer','thunderLayer','thunderStrikes','thunderWarnings','thunderAge','currentTrafficNotices','trafficNoticeLayer','renderTrafficNotices',roadSource+'\nlet selectedRoadEventId=null;\n'+navigation)(
+ new Function('window','document','map','Event','holdManualMapControl','autoMapTransition','cameraPopupOpen','waterMapCheckedAt','policeResolved','policeNoticeLayer','waterNoticeLayer','thunderLayer','thunderStrikes','thunderWarnings','thunderAge','currentTrafficNotices','trafficNoticeLayer','renderTrafficNotices',roadSource+'\nlet selectedRoadEventId=null,manualBannerTarget=null; const planes=[],renderProximityAlert=()=>{};\n'+navigation)(
  window,{getElementById:()=>checkbox},map,class{},()=>effects.push('manual'),true,false,now,policeResolved,{getLayers:()=>[police]},{getLayers:()=>[]},{getLayers:()=>[strike,warning]},thunderStrikes,thunderWarnings,r=>(Date.now()-Date.parse(r.time))/60000,currentTrafficNotices,{getLayers:()=>roadLayers},()=>{roadLayers.splice(0,roadLayers.length,{options:{localEventId:window.KsuLocalEventMap.roadId(road)},openPopup:()=>effects.push('road-popup')});});
  return {api:window.KsuLocalEventMap,effects,road,state,bounds,window,policeResolved,thunderStrikes};
 }
@@ -36,6 +36,11 @@ test('source identity, coordinates and freshness gate navigation',()=>{
  f.window.KsuRoadStatus.getCurrentSnapshot=()=>null;
  assert.equal(f.api.has('traffic',id),false);
  f.policeResolved[0].item.updated_at=new Date(Date.now()-4*3600000).toISOString();
+ assert.equal(f.api.has('police','p1'),true);
+ f.policeResolved[0].item.updated_at=new Date(Date.now()-25*3600000).toISOString();
+ assert.equal(f.api.has('police','p1'),false);
+ f.policeResolved[0].item.active=true;
+ f.policeResolved[0].item.updated_at=new Date(Date.now()-7*3600000).toISOString();
  assert.equal(f.api.has('police','p1'),false);
  f.state.lightning=false;assert.equal(f.api.has('lightning','l1'),false);
 });
@@ -63,7 +68,7 @@ test('traffic rows target only existing live markers and uniquely matched flight
  const planes=[plane],vessels=[vessel],avinorFlights=[flight];
  const map={hasLayer:()=>true,getZoom:()=>9,stop:()=>actions.push('stop'),closePopup:()=>{},getContainer:()=>({scrollIntoView:()=>actions.push('scroll')}),invalidateSize:()=>{},setView:(point,zoom)=>actions.push([point,zoom])};
  const document={getElementById:()=>null,addEventListener:(e,f)=>listeners[e]=f};
- const setup=new Function('window','document','planes','vessels','avinorFlights','motionMarkers','vesselMarkers','map','holdManualMapControl','render','syncVesselSelectionMarkers','updateMapFocusStatus', 'const vesselKey=v=>v.mmsi,planeKey=p=>p.hex,avinorFlightKey=f=>f.uniqueId,upcomingSchedule=()=>true,SMART_MAP_MANUAL_MS=120000; let cameraPopupOpen=false,manualGestureActive=false,autoMapTransition=true,manualAircraftKey="",selectedVesselTypeKey="",manualVesselSelectionUntil=0,selected=null;'+src.slice(a,b)+';return window.KsuTrafficObjectMap;');
+ const setup=new Function('window','document','planes','vessels','avinorFlights','motionMarkers','vesselMarkers','map','holdManualMapControl','render','syncVesselSelectionMarkers','updateMapFocusStatus', 'const vesselKey=v=>v.mmsi,planeKey=p=>p.hex,avinorFlightKey=f=>f.uniqueId,upcomingSchedule=()=>true,SMART_MAP_MANUAL_MS=120000; let cameraPopupOpen=false,manualGestureActive=false,autoMapTransition=true,manualAircraftKey="",selectedVesselTypeKey="",manualVesselSelectionUntil=0,selected=null,manualBannerTarget=null;'+src.slice(a,b)+';return window.KsuTrafficObjectMap;');
  const api=setup(window,document,planes,vessels,avinorFlights,new Map([['abc',{marker}]]),new Map([['123',marker]]),map,()=>actions.push('manual'),()=>actions.push('render'),()=>{},()=>{});
  assert.equal(api.has('flight','f1'),true);
  assert.equal(api.has('aircraft','abc'),true);
