@@ -1686,9 +1686,9 @@ export default {
 
     // Experimental FRAM position feed. No map consumers yet.
     if(request.method==='GET'&&url.pathname==='/buses'){
-      const cacheKey=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/buses?schema=2');
+      const cacheKey=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/buses?schema=3');
       const cached=await caches.default.match(cacheKey);if(cached)return cached;
-      const headers={...corsHeaders(),'Cache-Control':'public, max-age=20, s-maxage=20'};
+      const headers={...corsHeaders(),'Cache-Control':'public, max-age=8, s-maxage=8'};
       const checked_at=new Date().toISOString();
       const query='{ vehicles(codespaceId:"MOR") { vehicleId mode direction lastUpdated location { latitude longitude } line { lineRef publicCode lineName } serviceJourney { id } destinationName originName speed bearing delay inCongestion vehicleStatus occupancyStatus monitoredCall { stopPointRef order vehicleAtStop } } }';
       try{
