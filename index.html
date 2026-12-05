@@ -2501,6 +2501,11 @@ body.personal-overview-active main>#mobile-departures{display:none!important}
  body.personal-overview-active main>#map{height:var(--personal-map-height,calc(54svh + 47px))!important;max-height:none!important;flex:0 0 auto!important}
  body.personal-overview-active.personal-overview-empty main>.nearest-panel{display:none!important}
 }
+/* Compact accessible full-screen control, with a full touch target. */
+#mobile-radar-toggle,body.radar-immersive #mobile-radar-toggle{width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;box-sizing:border-box}
+#mobile-radar-toggle .radar-collapse{display:none}
+#mobile-radar-toggle[aria-pressed="true"] .radar-expand{display:none}
+#mobile-radar-toggle[aria-pressed="true"] .radar-collapse{display:inline}
 </style>
 </head>
 <body>
@@ -2514,7 +2519,7 @@ body.personal-overview-active main>#mobile-departures{display:none!important}
 <div id="stats" class="stats" aria-label="Oppdatert flystatus"><div><b id="count">0</b><span class="muted">fly innen 50 NM</span></div><div><b id="closest">–</b><span class="muted">nærmeste</span></div><div><b id="updated">–</b><span class="muted">oppdatert</span></div></div>
 <section id="hero" class="hero"><div class="top"><div><div id="hcall" class="call">Ingen fly</div><div id="hmeta" class="muted">–</div><div id="hroute" class="route">Rute ikke tilgjengelig</div></div><div id="hdist" class="dist">–</div></div>
 <div class="grid"><div><span>HØYDE</span><b id="halt">–</b></div><div><span>FART</span><b id="hspd">–</b></div><div><span>KURS</span><b id="htrk">–</b></div><div><span>VERTIKAL</span><b id="hvr">–</b></div></div></section>
-<div id="map"><button id="mobile-radar-toggle" type="button" aria-pressed="false">Fullskjerm</button><div id="proximity-alert" role="status" aria-live="polite" aria-atomic="true" hidden></div></div>
+<div id="map"><button id="mobile-radar-toggle" type="button" aria-pressed="false" aria-label="Vis radar i fullskjerm" title="Fullskjerm"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="radar-expand" d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><path class="radar-collapse" d="M3 8h5V3m13 5h-5V3M8 21v-5H3m13 5v-5h5"/></svg></button><div id="proximity-alert" role="status" aria-live="polite" aria-atomic="true" hidden></div></div>
 <div class="fullscreen-strip">
   <div class="fs-brand"><b>Kristiansund Live</b><span id="fs-status">–</span></div>
   <div><b id="fs-count">0</b><span>innen 50 NM</span></div>
@@ -2680,7 +2685,7 @@ body.personal-overview-active main>#mobile-departures{display:none!important}
   document.body.classList.toggle('radar-immersive',enabled);
   syncWake();
   if(!enabled){document.body.classList.remove('immersive-sheet-open','immersive-sheet-compact');const h=document.getElementById('immersive-sheet-handle');h?.setAttribute('aria-expanded','false');}
-  button.textContent=enabled?'Lukk kart':'Fullskjerm';
+  button.title=enabled?'Avslutt fullskjerm':'Fullskjerm';
   button.setAttribute('aria-pressed',String(enabled));
   button.setAttribute('aria-label',enabled?'Avslutt radarmodus':'Vis radar i fullskjerm');
   if(enabled)document.activeElement?.blur?.();
