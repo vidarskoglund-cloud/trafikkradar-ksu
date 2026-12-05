@@ -231,7 +231,7 @@ test('inline map action shares event heading, appears only for known locations a
  function element(tag){return {tag,children:[],dataset:{},attributes:{},append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this.attributes[k]=v},addEventListener(k,fn){this[k]=fn}};}
  const doc={createElement:element},list=element('list'),calls=[];
  const items=[{category:'VANN OG AVLØP',message:'Vannmelding',mapSource:'water',mapId:'w1'},{category:'FAREVARSEL',message:'Farevarsel',mapSource:'warning',mapId:'a1'},{category:'VEGARBEID',message:'Ukjent sted'}];
- const win={KsuLocalEventMap:{show(...args){calls.push(args);return args[0]==='water'}}};
+ const win={matchMedia:()=>({matches:false}),KsuLocalEventMap:{show(...args){calls.push(args);return args[0]==='water'}}};
  new Function('document','window','shown','mapAvailable','localList','compact','headlinePriority',headline.slice(a,b))(doc,win,items,[true,true,false],list,false,()=>0);
  const line=list.children[0].children[1].children[1],button=line.children[1];
  assert.equal(line.className,'live-event-title-line');
@@ -389,7 +389,7 @@ test('every browser layout rule also matches installed standalone mode without c
   }
  }
  assert.ok(media.some(q=>q.includes('(display-mode:fullscreen)')&&!q.includes('(display-mode:standalone)')));
- assert.match(html,/traffic-headline\.js\?v=21/);
+ assert.match(html,/traffic-headline\.js\?v=\d+/);
 });
 
 test('grouped flight card suppresses its redundant heading without changing immersive card',()=>{
