@@ -1686,11 +1686,11 @@ export default {
 
     // Experimental FRAM position feed. No map consumers yet.
     if(request.method==='GET'&&url.pathname==='/buses'){
-      const cacheKey=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/buses?schema=1');
+      const cacheKey=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/buses?schema=2');
       const cached=await caches.default.match(cacheKey);if(cached)return cached;
       const headers={...corsHeaders(),'Cache-Control':'public, max-age=20, s-maxage=20'};
       const checked_at=new Date().toISOString();
-      const query='{ vehicles(codespaceId:"MOR") { lastUpdated location { latitude longitude } } }';
+      const query='{ vehicles(codespaceId:"MOR") { vehicleId mode direction lastUpdated location { latitude longitude } line { lineRef publicCode lineName } serviceJourney { id } destinationName originName speed bearing delay inCongestion vehicleStatus occupancyStatus monitoredCall { stopPointRef order vehicleAtStop } } }';
       try{
         const response=await fetch('https://api.entur.io/realtime/v2/vehicles/graphql',{
           method:'POST',headers:{'ET-Client-Name':'vidarskoglund-trafikkradar','Content-Type':'application/json'},body:JSON.stringify({query}),signal:AbortSignal.timeout(10000)
@@ -1705,9 +1705,11 @@ export default {
           const lat=v?.location?.latitude,lon=v?.location?.longitude,updated=v?.lastUpdated;
           if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<bounds.south||lat>bounds.north||lon<bounds.west||lon>bounds.east)return [];
           const ms=Date.parse(updated),age=Number.isFinite(ms)?Math.round((Date.parse(checked_at)-ms)/1000):null;
-          return [{lat,lon,last_updated:updated??null,age_seconds:age,fresh:age!==null&&age>=-30&&age<=120}];
+          return [{vehicle_id:v.vehicleId??null,mode:v.mode??null,lat,lon,last_updated:updated??null,age_seconds:age,fresh:age!==null&&age>=-30&&age<=120,line_ref:v.line?.lineRef??null,route:v.line?.publicCode??null,line_name:v.line?.lineName??null,journey_id:v.serviceJourney?.id??null,origin:v.originName??null,destination:v.destinationName??null,direction:v.direction??null,speed_raw:v.speed??null,bearing:v.bearing??null,delay_raw:v.delay??null,in_congestion:v.inCongestion??null,vehicle_status:v.vehicleStatus??null,occupancy:v.occupancyStatus??null,stop_ref:v.monitoredCall?.stopPointRef??null,at_stop:v.monitoredCall?.vehicleAtStop??null}];
         });
-        const out=new Response(JSON.stringify({ok:true,experimental:true,source:'Entur Vehicle Positions',codespace:'MOR',checked_at,bounds,region_count:rows.length,local_count:positions.length,fresh_count:positions.filter(v=>v.fresh).length,positions,vehicle_type_verified:false,route_fields_verified:false}),{headers});
+        const buses=positions.filter(v=>v.mode==='BUS'||v.mode==='COACH');
+        const coverage=Object.fromEntries(['vehicle_id','route','destination','speed_raw','bearing','delay_raw','at_stop','occupancy'].map(k=>[k,buses.filter(v=>v[k]!==null&&v[k]!=='').length]));
+        const out=new Response(JSON.stringify({ok:true,experimental:true,source:'Entur Vehicle Positions',codespace:'MOR',checked_at,bounds,region_count:rows.length,local_count:positions.length,bus_count:buses.length,fresh_count:buses.filter(v=>v.fresh).length,other_modes:positions.filter(v=>!['BUS','COACH'].includes(v.mode)).reduce((counts,v)=>(counts[v.mode??'UNKNOWN']=(counts[v.mode??'UNKNOWN']||0)+1,counts),{}),field_coverage:coverage,positions:buses,units_verified:false}),{headers});
         try{await caches.default.put(cacheKey,out.clone());}catch(_){}
         return out;
       }catch(error){
