@@ -2484,6 +2484,14 @@ body.personal-overview-active .nearest-panel>.live-schedule-group{display:conten
 body.personal-overview-active .nearest-panel>.personal-section[data-personal-open="false"]{padding-block:0!important}
 body.personal-overview-active .nearest-panel>.personal-section .local-events-heading{justify-content:flex-end}
 @media(max-width:899px){body.personal-overview-active main>.nearest-panel{order:2!important}}
+/* The grouped traffic sections are now direct children of the overview.
+   Do not depend on the former schedule-group ancestry to make them visible. */
+body.personal-overview-active .nearest-panel>section.personal-section[data-personal-visible="true"]{display:block!important;visibility:visible;max-height:none!important;overflow:visible!important}
+body.personal-overview-active .nearest-panel>section.personal-section[data-personal-visible="true"][data-personal-open="true"]>#desktop-aircraft-target,
+body.personal-overview-active .nearest-panel>section.personal-section[data-personal-visible="true"][data-personal-open="true"]>#desktop-vessel-target,
+body.personal-overview-active .nearest-panel>section.personal-section[data-personal-visible="true"][data-personal-open="true"]>#avinor-list-side,
+body.personal-overview-active .nearest-panel>section.personal-section[data-personal-visible="true"][data-personal-open="true"]>#speedboat-list-side{display:block!important;max-height:none;overflow:visible}
+body.personal-overview-active .nearest-panel>.live-schedule-group>.live-schedule-heading{display:none!important}
 </style>
 </head>
 <body>
