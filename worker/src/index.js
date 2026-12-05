@@ -1786,7 +1786,7 @@ export default {
       const cursor=url.searchParams.get('cursor')||'';
       if(cursor.length>500||/[\x00-\x1f\x7f]/.test(cursor))return reply({ok:false,error:'invalid_cursor'},400,0);
       const cacheUrl=new URL('https://flyradar-ksu.vidar-skoglund.workers.dev/historical-wiki-catalog');
-      cacheUrl.searchParams.set('schema','1');
+      cacheUrl.searchParams.set('schema','2');
       if(cursor)cacheUrl.searchParams.set('cursor',cursor);
       const cacheKey=new Request(cacheUrl.toString());
       const cached=await caches.default.match(cacheKey);if(cached)return cached;
@@ -1808,15 +1808,31 @@ export default {
         if(next&&next===cursor)throw Error('repeated_category_cursor');
         const ids=members.map(m=>m.pageid).filter(id=>Number.isSafeInteger(id)&&id>0);
         let detail={query:{pages:[]}};
-        if(ids.length)detail=await api({pageids:ids.join('|'),prop:'imageinfo|fileusage',iiprop:'url|size|extmetadata',iilimit:'1',iiurlwidth:'480',fulimit:'500',funamespace:'0'});
+        if(ids.length)detail=await api({pageids:ids.join('|'),prop:'imageinfo|fileusage|revisions',iiprop:'url|size|extmetadata|metadata|timestamp',iilimit:'1',iiurlwidth:'480',fulimit:'500',funamespace:'0',rvprop:'content',rvslots:'main',rvlimit:'1'});
         const pages=new Map((detail.query?.pages||[]).map(p=>[p.pageid,p]));
         const clean=(v,max=2500)=>typeof v==='string'?v.slice(0,max):null;
         const items=members.map(m=>{
           const p=pages.get(m.pageid)||{},info=p.imageinfo?.[0]||{},meta=info.extmetadata||{};
           const value=(key,max)=>clean(meta[key]?.value,max);
+          // MediaWiki's native image metadata is distinct from extmetadata.
+          // Keep only fields relevant to photo identity, date, rights and location.
+          const exif={};
+          const allowed=new Set(['gpslatitude','gpslatituderef','gpslongitude','gpslongituderef','datetimeoriginal','datetimedigitized','artist','copyright','imagedescription']);
+          for(const field of Array.isArray(info.metadata)?info.metadata:[]){
+            const k=String(field.name||'').toLowerCase();
+            if(!allowed.has(k))continue;
+            const v=field.value;
+            if(v==null)continue;
+            if(JSON.stringify(v).length<=1500)exif[k]=v;
+          }
+          const fileText=clean(p.revisions?.[0]?.slots?.main?.content??p.revisions?.[0]?.content,4000);
+          const hasRawGps=exif.gpslatitude!=null&&exif.gpslongitude!=null;
+          // Do not convert DMS or rational EXIF values until their format has been verified.
+          // API upload time is not necessarily the date of photography.
           return {pageid:m.pageid,title:m.title,file_page:clean(info.descriptionurl,2000)||'https://lokalhistoriewiki.no/wiki/'+encodeURIComponent(String(m.title).replace(/ /g,'_')),
             image_url:clean(info.url,2000),thumbnail_url:clean(info.thumburl,2000),width:info.width||null,height:info.height||null,
             metadata:{description_html:value('ImageDescription'),artist_html:value('Artist'),credit_html:value('Credit'),date:value('DateTimeOriginal',200)||value('DateTime',200),license:value('LicenseShortName',200),license_url:value('LicenseUrl',1000),usage_terms:value('UsageTerms',300),gps_latitude:value('GPSLatitude',100),gps_longitude:value('GPSLongitude',100)},
+            exif,raw_gps_present:hasRawGps,file_description_wikitext:fileText,upload_timestamp:clean(info.timestamp,100),
             articles:(p.fileusage||[]).map(a=>({pageid:a.pageid,title:a.title})),metadata_available:!!p.imageinfo?.length,location_verified:false};
         });
         const out=reply({ok:true,category,checked_at:new Date().toISOString(),count:items.length,next_cursor:next,article_usage_complete:!detail.continue,items});
