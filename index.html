@@ -2453,6 +2453,13 @@ body.display-on .pwa-install-banner,body.radar-immersive .pwa-install-banner{dis
  body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-overview-details summary{min-height:34px;padding:5px 0}
  body:not(.display-on):not(.radar-immersive) .nearest-panel .speedboat-credit{margin-top:3px}
 }
+/* Unified focus message: retain the headline DOM for local event data, not display. */
+#traffic-headline{display:none!important}
+#proximity-alert{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+#proximity-alert[data-tone="water"]{background:#142d43ed;border-color:#63b5ed;color:#d5efff}
+#proximity-alert[data-tone="vessel"]{background:#153b30ed;border-color:#62c6a1;color:#dbfff0}
+#proximity-alert[data-tone="police"]{background:#19345ced;border-color:#80aaff;color:#e0edff}
+#proximity-alert[data-tone="urgent"]{background:#45300bf5;border-color:#ffd166;color:#fff0c6}
 </style>
 </head>
 <body>
@@ -2577,7 +2584,7 @@ body.display-on .pwa-install-banner,body.radar-immersive .pwa-install-banner{dis
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261205-nordlandet2"></script>
+<script src="app.js?v=20261205-focusbanner1"></script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=12"></script>
