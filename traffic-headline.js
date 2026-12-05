@@ -143,13 +143,17 @@ function renderLocalEvents(){
   const content=document.createElement('div');
   const label=document.createElement('div');label.className='live-event-tag';label.textContent=x.category;
   const heading=document.createElement('div');heading.className='live-event-title';
+  const mobile=window.matchMedia('(max-width:899px)').matches;
+  const water=mobile&&x.mapSource==='water'?waterNotices.find(n=>String(n.id)===String(x.mapId)):null;
+  const street=water?.title.match(/\bi\s+([\p{Lu}][\p{L} .'-]{1,65}?(?:gate|gata|veien|vegen))(?=\s|$|[,.–-])/u)?.[1];
+  const message=street?street+' – '+(water.incident_status==='boil_advisory_reported'?'kokeanbefaling, sist meldt':x.message):x.message;
   if(x.url&&/^https:\/\/(?:www\.politiet\.no|www\.kristiansund\.kommune\.no)\//.test(x.url)){
-   const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.message;heading.append(a);
-  }else heading.textContent=x.message;
+   const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=message;heading.append(a);
+  }else heading.textContent=message;
   const detail=document.createElement('div');detail.className='live-event-detail';detail.textContent=x.detail||'';
   const titleLine=document.createElement('div');titleLine.className='live-event-title-line';titleLine.append(heading);
   content.append(label,titleLine);
-  if(compact&&headlinePriority(x)!==0&&x.detail){
+  if(compact&&(headlinePriority(x)!==0||water)&&x.detail){
    const more=document.createElement('details');more.className='live-event-extra';
    const summary=document.createElement('summary');summary.textContent='Meldingsdetaljer';
    more.append(summary,detail);content.append(more);
