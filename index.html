@@ -2492,6 +2492,10 @@ body.personal-overview-active .nearest-panel>section.personal-section[data-perso
 body.personal-overview-active .nearest-panel>section.personal-section[data-personal-visible="true"][data-personal-open="true"]>#avinor-list-side,
 body.personal-overview-active .nearest-panel>section.personal-section[data-personal-visible="true"][data-personal-open="true"]>#speedboat-list-side{display:block!important;max-height:none;overflow:visible}
 body.personal-overview-active .nearest-panel>.live-schedule-group>.live-schedule-heading{display:none!important}
+/* Personal visibility must override legacy always-visible weather and traffic rules. */
+body.personal-overview-active .nearest-panel>section.personal-section[data-personal-visible="false"],
+body.personal-overview-active main>#mobile-weather,
+body.personal-overview-active main>#mobile-departures{display:none!important}
 </style>
 </head>
 <body>
