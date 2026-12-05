@@ -8,6 +8,8 @@ on:
       - 'admin.js'
       - 'aircraft-photos.js'
       - 'vessel-photos.js'
+      - 'local-vessels.js'
+      - 'images/vessels/**'
       - 'vessel-wikidata.js'
       - 'speedboat-schedule.js'
       - 'road-status.js'
@@ -31,6 +33,7 @@ jobs:
           node --check flightaware-status.js
           node --check aircraft-photos.js
           node --check vessel-photos.js
+          node --check local-vessels.js
           node --check vessel-wikidata.js
           node --check speedboat-schedule.js
           node --check road-status.js
@@ -44,7 +47,7 @@ jobs:
         run: node --test tests/photos.test.cjs
       - name: Vessel AIS map popup photograph tests
         if: ${{ !cancelled() }}
-        run: node --test tests/vessel-popup-photos.test.cjs
+        run: node --test tests/vessel-popup-photos.test.cjs tests/local-vessels.test.cjs tests/local-vessel-photos.test.cjs
       - name: Vessel panel rendering and selection tests
         if: ${{ !cancelled() }}
         run: node --test tests/vessel-panel.test.cjs

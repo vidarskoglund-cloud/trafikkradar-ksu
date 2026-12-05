@@ -33,6 +33,13 @@ function isAngvik(v){
  return mmsi==='257982900'||(name==='ANGVIK'&&(!mmsi||mmsi==='257982900'));
 }
 
+function exactLocalPhoto(v){
+ const vessel=globalThis.KsuLocalVessels?.identify(v);
+ if(!vessel)return null;
+ return {src:vessel.photo,source:vessel.photo,vesselName:vessel.name,
+  credit:'Vidar Skoglund',confirmedId:true,local:true};
+}
+
 function photoStatus(key){return photoErrors.get(key)||'';}
 function vesselPhotoKey(v){return [String(v.mmsi||''),String(v.imo||''),String(v.name||'').toUpperCase()].join(':');}
 function get(key){
@@ -113,6 +120,10 @@ function pick(v,pages){
  return options.sort((a,b)=>b.score-a.score)[0]?.photo||null;
 }
 async function search(v){
+ // Owner-supplied photographs take priority over old positive/negative caches.
+ // The shared registry rejects namesakes and conflicting AIS identifiers.
+ const localPhoto=exactLocalPhoto(v);
+ if(localPhoto)return localPhoto;
  // Screenshot-confirmed false positive: Commons result for EIDSVÅG AURORA
  // (MMSI 257433580) shows an interior. Suppress even cached copies.
  // Re-enable only with a specifically verified exterior file.
@@ -231,7 +242,7 @@ async function lookupRepresentative(v){
  return null;
 }
 
-// Reuse the same ID/name-checked, license-filtered Commons lookup in
+// Reuse the same identity-checked local photographs and Commons lookup in
 // Leaflet popups. Do not substitute generic ship pictures for a named vessel.
 window.loadVesselPopupPhoto=async function(v,popupElement){
  const host=popupElement?.querySelector('.vessel-popup-photo-slot');
@@ -257,19 +268,20 @@ window.loadVesselPopupPhoto=async function(v,popupElement){
  link.href=photo.source;link.target='_blank';link.rel='noopener noreferrer';
  link.className='vessel-popup-photo-link';
  const img=document.createElement('img');
- img.src=photo.src;
- img.alt=photo.representative?'Typebilde av tilsvarende fartøy':(photo.confirmedId?'Foto av ':'Mulig foto av ')+String(v.name||'fartøy');
+ img.alt=photo.representative?'Typebilde av tilsvarende fartøy':(photo.confirmedId?'Foto av ':'Mulig foto av ')+String(photo.vesselName||v.name||'fartøy');
  img.loading='lazy';img.decoding='async';
- img.className='vessel-popup-photo';
+ img.className='vessel-popup-photo'+(photo.local?' vessel-local-photo':'');
  img.onerror=()=>{
-  if(host.isConnected){host.replaceChildren();host.textContent='Bilde kunne ikke lastes';}
+  if(host.isConnected&&host.dataset.vesselPhotoKey===key&&link.isConnected){host.replaceChildren();host.textContent='Bilde kunne ikke lastes';}
  };
  link.append(img);
  const credit=document.createElement('small');
  credit.className='vessel-popup-photo-credit';
- credit.textContent=(photo.representative?'Typebilde – ikke samme skip':photo.confirmedId?'Identifisert med IMO/MMSI':'Bilde funnet via skipsnavn')+
+ credit.textContent=photo.local?'Foto: '+photo.credit+' · Kristiansund Live':
+   (photo.representative?'Typebilde – ikke samme skip':photo.confirmedId?'Identifisert med IMO/MMSI':'Bilde funnet via skipsnavn')+
    ' · '+(photo.credit||'Fotograf')+' · '+photo.license+' · Wikimedia Commons';
  host.append(link,credit);
+ img.src=photo.src;
 };
 window.loadSelectedVesselPhoto=async function(v,identity){
  // Only show an actual photo when the AIS identity (IMO/MMSI) matches.
@@ -286,23 +298,27 @@ window.loadSelectedVesselPhoto=async function(v,identity){
  const slot=document.getElementById('vessel-photo-slot'),fallback=document.getElementById('vessel-photo-fallback');
  const note=document.getElementById('vessel-photo-note');
  if(!slot||!fallback)return;
- const img=document.createElement('img');img.className='type-photo';img.loading='eager';img.decoding='async';img.alt=photo.representative?'Typebilde av tilsvarende fartøy':(photo.confirmedId?'Foto av ':'Mulig foto av ')+String(v.name||'fartøy');
- const wrap=document.createElement('div');wrap.className='type-photo-wrap';wrap.append(img);
+ const img=document.createElement('img');img.className='type-photo';img.loading='eager';img.decoding='async';img.alt=photo.representative?'Typebilde av tilsvarende fartøy':(photo.confirmedId?'Foto av ':'Mulig foto av ')+String(photo.vesselName||v.name||'fartøy');
+ const wrap=document.createElement('div');wrap.className='type-photo-wrap'+(photo.local?' vessel-local-photo-wrap':'');wrap.append(img);
  // A lazy image detached from the DOM may never load, so attach it before src.
  // Keep the illustration visible while the real image is loading.
  wrap.hidden=true;
  slot.replaceChildren(wrap);
  const credit=document.createElement('small');credit.className='type-credit';
  const by=document.createElement('a');by.href=photo.source;by.target='_blank';by.rel='noopener noreferrer';by.textContent=photo.credit||'Fotograf';
- const licence=document.createElement('a');licence.href=photo.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=photo.license;
- credit.append('Foto: ',by,' · ',licence,' · Wikimedia Commons');
+ if(photo.local){
+  credit.append('Foto: ',by,' · Kristiansund Live');
+ }else{
+  const licence=document.createElement('a');licence.href=photo.licenseUrl;licence.target='_blank';licence.rel='noopener noreferrer';licence.textContent=photo.license;
+  credit.append('Foto: ',by,' · ',licence,' · Wikimedia Commons');
+ }
  img.onload=()=>{
-   if(document.getElementById('type-info')?.dataset.photoIdentity!==identity)return;
+   if(document.getElementById('type-info')?.dataset.photoIdentity!==identity||!wrap.isConnected)return;
    wrap.hidden=false;slot.append(credit);fallback.hidden=true;
-   if(note)note.textContent=(photo.representative?'Typebilde – ikke samme skip':photo.confirmedId?'Foto knyttet til IMO/MMSI':'Mulig bilde funnet via skipsnavn')+' · Wikimedia Commons · AIS fra Kystverket';
+   if(note)note.textContent=(photo.representative?'Typebilde – ikke samme skip':photo.confirmedId?'Foto knyttet til IMO/MMSI':'Mulig bilde funnet via skipsnavn')+(photo.local?'':' · Wikimedia Commons')+' · AIS fra Kystverket';
  };
  img.onerror=()=>{
-   if(document.getElementById('type-info')?.dataset.photoIdentity!==identity)return;
+   if(document.getElementById('type-info')?.dataset.photoIdentity!==identity||!wrap.isConnected)return;
    slot.replaceChildren();fallback.hidden=false;
    if(note)note.textContent='Fartøysillustrasjon';
  };
