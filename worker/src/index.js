@@ -1778,6 +1778,36 @@ export default {
       return out;
     }
 
+    // Fixed, read-only diagnostic. No user-supplied destination or map integration.
+    if(url.pathname==='/historical-wiki-check'){
+      if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/historical-wiki-check?schema=1');
+      const cached=await caches.default.match(key);if(cached)return cached;
+      const q=new URLSearchParams({action:'query',list:'categorymembers',cmtitle:'Kategori:Bilder av Vidar Skoglund',cmtype:'file',cmlimit:'5',format:'json',formatversion:'2'});
+      const sources=[
+        ['category','https://lokalhistoriewiki.no/wiki/Kategori:Bilder_av_Vidar_Skoglund'],
+        ['api','https://lokalhistoriewiki.no/api.php?'+q]
+      ];
+      const results=await Promise.all(sources.map(async ([name,target])=>{
+        try{
+          const r=await fetch(target,{headers:{'User-Agent':'KristiansundLive/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/) read-only diagnostic'},redirect:'follow',signal:AbortSignal.timeout(12000)});
+          const out={name,http_status:r.status,content_type:r.headers.get('content-type')||''};
+          if(name==='api'&&r.ok){
+            const d=await r.json();
+            out.api_error=d.error?.code||null;
+            out.members=Array.isArray(d.query?.categorymembers)?d.query.categorymembers.slice(0,5).map(x=>String(x.title||'').slice(0,300)):null;
+            out.has_more=Boolean(d.continue);
+          }else if(r.body){await r.body.cancel();}
+          return out;
+        }catch(e){return {name,error:String(e?.name||'Error'),message:String(e?.message||'').slice(0,180)};}
+      }));
+      const api=results.find(r=>r.name==='api');
+      const ok=api?.http_status===200&&Array.isArray(api.members)&&!api.api_error;
+      const out=new Response(JSON.stringify({ok,checked_at:new Date().toISOString(),results}),{status:ok?200:503,headers:{...corsHeaders(),'Cache-Control':'public, max-age=600, s-maxage=600'}});
+      try{await caches.default.put(key,out.clone());}catch(_){}
+      return out;
+    }
+
     if(url.pathname==='/water-notices'){
       const origin='https://www.kristiansund.kommune.no';
       const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=5');
