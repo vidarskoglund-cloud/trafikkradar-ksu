@@ -38,6 +38,7 @@ Typen justeres bare i presentasjonen. Original AIS-kategori, posisjoner, dimensj
 - Alle fem JPEG-er er åpnet visuelt og validert som lesbare bilder uten EXIF-data. De er til sammen 768 740 byte.
 - GitHub-blobenes SHA-1 er kontrollert mot lokale Git-objekthasher; alle fem er identiske med de klargjorte filene.
 - 59 målrettede tester er bestått for identiteter, lokal bildeprioritet, feilidentiteter, Commons-kreditering, gamle bildehendelser, reservevisning, fartøykort og eksisterende fartøysymboler.
+- Første PR-kjøring avdekket utdatert testoppsett i `flight-status-button` og `header-map-focus`: 4 av 15 tilfeller feilet identisk både på endringen og på urørt base `01e71bed9ed6646d3fc1d6fc78b9f771593b781f`. Berørte produksjonsfunksjoner var byte-identiske. Testoppsettene er ajourført med dagens fokusstyrte banner og nødvendige avhengigheter; fly- og kartlogikken er ikke endret som følge av dette.
 - De nye testene inngår i pull request-kontrollen `Map focus regression tests`. Publisert versjon og Pages-resultat kontrolleres ved sammenslåing; lokal test alene er ikke live-verifikasjon.
 
 Tilbakeføring: reverser denne avgrensede endringen samlet, inkludert skriptreferansen i `index.html`. Datakildene og Worker krever ingen tilbakeføring. For nye fotografier: identifiser fartøyet, kontroller kilder og eventuelle navnebrødre, legg til originalt fotografi og én registeroppføring, og utvid de målrettede identitetstestene.
