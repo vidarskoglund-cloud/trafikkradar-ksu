@@ -119,15 +119,15 @@ function showNextPoliceNews(){
  const box=document.createElement('aside');
  box.setAttribute('role','status');
  box.style.cssText='position:fixed;z-index:100000;top:calc(env(safe-area-inset-top,0px) + 58px);left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 28px));box-sizing:border-box;background:#102638;color:#fff;border:1px solid #506273;border-left:5px solid '+color+';border-radius:12px;padding:12px 42px 12px 14px;box-shadow:0 5px 22px #0006;font:15px system-ui,sans-serif;';
- const tag=document.createElement('div');tag.textContent='NY HENDELSE · '+(item.source||'POLITILOGGEN');tag.style.cssText='font-size:11px;font-weight:700;color:'+color;
+ const tag=document.createElement('div');tag.textContent=(item.noticeType||'NY HENDELSE')+' · '+(item.source||'POLITILOGGEN');tag.style.cssText='font-size:11px;font-weight:700;color:'+color;
  const title=document.createElement('div');title.textContent=item.title||eventLabel(item)+' – Kristiansund';title.style.cssText='font-weight:700;margin:4px 0';
  const place=document.createElement('div');place.textContent=String(item.landmark||item.street||item.area||'Kristiansund');
  const time=document.createElement('small');time.textContent=clock(item.updated_at)+' · '+(item.source||'Politiet');time.style.color='#b9d0df';
  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Lukk nyhetsvarsel');close.style.cssText='position:absolute;right:8px;top:8px;background:transparent;color:white;border:0;font-size:25px;cursor:pointer;padding:4px 8px';
- const bar=document.createElement('div');bar.style.cssText='height:3px;background:'+color+';margin-top:10px;transform-origin:left;transition:transform 15s linear';
- box.append(tag,title,place,time,close,bar);document.body.append(box);
+ const bar=document.createElement('div');bar.style.cssText='height:3px;background:'+color+';margin-top:10px;transform-origin:left;transition:transform '+(item.policeEventId?30:15)+'s linear';
+ box.append(tag,title,place,time,close);if(item.policeEventId){const link=policeUrl({id:item.policeEventId});if(link){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Les hendelsesforløpet hos politiet';a.style.cssText='display:block;color:#b9d0ff;margin-top:8px';box.append(a);}}box.append(bar);document.body.append(box);
  let timer;function dismiss(){clearTimeout(timer);box.remove();newsShowing=false;showNextPoliceNews();}
- close.onclick=dismiss;timer=setTimeout(dismiss,15000);
+ close.onclick=dismiss;timer=setTimeout(dismiss,item.policeEventId?30000:15000);
  requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transform='scaleX(0)';}));
 }
 window.KsuNews={publish(item){
@@ -136,12 +136,24 @@ window.KsuNews={publish(item){
  try{sessionStorage.setItem('ksu-police-announced',JSON.stringify([...announced].slice(-200)));}catch(_){}
  showNextPoliceNews();
 }};
+let policeBaseline=false;
+const policeVersions=new Map();
 function announcePoliceNews(){
+ const now=Date.now();
  for(const item of recent()){
- if(['orden','annen'].includes(item.category)||!item.active||isTrafficControl(item)||Date.now()-localTime(item.updated_at)>30*60000||announced.has(item.id)||!item.id)continue;
- if(item.category==='trafikk'&&!/ulykke/i.test(item.label||''))continue;
- announced.add(item.id);newsQueue.push(item);
+  if(!item.id||isTrafficControl(item))continue;
+  const id=String(item.id),version=String(item.updated_at)+'|'+String(item.active);
+  const previous=policeVersions.get(id);
+  policeVersions.set(id,version);
+  if(previous===version||now-localTime(item.updated_at)>30*60000)continue;
+  if(!policeBaseline)continue;
+  const key='police:'+id+':'+version;
+  if(announced.has(key))continue;
+  announced.add(key);
+  for(let n=newsQueue.length-1;n>=0;n--)if(newsQueue[n].policeEventId===id)newsQueue.splice(n,1);
+  newsQueue.push({...item,id:key,policeEventId:id,noticeType:!item.active?'AVSLUTTET':previous?'OPPDATERT HENDELSE':'NY HENDELSE'});
  }
+ policeBaseline=true;
  try{sessionStorage.setItem('ksu-police-announced',JSON.stringify([...announced].slice(-200)));}catch(_){}
  showNextPoliceNews();
 }
