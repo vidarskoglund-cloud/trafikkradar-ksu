@@ -2460,6 +2460,8 @@ body.display-on .pwa-install-banner,body.radar-immersive .pwa-install-banner{dis
 #proximity-alert[data-tone="vessel"]{background:#153b30ed;border-color:#62c6a1;color:#dbfff0}
 #proximity-alert[data-tone="police"]{background:#19345ced;border-color:#80aaff;color:#e0edff}
 #proximity-alert[data-tone="urgent"]{background:#45300bf5;border-color:#ffd166;color:#fff0c6}
+/* Focus is shown in the map banner; retain technical status DOM for existing updates. */
+header .live-header-actions #status{display:none!important}
 </style>
 </head>
 <body>
