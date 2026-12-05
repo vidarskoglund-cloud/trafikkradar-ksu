@@ -507,7 +507,7 @@ function renderPoliceAreaNotices(){
  const now=Date.now();
  const current=policeResolved.filter(({item})=>{
   const age=now-Date.parse(item.updated_at);
-  return Number.isFinite(age)&&age>=0&&age<(item.active?6:3)*3600000;
+  return Number.isFinite(age)&&age>=0&&age<(item.active?6:24)*3600000;
  });
  // Do not close a user's open popup on unchanged minute refreshes.
  const key=JSON.stringify(current);
@@ -537,7 +537,7 @@ function focusPoliceNotice(){
 }
 window.KsuPoliceMap={async update(items){
  const generation=++policeGeneration;
- const eligible=(Array.isArray(items)?items:[]).filter(i=>!/kontroll/i.test(i.label||'')&&i.map_eligible!==false&&['trafikk','brann','redning','orden'].includes(i.category)&&Date.now()-Date.parse(i.updated_at)<(i.active?6:3)*3600000).slice(0,8);
+ const eligible=(Array.isArray(items)?items:[]).filter(i=>!/kontroll/i.test(i.label||'')&&i.map_eligible!==false&&['trafikk','brann','redning','orden'].includes(i.category)&&Date.now()-Date.parse(i.updated_at)<(i.active?6:24)*3600000).slice(0,8);
  const resolved=await Promise.all(eligible.map(async item=>{
  const area=(item.landmark?await resolvePoliceLandmark(item.landmark):null)||(item.street?await resolvePoliceStreet(item.street):null)||KNOWN_POLICE_AREAS.find(x=>x.pattern.test(String(item.area||'').trim()));
  return area?{item,area}:null;
@@ -556,7 +556,7 @@ function localEventMarker(source,id){
  if(source==='water'&&Date.now()-waterMapCheckedAt>600000)return null;
  if(source==='police'&&!policeResolved.some(({item})=>{
   const age=Date.now()-Date.parse(item.updated_at);
-  return String(item.id)===String(id)&&Number.isFinite(age)&&age>=0&&age<(item.active?6:3)*3600000;
+  return String(item.id)===String(id)&&Number.isFinite(age)&&age>=0&&age<(item.active?6:24)*3600000;
  }))return null;
  if(source==='lightning'&&(!window.KsuThunderStatus().lightning||!thunderStrikes.some(r=>String(r.id)===String(id)&&thunderAge(r)>=-1&&thunderAge(r)<=60)))return null;
  if(source==='warning'){
