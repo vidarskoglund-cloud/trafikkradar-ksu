@@ -453,7 +453,7 @@ const KNOWN_POLICE_AREAS=[
  {name:'Vågakaia',lat:63.112747,lon:7.7326984,radius:450,pattern:/^vågakaia$/i}
 ];
 const policeStreetCache=new Map(),policeFocused=new Set();
-let policeFocusUntil=0;
+let policeFocusUntil=0, policeFocusId='';
 async function resolvePoliceStreet(street){
  if(policeStreetCache.has(street))return policeStreetCache.get(street);
  const task=(async()=>{try{
@@ -536,7 +536,7 @@ function focusPoliceNotice(){
  if(now<policeFocusUntil)return true;
  const entry=policeResolved.find(({item,area})=>item.active&&item.category!=='orden'&&item.category!=='annen'&&now-Date.parse(item.updated_at)<30*60000&&!policeFocused.has(item.id)&&cityFocusDistanceNm(area.lat,area.lon)<=LOCAL_FOCUS_NM);
  if(!entry)return false;
- policeFocused.add(entry.item.id);policeFocusUntil=now+30000;
+ policeFocused.add(entry.item.id);policeFocusId=String(entry.item.id);policeFocusUntil=now+30000;
  autoMapTransition=true;map.once('moveend',()=>{autoMapTransition=false;});
  map.flyToBounds(L.latLngBounds([[entry.area.lat,entry.area.lon],kristiansundPoint()]),{padding:[45,45],maxZoom:14,duration:1.5});
  return true;
@@ -600,6 +600,7 @@ window.KsuLocalEventMap={
   if(source==='warning'){
    const bounds=marker.getBounds();if(!bounds.isValid())return false;
    map.fitBounds(bounds,{padding:[25,25],maxZoom:13,animate:false});
+   manualBannerTarget={source,id};renderProximityAlert(planes);
    return true;
   }
   if(road){
@@ -610,6 +611,7 @@ window.KsuLocalEventMap={
    if(!marker)return false;
   }else map.setView(marker.getLatLng(),Math.max(13,Math.min(15,map.getZoom())),{animate:false});
   marker.openPopup();
+  manualBannerTarget={source,id};renderProximityAlert(planes);
   return true;
  }
 };
@@ -2020,6 +2022,7 @@ function followNearest(list,s){
 }
 // Automatisk kartfokus: KSU-fly foran lokaltrafikk, deretter fartøy nær byen.
 let smartMapTarget=null, smartMapChangedAt=0, autoMapTransition=false;
+let manualBannerTarget=null;
 let smartMapLastTrafficAt=0,smartMapLastMoveAt=0;
 const SMART_MAP_RETURN_DELAY_MS=25000;
 const SMART_MAP_MOVE_COOLDOWN_MS=12000;
@@ -2057,6 +2060,7 @@ function mapFocusStatusText(now=Date.now()){
   return 'Oversikt Kristiansund';
 }
 function updateMapFocusStatus(now=Date.now()){
+  renderProximityAlert(planes);
   if(document.body.dataset.liveSource!=='direct')return;
   const value=mapFocusStatusText(now)+' · '+
     new Date(now).toLocaleTimeString('no-NO',{hour:'2-digit',minute:'2-digit'});
@@ -2287,7 +2291,7 @@ function fitMap(list,s){
   if(cameraPopupOpen)return;
   const now=Date.now();
   if(manualGestureActive||now<manualMapUntil)return;
-  if(focusPoliceNotice())return;
+  if(focusPoliceNotice()){renderProximityAlert(list);return;}
   // Route-wide overviews no longer interrupt the local automatic view.
   overflightIntroUntil=0;
   const candidates=smartMapCandidate(list);
@@ -2341,6 +2345,7 @@ function fitMap(list,s){
     smartMapTarget={key:target.key,rank:target.rank};
     smartMapChangedAt=now;
   }
+  renderProximityAlert(list);
   // Synchronize the right-hand information with automatic map focus.
   // Do not override explicit map / vessel selections.
   if(targetChanged&&now>=manualMapUntil&&now>=manualVesselSelectionUntil){
@@ -2410,6 +2415,7 @@ function localMapControlAction(action){
  return true;
 }
 function holdManualMapControl(){
+ manualBannerTarget=null;
  const until=Date.now()+SMART_MAP_MANUAL_MS;
  manualMapUntil=cameraPopupOpen?Number.POSITIVE_INFINITY:until;
  overflightIntroUntil=0;
@@ -3917,6 +3923,7 @@ function renderVessels(){
    updateVesselContext(current);
    if($('cards'))$('cards').hidden=true;
    updateTypeCard(selected);
+   holdManualMapControl();manualBannerTarget={source:'vessel',id:key};
    updateMapFocusStatus();
   });
   vesselMarkers.set(key,marker);
@@ -4632,44 +4639,48 @@ async function toggleProximitySound(){
 // The prominent page banner is local to KSU; the separate 50 NM tracking/push rules are unchanged.
 function withinKsuAlertArea(p){return !p.signalLost&&ksuDistanceNm(p)<=25}
 function renderProximityAlert(list){
-  const banner=$('proximity-alert');
-  if(!banner)return;
-  const near=list.filter(withinKsuAlertArea).sort((a,b)=>ksuDistanceNm(a)-ksuDistanceNm(b));
-  banner.hidden=!near.length;
-  if(!near.length)return;
-  const p=near[0],d=ksuDistanceNm(p),name=p.flight||p.reg||p.hex||'Fly';
-  const altitude=Number(p.alt);
-  const lowFlying=Number.isFinite(altitude)&&altitude<=8000;
-  const heli=isHelicopter(p);
-  const flight=ksuFlightInfo(p);
-  const onGroundAtKsu=d<=3.5 && isGroundOrTaxi(p);
-  const speed=Number(p.gs);
-  const moving=Number.isFinite(speed)&&speed>5;
-  let title;
-  if(onGroundAtKsu&&flight?.direction==='Avgang KSU'){
-    title=moving?'Beveger seg på bakken før avgang fra KSU':'Registrert på bakken før avgang fra KSU';
-  }else if(onGroundAtKsu&&flight?.direction==='Ankomst KSU'){
-    title=moving?'Beveger seg på bakken etter landing på KSU':'På bakken etter landing på KSU';
-  }else if(onGroundAtKsu){
-    title=moving?'Fly i bevegelse på KSU':'Fly registrert på bakken ved KSU';
+  const banner=$('proximity-alert');if(!banner)return;
+  const now=Date.now();
+  let source='',id='',text='',tone='';
+  if(now<manualMapUntil){
+    source=manualBannerTarget?.source||'';id=manualBannerTarget?.id||'';
+  }else if(now<policeFocusUntil&&mapTrafficLayerEnabled('police')){
+    source='police';id=policeFocusId;
   }else{
-    // Use the same operational status as the detail card for matched flights.
-    // A destination alone is not evidence of an active approach.
-    if(flight&&flight.status!=='Innstilt'&&!p.ksuFlight?._inferredKsuMatch){
-      title=ksuOperationalStatus(p);
-    }else if(!flight&&confirmedKsuArrival(p)){
-      const movement=ksuMovementStatus(p).label;
-      title=['Ser ut til å være på innflyging','På innflyging mot KSU'].includes(movement)?'På innflyging mot KSU':
-        movement==='På vei til KSU'?'På vei til KSU':'Fly med destinasjon KSU';
-    }else title=d<=10?(lowFlying?'Lavtflygende nær KSU':'Fly nær KSU'):'Fly innen 25 NM fra KSU';
+    const key=String(smartMapTarget?.key||'').replace(/^glimt:/,'');
+    if(key.startsWith('fly:')){source='aircraft';id=key.slice(4);}
+    else if(key.startsWith('bat:')){source='vessel';id=key.slice(4);}
+    else if(key.startsWith('water:')){source='water';id=key.slice(6);}
+    else if(key.startsWith('thunder:'))source='thunder';
   }
-  const type=String(p.type||'').trim().toUpperCase();
-  const model={S92:'Sikorsky S-92',S76:'Sikorsky S-76',H145:'Airbus H145',H135:'Airbus H135',AW13:'Leonardo AW139',A139:'Leonardo AW139',AW16:'Leonardo AW169',A169:'Leonardo AW169'}[type]||'';
-  const description=heli?(model||'Helikopter'):(type&&/^[A-Z0-9]{2,5}$/.test(type)?type:'');
-  const registration=p.reg&&String(p.reg).toUpperCase()!==String(name).toUpperCase()?' · '+p.reg:'';
-  const text=`${heli?'🚁':'✈'} ${title} · ${name}${description?' · '+description:''}${registration} · ${d.toFixed(1)} NM fra KSU${near.length>1?' · +'+(near.length-1)+' fly':''}`;
-  if(banner.textContent!==text)banner.textContent=text;
-  banner.classList.toggle('close',d<=10);
+  if(source==='aircraft'){
+    const p=(list||[]).find(p=>!p.signalLost&&(planeKey(p)===id||smartPlaneIdentity(p).slice(4)===id));
+    if(p&&mapTrafficLayerEnabled('aircraft')){
+      const d=ksuDistanceNm(p),name=p.flight||p.reg||p.hex||'Fly';
+      text=(isHelicopter(p)?'🚁 ':'✈ ')+name+' · '+ksuOperationalStatus(p)+(Number.isFinite(d)?' · '+d.toFixed(1).replace('.',',')+' NM':'');
+      tone=d<=10?'urgent':'aircraft';
+    }
+  }else if(source==='vessel'){
+    const v=vessels.find(v=>vesselKey(v)===id);
+    if(v&&mapTrafficLayerEnabled('vessels')){
+      text='⚓ '+(v.name||'MMSI '+v.mmsi)+(v.speed!=null&&v.speed!==''&&Number.isFinite(Number(v.speed))?' · '+Number(v.speed).toFixed(1).replace('.',',')+' knop':'');tone='vessel';
+    }
+  }else if(source==='water'){
+    const row=waterMapRows.find(({n})=>String(n.id)===String(id));
+    if(row&&now-waterMapCheckedAt<=600000&&mapTrafficLayerEnabled('water')){text='💧 '+row.area.name+' · Kokeanbefaling sist meldt';tone='water';}
+  }else if(source==='police'){
+    const row=policeResolved.find(({item})=>String(item.id)===String(id));
+    if(row&&mapTrafficLayerEnabled('police')&&localEventMarker('police',id)){text='Politi · '+row.area.name+' · '+row.item.label+(row.item.active?'':' · Avsluttet');tone='police';}
+  }else if(source==='traffic'){
+    const road=localRoadEvent(id);
+    if(road){text='⚠ '+String(road.place||'Veitrafikk')+' · '+String(road.message||'Trafikkmelding');tone='urgent';}
+  }else if(source==='thunder'||source==='lightning'||source==='warning'){
+    text=source==='warning'?'⚠ Farevarsel · se kartet':'⚡ Lyn og torden · se kartet';tone='urgent';
+  }
+  banner.hidden=!text;
+  if(text&&banner.textContent!==text)banner.textContent=text;
+  banner.classList.remove('close');
+  banner.dataset.tone=tone;
 }
 // Lightweight local diagnostics; no extra ADS-B API requests.
 function recordAdsbDiagnostics(rawAircraft, sourceName){
@@ -4875,6 +4886,7 @@ function select(p,lookupRoute=true){
   if(lookupRoute){
     // An explicit aircraft click should replace, not coexist with, vessel details.
     manualAircraftKey=planeKey(p);
+    holdManualMapControl();manualBannerTarget={source:'aircraft',id:manualAircraftKey};
     selectedVesselTypeKey='';
     manualVesselSelectionUntil=Date.now()+SMART_MAP_MANUAL_MS;
     syncVesselSelectionMarkers();
@@ -5285,6 +5297,7 @@ function showTrafficObject(kind,key){
   marker.openPopup();
  }else{
   manualAircraftKey=planeKey(object);
+  manualBannerTarget={source:'aircraft',id:manualAircraftKey};
   selectedVesselTypeKey='';
   manualVesselSelectionUntil=Date.now()+SMART_MAP_MANUAL_MS;
   syncVesselSelectionMarkers();
