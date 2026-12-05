@@ -1721,7 +1721,7 @@ export default {
 
     // Read-only RSS pilot. No article bodies or map geocoding.
     if(request.method==='GET'&&url.pathname==='/local-news'){
-      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/local-news?schema=1');
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/local-news?schema=2');
       const cached=await caches.default.match(key);if(cached)return cached;
       const sources=[
         {name:'NRK Møre og Romsdal',url:'https://www.nrk.no/mr/toppsaker.rss',local:false,hosts:['nrk.no']},
@@ -1745,7 +1745,7 @@ export default {
           const xml=await res.text();
           if(xml.length>2000000||!/<(?:rss|feed|rdf:RDF)\b/i.test(xml))throw Error('not_supported_feed');
           const items=[...xml.matchAll(/<(?:item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/(?:item|entry)>/gi)].slice(0,100);
-          status.received=items.length;
+          status.received=items.length;status.with_description=0;status.excluded_outside=0;status.unverified=0;
           const articles=[];
           for(const [,item] of items){
             const title=field(item,'title'),date=field(item,'pubDate')||field(item,'published')||field(item,'updated')||field(item,'dc:date');
@@ -1754,11 +1754,17 @@ export default {
             if(url.protocol!=='https:'||!source.hosts.some(h=>url.hostname===h||url.hostname.endsWith('.'+h)))continue;
             const ts=Date.parse(date);
             if(!title||!Number.isFinite(ts)||ts>now+300000||now-ts>48*3600000)continue;
-            // Regional feeds require explicit local wording; local publisher is only a candidate.
-            const explicit=/\b(?:Kristiansund|Frei|Nordlandet|Innlandet|Kirkelandet|Goma|Kvernberget|Løkkemyra|Omsund|Nordsundbrua|Krifast)\b/iu.test(title);
-            if(!explicit&&!source.local)continue;
+            const description=field(item,'description')||field(item,'summary');
+            if(description)status.with_description++;
+            const local=/\b(?:Kristiansund|Frei|Nordlandet|Innlandet|Kirkelandet|Goma|Kvernberget|Løkkemyra|Omsund(?:brua)?|Nordsundbrua|Krifast|Rokilde|Dale|Rensvik|Bjerkelund|Storbakken|Bolga|Freiøya|Nordmørsveien|Gomalandet|Kongens plass|Kaibakken|Vågekaia|Fosnagata|Hollendergata|Atlanten|Karihola|Skorpa|Viadukta|Brunsvika|Dunkarsundet|Sundbåten|Kvalvik fort)\b/iu;
+            const outside=/\b(?:Tingvoll(?:ost)?|Molde|Ålesund|Trondheim|Pstereo|Hjelset|Sunndalsøra|Surnadal|Aure|Smøla|Batnfjordsøra|Elnesvågen|Averøy|Bruhagen|Kårvåg|Oslo|Bergen)\b/iu;
+            const titleLocal=local.test(title),descLocal=local.test(description),titleOutside=outside.test(title);
+            const category=/(?:brann|røykutvikling|eksplosjon)/iu.test(title)?'brann':/(?:ulykke|kollisjon|påkjørsel|redningsaksjon)/iu.test(title)?'ulykke':/(?:veiarbeid|veg(?:en)? stengt|vei(?:en)? stengt|trafikk|kø|omkjøring|innstilt|forsinket)/iu.test(title)?'trafikk':/(?:julemarked|konsert|festival|arrangement|åpning)/iu.test(title)?'arrangement':/(?:kommune|bystyre|vannavsteng|kokevarsel|strømbrudd)/iu.test(title)?'kommunalt':'øvrig';
+            if(titleOutside){status.excluded_outside++;continue;}
+            if(!titleLocal&&!descLocal){status.unverified++;continue;}
+            const relevance=titleLocal?'local_title_candidate':'local_description_candidate';
             url.hash='';for(const p of [...url.searchParams.keys()])if(/^utm_/i.test(p))url.searchParams.delete(p);
-            articles.push({title:title.slice(0,240),url:url.href,source:source.name,published_at:new Date(ts).toISOString(),relevance:explicit?'explicit_local_title':'local_publisher_unverified'});
+            articles.push({title:title.slice(0,240),url:url.href,source:source.name,published_at:new Date(ts).toISOString(),relevance,category,location_verified:false});
           }
           status.ok=true;status.relevant=articles.length;
           return {status,articles};
