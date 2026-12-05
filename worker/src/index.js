@@ -1666,6 +1666,39 @@ export default {
       }catch(_){return new Response(JSON.stringify({ok:false,error:'public_source_unavailable'}),{status:503,headers:{...corsHeaders(),'Cache-Control':'no-store'}});}
     }
 
+    // Experimental FRAM position feed. No map consumers yet.
+    if(request.method==='GET'&&url.pathname==='/buses'){
+      const cacheKey=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/buses?schema=1');
+      const cached=await caches.default.match(cacheKey);if(cached)return cached;
+      const headers={...corsHeaders(),'Cache-Control':'public, max-age=20, s-maxage=20'};
+      const checked_at=new Date().toISOString();
+      const query='{ vehicles(codespaceId:"MOR") { lastUpdated location { latitude longitude } } }';
+      try{
+        const response=await fetch('https://api.entur.io/realtime/v2/vehicles/graphql',{
+          method:'POST',headers:{'ET-Client-Name':'vidarskoglund-trafikkradar','Content-Type':'application/json'},body:JSON.stringify({query}),signal:AbortSignal.timeout(10000)
+        });
+        if(!response.ok)throw Error('entur_http_'+response.status);
+        const data=await response.json();
+        if(data.errors?.length||!Array.isArray(data.data?.vehicles))throw Error('entur_graphql_response_invalid');
+        // Initial geographic rectangle, not a municipal boundary. Includes Kristiansund and Frei.
+        const bounds={south:62.98,north:63.20,west:7.60,east:8.05};
+        const rows=data.data.vehicles;
+        const positions=rows.flatMap(v=>{
+          const lat=v?.location?.latitude,lon=v?.location?.longitude,updated=v?.lastUpdated;
+          if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<bounds.south||lat>bounds.north||lon<bounds.west||lon>bounds.east)return [];
+          const ms=Date.parse(updated),age=Number.isFinite(ms)?Math.round((Date.parse(checked_at)-ms)/1000):null;
+          return [{lat,lon,last_updated:updated??null,age_seconds:age,fresh:age!==null&&age>=-30&&age<=120}];
+        });
+        const out=new Response(JSON.stringify({ok:true,experimental:true,source:'Entur Vehicle Positions',codespace:'MOR',checked_at,bounds,region_count:rows.length,local_count:positions.length,fresh_count:positions.filter(v=>v.fresh).length,positions,vehicle_type_verified:false,route_fields_verified:false}),{headers});
+        try{await caches.default.put(cacheKey,out.clone());}catch(_){}
+        return out;
+      }catch(error){
+        const out=new Response(JSON.stringify({ok:false,experimental:true,source:'Entur Vehicle Positions',codespace:'MOR',checked_at,error:String(error?.message||'entur_unavailable').slice(0,160)}),{status:503,headers});
+        try{await caches.default.put(cacheKey,out.clone());}catch(_){}
+        return out;
+      }
+    }
+
     if(url.pathname==='/water-notices'){
       const origin='https://www.kristiansund.kommune.no';
       const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=5');
