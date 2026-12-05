@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lokalhistoriewiki – katalogtest</title><style>
+body{font:16px system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#e7edf3;background:#16222e}h1{font-size:1.5rem}button{font:inherit;padding:.7rem 1rem;margin:.25rem;border:1px solid #8497aa;border-radius:7px;background:#243a4d;color:white}button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1823;padding:1rem;border-radius:8px}a{color:#9ad3ff}
+</style></head><body><h1>Lokalhistoriewiki – katalogtest</h1><p>Lesebasert kontroll av den offentlige bildekategorien via Cloudflare. Ingen kartpunkter eller kildefiler endres. Testen laster kun metadata, ikke originalbilder.</p><button id="sample">Test første side</button><button id="all">Gjennomgå hele katalogen</button><button id="stop" disabled>Stopp</button><button id="copy">Kopier rapport</button><p id="status" role="status" aria-live="polite">Klar.</p><pre id="out"></pre><p><a href="./">Tilbake til Kristiansund Live</a></p><script>
+'use strict';
+const base='https://flyradar-ksu.vidar-skoglund.workers.dev';
+const out=document.getElementById('out'),status=document.getElementById('status'),sample=document.getElementById('sample'),all=document.getElementById('all'),stop=document.getElementById('stop');
+let running=false,controller=null;
+async function run(full){
+ if(running)return;
+ running=true;sample.disabled=all.disabled=true;stop.disabled=false;
+ controller=new AbortController();const signal=controller.signal;
+ const items=new Map(),cursors=new Set();let cursor=null,complete=false,page=0,error=null,diagnostic=null;
+ function report(){
+ const counts={description:0,artist:0,date:0,license:0,article_linked:0,gps_pair:0,image_url:0};
+ for(const i of items.values()){const m=i.metadata||{};if(m.description_html)counts.description++;if(m.artist_html)counts.artist++;if(m.date)counts.date++;if(m.license)counts.license++;if(i.articles?.length)counts.article_linked++;if(m.gps_latitude&&m.gps_longitude)counts.gps_pair++;if(i.image_url)counts.image_url++;}
+ out.textContent=JSON.stringify({checked_at:new Date().toISOString(),mode:full?'all':'sample',complete,pages:page,unique_files:items.size,counts,diagnostic,error,sample:[...items.values()].slice(0,5).map(i=>({title:i.title,date:i.metadata?.date||null,license:i.metadata?.license||null,gps_present:!!(i.metadata?.gps_latitude&&i.metadata?.gps_longitude),articles:i.articles?.map(a=>a.title)||[]})),note:'GPS count covers catalog extmetadata only; original EXIF not yet verified.'},null,2);
+ }
+ async function get(path){const r=await fetch(base+path,{signal:AbortSignal.any([signal,AbortSignal.timeout(35000)]),cache:'no-store'});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{throw Error('HTTP '+r.status+' – ikke JSON');}return {http:r.status,data:d};}
+ try{
+ status.textContent='Kontrollerer API-tilgang …';
+ const check=await get('/historical-wiki-check');diagnostic={http:check.http,ok:check.data.ok,results:check.data.results?.map(r=>({name:r.name,http_status:r.http_status,error:r.error,message:r.message}))};
+ report();
+ do{
+ status.textContent='Henter side '+(page+1)+' …';
+ const response=await get('/historical-wiki-catalog'+(cursor?'?'+new URLSearchParams({cursor}):''));
+ if(response.http!==200||!response.data.ok)throw Error('HTTP '+response.http+' – '+(response.data.error||'ukjent katalogfeil'));
+ if(!Array.isArray(response.data.items))throw Error('Ugyldig katalogrespons');
+ for(const i of response.data.items)if(i.pageid)items.set(i.pageid,i);
+ page++;cursor=response.data.next_cursor||null;complete=!cursor;
+ if(cursor&&cursors.has(cursor))throw Error('Gjentatt sidepeker');
+ if(cursor)cursors.add(cursor);
+ report();
+ if(!full||complete)break;
+ await new Promise(r=>setTimeout(r,1200));
+ if(signal.aborted)throw Error('Stoppet av bruker');
+ }while(page<100);
+ if(full&&!complete)error='Ikke fullført: maksimalt 100 sider i denne testen';
+ status.textContent=complete?'Katalogen gjennomgått.':'Test avsluttet; '+items.size+' unike filer hentet.';
+ }catch(e){error=signal.aborted?'Stoppet av bruker':String(e.message||e);status.textContent='Test stoppet: '+error;}
+ finally{report();running=false;sample.disabled=all.disabled=false;stop.disabled=true;controller=null;}
+}
+sample.onclick=()=>run(false);all.onclick=()=>run(true);stop.onclick=()=>controller?.abort();
+document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(out.textContent);status.textContent='Rapport kopiert.';}catch{status.textContent='Kopier rapporten manuelt fra tekstfeltet.';}};
+</script></body></html>
