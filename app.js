@@ -2261,7 +2261,8 @@ function ensureImmersiveTargetVisible(){
  const vertical=window.matchMedia('(orientation: landscape)').matches;
  const margin=40;
  let left=margin,top=margin,right=rect.width-margin,bottom=rect.height-margin;
- if(vertical){
+ if(cover.width<=0||cover.height<=0){/* No overlay to reserve. */}
+ else if(vertical){
   // A narrow right-side strip is reserved for the collapsed/expanded panel.
   right=Math.min(right,cover.left-rect.left-margin);
  }else{
@@ -2275,7 +2276,7 @@ function ensureImmersiveTargetVisible(){
  const dx=point.x-destX,dy=point.y-destY;
  if(Math.abs(dx)<3&&Math.abs(dy)<3)return;
  const city=map.latLngToContainerPoint(kristiansundPoint());
-  if(Date.now()>=manualMapUntil&&(city.x-dx<left||city.x-dx>right||city.y-dy<top||city.y-dy>bottom))return;
+  if(city.x-dx<left||city.x-dx>right||city.y-dy<top||city.y-dy>bottom)return;
   map.panBy([dx,dy],{animate:false});
 }
 function queueImmersiveTargetVisibility(){
@@ -3677,7 +3678,7 @@ function vesselTypeCard(v){
  const mapAttrs=typeof window!=='undefined'?window.KsuTrafficObjectMap?.attrs('vessel',vesselKey(v))||'':'';
  const fieldHtml=fields.map(([name,value])=>'<span data-vessel-field="'+escapeVesselText(name)+'"'+(value==null||value===''?' hidden':'')+'>'+escapeVesselText(name)+': '+escapeVesselText(value??'–')+'</span>').join('');
  return '<section class="vessel-detail'+(stationary?' vessel-detail-stationary':'')+'" aria-label="Valgt skip">'+
- '<div class="vessel-detail-head"'+mapAttrs+'><strong id="vessel-detail-name">'+escapeVesselText(title)+'</strong><span>'+escapeVesselText(category)+'</span><span class="traffic-map-hint"'+(mapAttrs?'':' hidden')+'>Kart</span></div>'+
+ '<div class="vessel-detail-head"'+mapAttrs+'><strong id="vessel-detail-name">'+escapeVesselText(title)+'</strong><span>'+escapeVesselText(category)+'</span><span class="traffic-map-hint"'+(mapAttrs?'':' hidden')+'>⌖ Vis på kart</span></div>'+
  (stationary?
    '<small id="vessel-motion-note">Ligger stille i havneområdet</small>'+
    compactStayMarkup(v)+
@@ -4171,7 +4172,7 @@ function renderAvinor(){
           <b>${heli?'🚁 ':''}${safeTrafficText(f.flight_id||'Ukjent')}</b>
           <span class="schedule-route">${safeTrafficText(route)}</span>
           ${opStatus?`<span class="schedule-status ${statusClass}">${opStatus}</span>`:''}
-          ${mapAttrs?'<span class="traffic-map-hint">Kart</span>':''}
+          ${mapAttrs?'<span class="traffic-map-hint">⌖ Vis på kart</span>':''}
         </div>
         ${extra?`<div class="schedule-live-detail">${extra}</div>`:''}
       </div>
@@ -5055,7 +5056,7 @@ function render(autoFit=false){
           <div class="operator">${escapeVesselText(shown.operator||aircraftAirlineIcon(shown)?.name||service||shown.desc||'')}</div>
           ${specialFlightCategory(shown)?`<div class="special-flight-tag" data-special-role="${specialFlightCategory(shown).id}">${specialFlightCategory(shown).label}</div>`:''}
         </div>
-        <div><div class="dist">${shown.signalLost?'Siste kjente avstand · ':''}${liveDistanceText(shown)}</div>${mapAttrs?'<span class="traffic-map-hint">Kart</span>':''}</div>
+        <div><div class="dist">${shown.signalLost?'Siste kjente avstand · ':''}${liveDistanceText(shown)}</div>${mapAttrs?'<span class="traffic-map-hint">⌖ Vis på kart</span>':''}</div>
       </div>
       ${ksuInfo?`<div class="ksu-flight"><b>${shown.ksuFlight?._inferredKsuMatch?'Mulig KSU-avgang':ksuInfo.direction}</b><span>${uncertainKsuRoute?'Rute ikke bekreftet':ksuInfo.route} · planlagt ${ksuInfo.time}${ksuInfo.status?' · '+ksuInfo.status:''}${shown.ksuFlight?._inferredKsuMatch?' · sannsynlig kobling, ikke bekreftet':''}</span></div>`:''}
       ${routeBlock}
@@ -5290,8 +5291,7 @@ function showTrafficObject(kind,key){
  map.closePopup();
  map.getContainer().scrollIntoView?.({block:'start',behavior:'auto'});
  map.invalidateSize({pan:false});
- const zoom=layerKey==='aircraft'?Math.max(10,Math.min(11,map.getZoom())):Math.max(12,Math.min(14,map.getZoom()));
- map.setView(marker.getLatLng(),zoom,{animate:false});
+
  if(layerKey==='vessels'){
   marker.fire('click');
   marker.openPopup();
@@ -5305,7 +5305,23 @@ function showTrafficObject(kind,key){
   render(false);
  }
  updateMapFocusStatus();
+ frameTrafficWithCity(marker,layerKey);
  return true;
+}
+function frameTrafficWithCity(marker,layerKey){
+ const point=marker.getLatLng(),city=kristiansundPoint();
+ const rect=map.getContainer().getBoundingClientRect();
+ let right=40,bottom=40;
+ if(document.body.classList.contains('radar-immersive')){
+  const panel=document.querySelector('.nearest-panel');
+  const cover=panel?.getBoundingClientRect();
+  if(cover&&cover.width>0&&cover.height>0){
+   if(window.matchMedia('(orientation: landscape)').matches)right+=Math.max(0,rect.right-cover.left);
+   else bottom+=Math.max(0,rect.bottom-cover.top);
+  }
+ }
+ const options={paddingTopLeft:[40,50],paddingBottomRight:[Math.min(right,Math.max(40,rect.width-140)),Math.min(bottom,Math.max(40,rect.height-140))],maxZoom:layerKey==='aircraft'?11:14,animate:true,duration:0.65};
+ map.flyToBounds(L.latLngBounds([city,point]),options);
 }
 function trafficObjectAttrs(kind,key){
  return trafficObjectTarget(kind,key)?' role="button" tabindex="0" data-live-map-kind="'+kind+'" data-live-map-key="'+encodeURIComponent(key)+'" aria-label="Vis objekt på kartet"':'';
