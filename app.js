@@ -4647,7 +4647,8 @@ function withinKsuAlertArea(p){return !p.signalLost&&ksuDistanceNm(p)<=25}
 function renderProximityAlert(list){
   const banner=$('proximity-alert');if(!banner)return;
   const now=Date.now();
-  let source='',id='',text='',tone='';
+  let source='',id='',text='',tone='',details=[],route='';
+  const metric=(v,unit)=>v!=null&&v!==''&&Number.isFinite(Number(v))?Math.round(Number(v)).toLocaleString('nb-NO')+' '+unit:'';
   if(now<manualMapUntil){
     source=manualBannerTarget?.source||'';id=manualBannerTarget?.id||'';
   }else if(now<policeFocusUntil&&mapTrafficLayerEnabled('police')){
@@ -4665,11 +4666,19 @@ function renderProximityAlert(list){
       const d=ksuDistanceNm(p),name=p.flight||p.reg||p.hex||'Fly';
       text=(isHelicopter(p)?'🚁 ':'✈ ')+name+' · '+ksuOperationalStatus(p)+(Number.isFinite(d)?' · '+d.toFixed(1).replace('.',',')+' NM':'');
       tone=d<=10?'urgent':'aircraft';
+      details=[p.type,metric(p.alt,'ft'),metric(p.gs,'knop')].filter(Boolean);
+      const info=ksuFlightInfo(p),pair=routeAirportPair(p);
+      route=info?.route&&!info.route.includes('–')?info.route:pair?pair.map(a=>a.iata||a.icao||a.code||a.name).filter(Boolean).join(' → '):'';
+      if(info?.time&&info.time!=='–')route+=(route?' · ':'')+'Planlagt '+info.time;
     }
   }else if(source==='vessel'){
     const v=vessels.find(v=>vesselKey(v)===id);
     if(v&&mapTrafficLayerEnabled('vessels')){
       text='⚓ '+(v.name||'MMSI '+v.mmsi)+(v.speed!=null&&v.speed!==''&&Number.isFinite(Number(v.speed))?' · '+Number(v.speed).toFixed(1).replace('.',',')+' knop':'');tone='vessel';
+      const stay=sharedHarbourStay(v);
+      details=[globalThis.KsuLocalVessels?.identify(v)?.label||vesselKind(v),compactHarbourVessel(v)?(stay?'Opphold '+sharedHarbourStayLabel(stay):'Ligger stille'):metric(v.course,'°')].filter(Boolean);
+      if(v.lat!=null&&v.lon!=null&&Number.isFinite(Number(v.lat))&&Number.isFinite(Number(v.lon)))details.push((dist(mapAreas.city.lat,mapAreas.city.lon,Number(v.lat),Number(v.lon))/1.852).toFixed(1).replace('.',',')+' NM fra sentrum');
+      route=v.destination?'AIS: '+String(v.destination).slice(0,65):'';
     }
   }else if(source==='water'){
     const row=waterMapRows.find(({n})=>String(n.id)===String(id));
@@ -4684,7 +4693,16 @@ function renderProximityAlert(list){
     text=source==='warning'?'⚠ Farevarsel · se kartet':'⚡ Lyn og torden · se kartet';tone='urgent';
   }
   banner.hidden=!text;
-  if(text&&banner.textContent!==text)banner.textContent=text;
+  const lines=[text,details.join(' · '),route].filter(Boolean);
+  const key=JSON.stringify(lines);
+  if(banner.dataset.contentKey!==key){
+    banner.dataset.contentKey=key;
+    banner.replaceChildren(...lines.map((line,i)=>{
+      const el=document.createElement('div');el.textContent=line;
+      if(i)el.style.cssText='font-weight:500;font-size:0.88em;opacity:.88;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      return el;
+    }));
+  }
   banner.classList.remove('close');
   banner.dataset.tone=tone;
 }
