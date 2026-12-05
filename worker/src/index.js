@@ -1778,6 +1778,57 @@ export default {
       return out;
     }
 
+    // Read-only photo inventory. The fixed category is the only upstream source.
+    // A bounded page avoids long-running requests and unlimited Worker subrequests.
+    if(url.pathname==='/historical-wiki-catalog'){
+      if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
+      const reply=(body,status=200,ttl=3600)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders(),'Cache-Control':'public, max-age='+ttl+', s-maxage='+ttl}});
+      const cursor=url.searchParams.get('cursor')||'';
+      if(cursor.length>500||/[\x00-\x1f\x7f]/.test(cursor))return reply({ok:false,error:'invalid_cursor'},400,0);
+      const cacheUrl=new URL('https://flyradar-ksu.vidar-skoglund.workers.dev/historical-wiki-catalog');
+      cacheUrl.searchParams.set('schema','1');
+      if(cursor)cacheUrl.searchParams.set('cursor',cursor);
+      const cacheKey=new Request(cacheUrl.toString());
+      const cached=await caches.default.match(cacheKey);if(cached)return cached;
+      const category='Kategori:Bilder av Vidar Skoglund';
+      const apiBase='https://lokalhistoriewiki.no/api.php';
+      const api=async params=>{
+        const q=new URLSearchParams({action:'query',format:'json',formatversion:'2',...params});
+        const res=await fetch(apiBase+'?'+q,{headers:{'User-Agent':'KristiansundLive/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/) photo inventory'},signal:AbortSignal.timeout(12000)});
+        if(!res.ok)throw Error('upstream_http_'+res.status);
+        const d=await res.json();if(d.error)throw Error('mediawiki_'+String(d.error.code||'error').slice(0,80));return d;
+      };
+      try{
+        const params={list:'categorymembers',cmtitle:category,cmtype:'file',cmprop:'ids|title',cmlimit:'20'};
+        if(cursor)params.cmcontinue=cursor;
+        const listing=await api(params);
+        const members=listing.query?.categorymembers;
+        if(!Array.isArray(members))throw Error('invalid_category_response');
+        const next=listing.continue?.cmcontinue||null;
+        if(next&&next===cursor)throw Error('repeated_category_cursor');
+        const ids=members.map(m=>m.pageid).filter(id=>Number.isSafeInteger(id)&&id>0);
+        let detail={query:{pages:[]}};
+        if(ids.length)detail=await api({pageids:ids.join('|'),prop:'imageinfo|fileusage',iiprop:'url|size|extmetadata',iilimit:'1',iiurlwidth:'480',fulimit:'500',funamespace:'0'});
+        const pages=new Map((detail.query?.pages||[]).map(p=>[p.pageid,p]));
+        const clean=(v,max=2500)=>typeof v==='string'?v.slice(0,max):null;
+        const items=members.map(m=>{
+          const p=pages.get(m.pageid)||{},info=p.imageinfo?.[0]||{},meta=info.extmetadata||{};
+          const value=(key,max)=>clean(meta[key]?.value,max);
+          return {pageid:m.pageid,title:m.title,file_page:clean(info.descriptionurl,2000)||'https://lokalhistoriewiki.no/wiki/'+encodeURIComponent(String(m.title).replace(/ /g,'_')),
+            image_url:clean(info.url,2000),thumbnail_url:clean(info.thumburl,2000),width:info.width||null,height:info.height||null,
+            metadata:{description_html:value('ImageDescription'),artist_html:value('Artist'),credit_html:value('Credit'),date:value('DateTimeOriginal',200)||value('DateTime',200),license:value('LicenseShortName',200),license_url:value('LicenseUrl',1000),usage_terms:value('UsageTerms',300),gps_latitude:value('GPSLatitude',100),gps_longitude:value('GPSLongitude',100)},
+            articles:(p.fileusage||[]).map(a=>({pageid:a.pageid,title:a.title})),metadata_available:!!p.imageinfo?.length,location_verified:false};
+        });
+        const out=reply({ok:true,category,checked_at:new Date().toISOString(),count:items.length,next_cursor:next,article_usage_complete:!detail.continue,items});
+        try{await caches.default.put(cacheKey,out.clone());}catch(_){}
+        return out;
+      }catch(e){
+        const out=reply({ok:false,category,error:String(e?.message||'upstream_unavailable').slice(0,150)},503,60);
+        try{await caches.default.put(cacheKey,out.clone());}catch(_){}
+        return out;
+      }
+    }
+
     // Fixed, read-only diagnostic. No user-supplied destination or map integration.
     if(url.pathname==='/historical-wiki-check'){
       if(request.method!=='GET')return new Response(null,{status:405,headers:{Allow:'GET'}});
