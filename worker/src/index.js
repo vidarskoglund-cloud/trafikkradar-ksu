@@ -320,6 +320,30 @@ export class TrackStore extends DurableObject {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if(request.method==="POST" && url.pathname==="/water-retention"){
+      const payload=await request.json();
+      const now=Date.now();
+      const notices=await this.ctx.storage.transaction(async txn=>{
+        const state=(await txn.get("water-retention-v1"))||{};
+        const result=[];
+        for(const n of (Array.isArray(payload.notices)?payload.notices:[])){
+          const id=String(n.id||"");
+          if(!/^\d+$/.test(id))continue;
+          const closed=["boil_advisory_lifted_reported","supply_restored_reported"].includes(n.incident_status);
+          const active=n.incident_status==="boil_advisory_reported";
+          const prev=state[id];
+          if(active)state[id]={status:n.incident_status,closedAt:null};
+          else if(closed)state[id]={status:n.incident_status,closedAt:prev?.closedAt||now};
+          const at=state[id]?.closedAt;
+          if(!active&&at&&now-at>=86400000)continue;
+          result.push({...n,...(closed&&at?{closed_observed_at:new Date(at).toISOString()}: {})});
+        }
+        await txn.put("water-retention-v1",state);
+        return result;
+      });
+      return Response.json({notices});
+    }
+
     if(request.method==="POST" && url.pathname==="/vessel-trails-observe"){
       const data=await request.json();
       const items=Array.isArray(data?.vessels)?data.vessels:[];
@@ -1637,7 +1661,7 @@ export default {
 
     if(url.pathname==='/water-notices'){
       const origin='https://www.kristiansund.kommune.no';
-      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=3');
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=4');
       const cached=await caches.default.match(key);if(cached)return cached;
       try{
         const response=await fetch(origin+'/aktuelt/',{headers:{'User-Agent':'KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)'},signal:AbortSignal.timeout(15000)});
@@ -1676,7 +1700,15 @@ export default {
             return {...notice,incident_status,display_title,article_diagnostic:{...info,html_length:raw.length,article_text_length:cleaned.length,cookie_banner_detected:/cookiebot|cookieconsent|cookie-consent|informasjonskapsler/i.test(raw),water_content_detected:evidence.length>0,evidence:evidence.slice(0,6)}};
           }catch(e){return {...notice,article_diagnostic:{error:['TimeoutError','AbortError'].includes(e?.name)?'timeout':'fetch_or_parse_error'}};}
         }));
-        const out=new Response(JSON.stringify({ok:true,notices,checked_at:new Date().toISOString(),source:'Kristiansund kommune',status_verified:false}),{headers:{...corsHeaders(),'Cache-Control':'public, max-age=300, s-maxage=300'}});
+        let visibleNotices=notices,retention_available=false;
+        if(env.TRACK_STORE){
+          try{
+            const stub=env.TRACK_STORE.get(env.TRACK_STORE.idFromName("ksu"));
+            const retention=await stub.fetch("https://track-store/water-retention",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({notices})});
+            if(retention.ok){const data=await retention.json();if(Array.isArray(data.notices)){visibleNotices=data.notices;retention_available=true;}}
+          }catch(_){}
+        }
+        const out=new Response(JSON.stringify({ok:true,notices:visibleNotices,retention_available,checked_at:new Date().toISOString(),source:'Kristiansund kommune',status_verified:false}),{headers:{...corsHeaders(),'Cache-Control':'public, max-age=300, s-maxage=300'}});
         try{await caches.default.put(key,out.clone());}catch(_){}
         return out;
       }catch(_){return new Response(JSON.stringify({ok:false,notices:[],error:'municipal_source_unavailable'}),{status:503,headers:{...corsHeaders(),'Cache-Control':'no-store'}});}
