@@ -1666,6 +1666,24 @@ export default {
       }catch(_){return new Response(JSON.stringify({ok:false,error:'public_source_unavailable'}),{status:503,headers:{...corsHeaders(),'Cache-Control':'no-store'}});}
     }
 
+    // Schema discovery for the experimental vehicle feed. Only schema metadata, no vehicle records.
+    if(request.method==='GET'&&url.pathname==='/buses/schema'){
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/buses/schema?v=1');
+      const cached=await caches.default.match(key);if(cached)return cached;
+      const query='{ __schema { queryType { name } types { kind name fields { name type { kind name ofType { kind name ofType { kind name ofType { kind name } } } } } enumValues { name } } } }';
+      try{
+        const response=await fetch('https://api.entur.io/realtime/v2/vehicles/graphql',{method:'POST',headers:{'ET-Client-Name':'vidarskoglund-trafikkradar','Content-Type':'application/json'},body:JSON.stringify({query}),signal:AbortSignal.timeout(10000)});
+        if(!response.ok)throw Error('entur_http_'+response.status);
+        const data=await response.json();
+        if(data.errors?.length||!Array.isArray(data.data?.__schema?.types))throw Error('schema_unavailable');
+        const typeName=t=>t?.kind==='NON_NULL'?typeName(t.ofType)+'!':t?.kind==='LIST'?'['+typeName(t.ofType)+']':t?.name||'?';
+        const types=data.data.__schema.types.filter(t=>!t.name.startsWith('__')&&(t.fields||t.enumValues)).map(t=>({name:t.name,fields:t.fields?.map(f=>f.name+':'+typeName(f.type)),values:t.enumValues?.map(v=>v.name)}));
+        const out=new Response(JSON.stringify({ok:true,types}),{headers:{...corsHeaders(),'Cache-Control':'public, max-age=86400'}});
+        try{await caches.default.put(key,out.clone());}catch(_){}
+        return out;
+      }catch(error){return new Response(JSON.stringify({ok:false,error:String(error?.message||'schema_unavailable').slice(0,160)}),{status:503,headers:{...corsHeaders(),'Cache-Control':'no-store'}});}
+    }
+
     // Experimental FRAM position feed. No map consumers yet.
     if(request.method==='GET'&&url.pathname==='/buses'){
       const cacheKey=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/buses?schema=1');
