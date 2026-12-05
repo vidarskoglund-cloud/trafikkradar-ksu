@@ -332,10 +332,17 @@ export class TrackStore extends DurableObject {
           const closed=["boil_advisory_lifted_reported","supply_restored_reported"].includes(n.incident_status);
           const active=n.incident_status==="boil_advisory_reported";
           const prev=state[id];
-          if(active)state[id]={status:n.incident_status,closedAt:null};
-          else if(closed)state[id]={status:n.incident_status,closedAt:prev?.closedAt||now};
+          // Stable observation fallback when the municipality provides no reliable timestamp.
+          const fingerprint=JSON.stringify([n.title,n.incident_status,n.display_title,n.article_diagnostic?.evidence||[]]);
+          const observedAt=prev?.fingerprint===fingerprint&&prev?.observedAt?prev.observedAt:now;
+          if(active)state[id]={status:n.incident_status,closedAt:null,fingerprint,observedAt};
+          else if(closed)state[id]={status:n.incident_status,closedAt:prev?.closedAt||now,fingerprint,observedAt};
+          else if(n.incident_status==="unknown"&&n.article_diagnostic?.water_content_detected)state[id]={...prev,fingerprint,observedAt};
           const at=state[id]?.closedAt;
           if(!active&&at&&now-at>=86400000)continue;
+          const sourceAt=Date.parse(n.source_updated_at||"");
+          const age=now-(Number.isFinite(sourceAt)&&sourceAt<=now?sourceAt:observedAt);
+          if(active&&age>=259200000){result.push({...n,incident_status:"boil_advisory_stale",display_title:"Kokeanbefaling – status uavklart",live_visible:false});continue;}
           result.push({...n,...(closed&&at?{closed_observed_at:new Date(at).toISOString()}: {})});
         }
         await txn.put("water-retention-v1",state);
@@ -1661,7 +1668,7 @@ export default {
 
     if(url.pathname==='/water-notices'){
       const origin='https://www.kristiansund.kommune.no';
-      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=4');
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=5');
       const cached=await caches.default.match(key);if(cached)return cached;
       try{
         const response=await fetch(origin+'/aktuelt/',{headers:{'User-Agent':'KristiansundTrafikkradar/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)'},signal:AbortSignal.timeout(15000)});
@@ -1687,6 +1694,8 @@ export default {
             const raw=await article.text();
             const main=raw.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1]||raw.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]||'';
             const cleaned=decode(main.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi,' '));
+            const dates=[...raw.matchAll(/<meta\b[^>]*>/gi)].map(m=>{const attrs=Object.fromEntries([...m[0].matchAll(/([\w:-]+)\s*=\s*["']([^"']*)["']/g)].map(a=>[a[1].toLowerCase(),a[2]]));return attrs;}).filter(a=>/^(article:modified_time|og:updated_time|datemodified)$/i.test(a.property||a.name||a.itemprop||"")).map(a=>Date.parse(a.content||"")).filter(t=>Number.isFinite(t)&&t<=Date.now());
+            const source_updated_at=dates.length?new Date(Math.max(...dates)).toISOString():null;
             const evidence=cleaned.match(/.{0,65}(?:kokevarsel|kok(?:e|es) vann|vannlekkasje|vannet er tilbake|vannet er åpnet|vannforsyningen|lekkasjen er reparert|opphevet).{0,100}/gi)||[];
             // Municipality updates are newest first in the article. Prefer the
             // first explicit boil-water status, and never infer an all-clear.
@@ -1697,7 +1706,7 @@ export default {
             const restored=/vannet er tilbake/i.test(cleaned);
             const incident_status=active?'boil_advisory_reported':lifted?'boil_advisory_lifted_reported':restored?'supply_restored_reported':'unknown';
             const display_title=active&&restored?'Vannet er tilbake – kokeanbefaling gjelder':active?'Kokeanbefaling gjelder':lifted?'Kokevarsel meldt opphevet':restored?'Vannet meldt tilbake':notice.title;
-            return {...notice,incident_status,display_title,article_diagnostic:{...info,html_length:raw.length,article_text_length:cleaned.length,cookie_banner_detected:/cookiebot|cookieconsent|cookie-consent|informasjonskapsler/i.test(raw),water_content_detected:evidence.length>0,evidence:evidence.slice(0,6)}};
+            return {...notice,incident_status,display_title,source_updated_at,article_diagnostic:{...info,html_length:raw.length,article_text_length:cleaned.length,cookie_banner_detected:/cookiebot|cookieconsent|cookie-consent|informasjonskapsler/i.test(raw),water_content_detected:evidence.length>0,evidence:evidence.slice(0,6)}};
           }catch(e){return {...notice,article_diagnostic:{error:['TimeoutError','AbortError'].includes(e?.name)?'timeout':'fetch_or_parse_error'}};}
         }));
         let visibleNotices=notices,retention_available=false;
