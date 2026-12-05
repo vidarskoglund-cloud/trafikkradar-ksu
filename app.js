@@ -445,6 +445,7 @@ map.getPane('policeNoticePane').style.zIndex='595';
 const policeNoticeLayer=L.layerGroup().addTo(map);
 let policeAreaIncidents=[];
 const KNOWN_POLICE_AREAS=[
+ {name:'Nordlandet',lat:63.114,lon:7.758,radius:1500,pattern:/^nordlandet$/i},
  {name:'Kvernberget',lat:63.1118,lon:7.8245,radius:750,pattern:/^(?:kvernberget|flyplassen)$/i},
  {name:'Sørsundbrua',lat:63.106087,lon:7.7249317,radius:450,pattern:/^sørsundbrua$/i},
  {name:'Byskogen',lat:63.107143,lon:7.816355,radius:850,pattern:/^byskogen$/i},
