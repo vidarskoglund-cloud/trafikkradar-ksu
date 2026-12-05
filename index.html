@@ -2496,6 +2496,11 @@ body.personal-overview-active .nearest-panel>.live-schedule-group>.live-schedule
 body.personal-overview-active .nearest-panel>section.personal-section[data-personal-visible="false"],
 body.personal-overview-active main>#mobile-weather,
 body.personal-overview-active main>#mobile-departures{display:none!important}
+/* Fill spare mobile viewport space only when the personal overview is folded. */
+@media(max-width:899px){
+ body.personal-overview-active main>#map{height:var(--personal-map-height,calc(54svh + 47px));max-height:none}
+ body.personal-overview-active.personal-overview-empty main>.nearest-panel{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -2845,6 +2850,45 @@ body.personal-overview-active main>#mobile-departures{display:none!important}
   node.prepend(button);node.classList.add('personal-section');controls.set(id,button);
  }
  function active(){return media.matches&&!document.body.classList.contains('display-on')&&!document.body.classList.contains('radar-immersive')&&!document.fullscreenElement;}
+ const mapElement=document.getElementById('map');
+ const main=panel.closest('main');
+ let resizeFrame=0;
+ function measureMap(){
+  resizeFrame=0;
+  if(!mapElement||!main)return;
+  const enabled=active()&&narrow.matches;
+  const visible=state.filter(row=>row.visible);
+  // Keep advanced road/police information available if explicitly enabled.
+  const advanced=document.body.classList.contains('live-source-details-open');
+  document.body.classList.toggle('personal-overview-empty',enabled&&!visible.length&&!advanced);
+  let height='';
+  if(enabled&&!visible.some(row=>row.open)){
+   const viewport=window.visualViewport?.height||window.innerHeight;
+   const top=mapElement.getBoundingClientRect().top+window.scrollY;
+   const style=getComputedStyle(main),gap=parseFloat(style.rowGap)||0;
+   const following=[...main.children].filter(el=>el!==mapElement&&getComputedStyle(el).display!=='none'&&el.getBoundingClientRect().top>=mapElement.getBoundingClientRect().bottom-1);
+   const reserved=following.reduce((sum,el)=>sum+el.getBoundingClientRect().height+gap,0);
+   height=Math.max(260,Math.floor(viewport-top-reserved-(parseFloat(style.paddingBottom)||0)))+'px';
+  }
+  if(mapElement.style.getPropertyValue('--personal-map-height')!==height){
+   if(height)mapElement.style.setProperty('--personal-map-height',height);
+   else mapElement.style.removeProperty('--personal-map-height');
+  }
+ }
+ function queueMapMeasure(){if(!resizeFrame)resizeFrame=requestAnimationFrame(measureMap);}
+ let lastMapSize='';
+ if(mapElement&&typeof ResizeObserver==='function'){
+  new ResizeObserver(()=>{
+   const size=mapElement.clientWidth+'x'+mapElement.clientHeight;
+   if(size===lastMapSize)return;lastMapSize=size;
+   try{if(typeof map!=='undefined')map.invalidateSize({pan:false,animate:false});}catch(_){}
+  }).observe(mapElement);
+  const observer=new ResizeObserver(queueMapMeasure);
+  observer.observe(panel);
+  const header=document.querySelector('header');if(header)observer.observe(header);
+ }
+ window.addEventListener('resize',queueMapMeasure);
+ window.visualViewport?.addEventListener('resize',queueMapMeasure);
  function apply(){
   const enabled=active();
   document.body.classList.toggle('personal-overview-active',enabled);
@@ -2868,6 +2912,7 @@ body.personal-overview-active main>#mobile-departures{display:none!important}
    if(sea.parentElement!==group)group.append(sea);
    if(weather.parentElement!==panel)panel.append(weather);
   }
+  queueMapMeasure();
  }
  function options(){
   root.replaceChildren();
