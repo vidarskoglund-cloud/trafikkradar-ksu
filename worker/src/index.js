@@ -1719,6 +1719,59 @@ export default {
       }
     }
 
+    // Read-only RSS pilot. No article bodies or map geocoding.
+    if(request.method==='GET'&&url.pathname==='/local-news'){
+      const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/local-news?schema=1');
+      const cached=await caches.default.match(key);if(cached)return cached;
+      const sources=[
+        {name:'NRK Møre og Romsdal',url:'https://www.nrk.no/mr/toppsaker.rss',local:false,hosts:['nrk.no']},
+        {name:'Tidens Krav',url:'https://www.tk.no/service/rss',local:false,hosts:['tk.no']},
+        {name:'KSU 24/7',url:'https://ksu247.no/feed/',local:true,hosts:['ksu247.no']}
+      ];
+      const now=Date.now();
+      const decode=s=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/<[^>]*>/g,' ').replace(/&(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[0-9a-f]+);/gi,m=>{
+        const named={'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&nbsp;':' '};
+        if(named[m.toLowerCase()]!==undefined)return named[m.toLowerCase()];
+        const n=m.startsWith('&#x')?parseInt(m.slice(3,-1),16):parseInt(m.slice(2,-1),10);
+        return Number.isInteger(n)&&n>0&&n<=0x10ffff?String.fromCodePoint(n):' ';
+      }).replace(/\s+/g,' ').trim();
+      const field=(s,name)=>decode(s.match(new RegExp('<'+name+'(?:\\s[^>]*)?>([\\s\\S]*?)</'+name+'>','i'))?.[1]||'');
+      const results=await Promise.all(sources.map(async source=>{
+        const status={name:source.name,feed:source.url,ok:false,received:0,relevant:0};
+        try{
+          const res=await fetch(source.url,{headers:{'User-Agent':'KristiansundLive/1.0 (+https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)','Accept':'application/rss+xml, application/atom+xml, application/xml, text/xml'},signal:AbortSignal.timeout(10000)});
+          status.http_status=res.status;
+          if(!res.ok)throw Error('http_'+res.status);
+          const xml=await res.text();
+          if(xml.length>2000000||!/<(?:rss|feed|rdf:RDF)\b/i.test(xml))throw Error('not_supported_feed');
+          const items=[...xml.matchAll(/<(?:item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/(?:item|entry)>/gi)].slice(0,100);
+          status.received=items.length;
+          const articles=[];
+          for(const [,item] of items){
+            const title=field(item,'title'),date=field(item,'pubDate')||field(item,'published')||field(item,'updated')||field(item,'dc:date');
+            let link=field(item,'link')||decode(item.match(/<link\b[^>]*href=["']([^"']+)["']/i)?.[1]||'');
+            let url;try{url=new URL(link,source.url);}catch(_){continue;}
+            if(url.protocol!=='https:'||!source.hosts.some(h=>url.hostname===h||url.hostname.endsWith('.'+h)))continue;
+            const ts=Date.parse(date);
+            if(!title||!Number.isFinite(ts)||ts>now+300000||now-ts>48*3600000)continue;
+            // Regional feeds require explicit local wording; local publisher is only a candidate.
+            const explicit=/\b(?:Kristiansund|Frei|Nordlandet|Innlandet|Kirkelandet|Goma|Kvernberget|Løkkemyra|Omsund|Nordsundbrua|Krifast)\b/iu.test(title);
+            if(!explicit&&!source.local)continue;
+            url.hash='';for(const p of [...url.searchParams.keys()])if(/^utm_/i.test(p))url.searchParams.delete(p);
+            articles.push({title:title.slice(0,240),url:url.href,source:source.name,published_at:new Date(ts).toISOString(),relevance:explicit?'explicit_local_title':'local_publisher_unverified'});
+          }
+          status.ok=true;status.relevant=articles.length;
+          return {status,articles};
+        }catch(e){status.error=String(e?.message||'feed_unavailable').slice(0,100);return {status,articles:[]};}
+      }));
+      const seen=new Set();
+      const articles=results.flatMap(r=>r.articles).sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at)).filter(a=>{const k=a.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,30);
+      const ok=results.some(r=>r.status.ok);
+      const out=new Response(JSON.stringify({ok,experimental:true,checked_at:new Date(now).toISOString(),window_hours:48,sources:results.map(r=>r.status),articles}),{status:ok?200:503,headers:{...corsHeaders(),'Cache-Control':'public, max-age=300, s-maxage=300'}});
+      try{await caches.default.put(key,out.clone());}catch(_){}
+      return out;
+    }
+
     if(url.pathname==='/water-notices'){
       const origin='https://www.kristiansund.kommune.no';
       const key=new Request('https://flyradar-ksu.vidar-skoglund.workers.dev/water-notices?schema=5');
