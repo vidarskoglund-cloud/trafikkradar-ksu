@@ -2462,6 +2462,8 @@ body.display-on .pwa-install-banner,body.radar-immersive .pwa-install-banner{dis
 #proximity-alert[data-tone="urgent"]{background:#45300bf5;border-color:#ffd166;color:#fff0c6}
 /* Focus is shown in the map banner; retain technical status DOM for existing updates. */
 header .live-header-actions #status{display:none!important}
+/* Keep source health in settings without moving the map during initial loading. */
+header .source-warning-wrap{display:none!important}
 </style>
 </head>
 <body>
