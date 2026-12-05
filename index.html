@@ -2987,6 +2987,7 @@ body.radar-immersive #bus-traffic-section,body.display-on #bus-traffic-section{d
  if(!checkbox||!list||!status||typeof map==='undefined'||typeof L==='undefined')return;
  const layer=L.layerGroup(),markers=new Map(),key='ksu-bus-layer-v1';
  let data=[],busy=false,lastSuccess=0,error=false,animation=0;
+ const diagnostics={successfulReads:0,lastReadAt:null,changedPositions:0,newTimestamps:0,latestChanges:[]};
  try{checkbox.checked=localStorage.getItem(key)!=='false';}catch(_){}
  function toggle(){if(checkbox.checked){if(!map.hasLayer(layer))layer.addTo(map);}else if(map.hasLayer(layer))map.removeLayer(layer);}
  checkbox.addEventListener('change',()=>{try{localStorage.setItem(key,String(checkbox.checked));}catch(_){}toggle();});
@@ -3036,12 +3037,22 @@ body.radar-immersive #bus-traffic-section,body.display-on #bus-traffic-section{d
   for(const [id,row] of markers)if(!keep.has(id)){layer.removeLayer(row.marker);markers.delete(id);}
   for(const v of rows){
    let row=markers.get(v.vehicle_id);
-   if(!row){const marker=L.marker([v.lat,v.lon],{icon:icon(v),title:'FRAM '+(v.route||'Buss'),zIndexOffset:80}).addTo(layer);marker.bindPopup(()=>popup(markers.get(v.vehicle_id)?.v||v));row={marker,v,motion:null};markers.set(v.vehicle_id,row);}
+   if(!row){const marker=L.marker([v.lat,v.lon],{icon:icon(v),title:'FRAM '+(v.route||'Buss'),zIndexOffset:80}).addTo(layer);marker.bindPopup(()=>popup(markers.get(v.vehicle_id)?.v||v));row={marker,v,motion:null,lastMovement:null};markers.set(v.vehicle_id,row);}
    else if(v.time>row.v.time){
     const from=row.marker.getLatLng(),distance=map.distance(from,[v.lat,v.lon]);
+    const measured=map.distance([row.v.lat,row.v.lon],[v.lat,v.lon]),elapsed=(v.time-row.v.time)/1000;
+    const speed=elapsed>0?measured/elapsed*3.6:null;
+    diagnostics.newTimestamps++;
+    if(measured>=5){
+     diagnostics.changedPositions++;
+     row.lastMovement={meters:Math.round(measured),seconds:elapsed,estimatedKmh:speed!==null&&elapsed<=60&&speed<=130?Math.round(speed):null,at:v.time};
+     diagnostics.latestChanges.push({route:v.route,...row.lastMovement});
+     if(diagnostics.latestChanges.length>20)diagnostics.latestChanges.shift();
+    }
     row.motion=null;
-    if(distance>0&&distance<1500){row.motion={from,to:[v.lat,v.lon],start:performance.now(),duration:1500};if(!animation)animation=requestAnimationFrame(animate);}
-    else row.marker.setLatLng([v.lat,v.lon]);
+    if(measured>=5&&distance<1500&&elapsed<=60&&speed!==null&&speed<=130&&v.at_stop!==true){
+     row.motion={from,to:[v.lat,v.lon],start:performance.now(),duration:Math.min(8500,Math.max(1200,elapsed*700))};if(!animation)animation=requestAnimationFrame(animate);
+    }else row.marker.setLatLng([v.lat,v.lon]);
     if(v.route!==row.v.route)row.marker.setIcon(icon(v));row.v=v;
    }
   }
@@ -3050,17 +3061,19 @@ body.radar-immersive #bus-traffic-section,body.display-on #bus-traffic-section{d
   for(const v of rows){
    const line=document.createElement('div'),info=document.createElement('div'),route=document.createElement('span'),dest=document.createElement('strong'),detail=document.createElement('small'),button=document.createElement('button');
    line.className='bus-live-row';route.className='bus-live-route';route.textContent=v.route||'Buss';dest.textContent=v.destination||'Ukjent destinasjon';
-   detail.textContent=(v.line_name||'FRAM')+' · GPS '+Math.max(0,Math.round((Date.now()-v.time)/1000))+' sek';
+   const movement=markers.get(v.vehicle_id)?.lastMovement;
+   detail.textContent=(v.line_name||'FRAM')+' · GPS '+Math.max(0,Math.round((Date.now()-v.time)/1000))+' sek'+(movement&&Date.now()-movement.at<=60000?' · GPS-flytting '+movement.meters+' m':'');
    info.append(route,dest,detail);button.type='button';button.textContent='Vis på kart';button.addEventListener('click',()=>frame(v));line.append(info,button);list.append(line);
   }
  }
  async function refresh(){
   if(busy)return;busy=true;
-  try{const response=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/buses',{signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('Entur');const value=await response.json();if(!value.ok||!Array.isArray(value.positions))throw Error('Entur');data=value.positions;lastSuccess=Date.now();error=false;}
+  try{const response=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/buses',{signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('Entur');const value=await response.json();if(!value.ok||!Array.isArray(value.positions))throw Error('Entur');data=value.positions;lastSuccess=Date.now();diagnostics.successfulReads++;diagnostics.lastReadAt=new Date(lastSuccess).toISOString();error=false;}
   catch(_){error=true;}
   finally{busy=false;render();}
  }
- refresh();setInterval(refresh,20000);setInterval(()=>{if(data.length)render();},10000);
+ window.KsuBusDiagnostics=()=>({...diagnostics,latestChanges:diagnostics.latestChanges.map(x=>({...x})),visibleBuses:markers.size,sourceError:error});
+ refresh();setInterval(refresh,10000);setInterval(()=>{if(data.length)render();},10000);
 })();
 </script>
 <script src="pwa-install.js?v=2"></script>
