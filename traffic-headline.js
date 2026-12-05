@@ -38,7 +38,7 @@ async function refreshWaterNotices(){
   if(!r.ok)throw Error('HTTP '+r.status);
   const data=await r.json();
   if(!data.ok||!Array.isArray(data.notices))throw Error('Invalid feed');
-  waterNotices=data.notices.filter(n=>typeof n.title==='string'&&typeof n.url==='string'&&n.url.startsWith('https://www.kristiansund.kommune.no/aktuelt/')).slice(0,2);
+  waterNotices=data.notices.filter(n=>n.live_visible!==false&&typeof n.title==='string'&&typeof n.url==='string'&&n.url.startsWith('https://www.kristiansund.kommune.no/aktuelt/')).slice(0,2);
   waterCheckedAt=Date.now();
  }catch(_){waterNotices=[];waterCheckedAt=0;}
 }
