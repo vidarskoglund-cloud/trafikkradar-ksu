@@ -2464,6 +2464,26 @@ body.display-on .pwa-install-banner,body.radar-immersive .pwa-install-banner{dis
 header .live-header-actions #status{display:none!important}
 /* Keep source health in settings without moving the map during initial loading. */
 header .source-warning-wrap{display:none!important}
+
+/* Personal overview: ordinary browser and installed app, not immersive display. */
+#personal-overview-settings{margin:14px 0;padding:10px;border:1px solid #34536b;border-radius:9px}
+#personal-overview-settings legend{font-weight:700;font-size:14px}
+.personal-overview-row{display:flex;align-items:center;gap:8px;padding:4px 0}
+.personal-overview-row label{display:flex;align-items:center;gap:8px;flex:1;min-height:44px}
+.personal-overview-row button{min-width:44px;min-height:44px;padding:0}
+.personal-section-toggle{display:none}
+body.personal-overview-active .personal-section-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;background:none;border:0;padding:5px 0;min-height:44px;font-size:14px;color:#e3eff8}
+.personal-section-toggle:after{content:"⌄";font-size:19px;color:#a9c2d5}
+.personal-section-toggle[aria-expanded="true"]:after{content:"⌃"}
+body.personal-overview-active .personal-section[data-personal-visible="false"]{display:none!important}
+body.personal-overview-active .personal-section[data-personal-open="false"]>:not(.personal-section-toggle){display:none!important}
+body.personal-overview-active .personal-section>.traffic-section-heading,
+body.personal-overview-active .personal-section>.local-events-heading>h2{display:none!important}
+body.personal-overview-active .nearest-panel>.personal-section{order:var(--personal-order)!important;flex-shrink:0;min-width:0;margin:0!important;padding:6px 9px!important;border:1px solid #29445b;border-radius:9px;background:#102132;max-height:none;overflow:visible}
+body.personal-overview-active .nearest-panel>.live-schedule-group{display:contents!important}
+body.personal-overview-active .nearest-panel>.personal-section[data-personal-open="false"]{padding-block:0!important}
+body.personal-overview-active .nearest-panel>.personal-section .local-events-heading{justify-content:flex-end}
+@media(max-width:899px){body.personal-overview-active main>.nearest-panel{order:2!important}}
 </style>
 </head>
 <body>
@@ -2519,7 +2539,7 @@ header .source-warning-wrap{display:none!important}
 <button id="notify" type="button" aria-pressed="false" aria-describedby="notification-note" class="settings-toggle">Varsling: av</button>
 <button id="proximity-sound" aria-pressed="true" class="settings-toggle">Nærhetslyd: på</button>
 <small id="notification-note" role="status" style="grid-column:1/-1;color:var(--m)">Nettleservarsler kan slås av og på her.</small>
-</div><fieldset id="push-category-panel" class="push-category-panel"><legend>Pushvarsler fra serveren</legend><label><input type="checkbox" id="push-aircraft50"> Fly og helikopter innen 50 NM</label><label><input type="checkbox" id="push-aircraft25"> Fly og helikopter innen 25 NM</label><label><input type="checkbox" id="push-police"> Nye politimeldinger i Kristiansund</label><label><input type="checkbox" id="push-water"> Vann og avløp – nye kommunale meldinger</label><label><input type="checkbox" id="push-roads"> Meldte veistengninger</label><label><input type="checkbox" id="push-weather"> MET-farevarsler (oransje og rødt)</label><label><input type="checkbox" id="push-lightning"> Lyn innen 25 NM</label><label><input type="checkbox" id="push-rescue"> Redningsluftfartøy i regionen</label><label><input type="checkbox" id="push-ambulance"> Luftambulanse i regionen</label><label><input type="checkbox" disabled> Strømbrudd – datakilde avventer</label><p class="muted">Velg varslene du ønsker. Nye kategorier er av som standard. Flyobservasjoner bekrefter ikke et oppdrag. Lokale hendelser bygger på tilgjengelige offentlige meldinger.</p><div class="push-category-actions"><button type="button" id="push-category-save">Lagre varsler</button><button type="button" id="push-test">Send testvarsel</button></div><p id="push-category-status" role="status" aria-live="polite">Slå på varsling for å koble til serveren.</p></fieldset></section><section id="pwa-install-section" class="pwa-install-section" aria-label="Installer app" hidden><button id="pwa-install-button" type="button">Installer Kristiansund Live</button><p id="pwa-install-guide" tabindex="-1" hidden></p></section><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og farevarsler</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label><label><input type="checkbox" id="map-layer-power" checked> Strøm – planlagte stans (pilot)</label></div></fieldset><section class="map-settings-sources" aria-label="Datakilder"><details class="live-source-health-details"><summary id="local-source-summary">Datakilder og tilgjengelighet</summary><div id="local-source-status" class="live-source-note"></div><div id="live-source-health"><div class="live-event-empty">Kontrollerer datakildene…</div></div><p>Status gjelder mottatte data, ikke garanti for full dekning eller fravær av hendelser.</p></details></section><details class="settings-advanced"><summary>Avanserte funksjoner</summary><small class="settings-layer-note">Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small><small id="sound-note" style="grid-column:1/-1;color:var(--m)">Lyd er på som standard. Nettleseren kan kreve ett trykk før lyd spilles.</small><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small><div class="live-event-actions"><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis utvidede vei- og politimeldinger</button></div><small>Utvidede meldinger vises på hovedsiden etter at innstillingene lukkes.</small><section class="map-settings-tools" aria-label="Ekstra verktøy"><details id="photo-identify" class="photo-identify-panel">
+</div><fieldset id="push-category-panel" class="push-category-panel"><legend>Pushvarsler fra serveren</legend><label><input type="checkbox" id="push-aircraft50"> Fly og helikopter innen 50 NM</label><label><input type="checkbox" id="push-aircraft25"> Fly og helikopter innen 25 NM</label><label><input type="checkbox" id="push-police"> Nye politimeldinger i Kristiansund</label><label><input type="checkbox" id="push-water"> Vann og avløp – nye kommunale meldinger</label><label><input type="checkbox" id="push-roads"> Meldte veistengninger</label><label><input type="checkbox" id="push-weather"> MET-farevarsler (oransje og rødt)</label><label><input type="checkbox" id="push-lightning"> Lyn innen 25 NM</label><label><input type="checkbox" id="push-rescue"> Redningsluftfartøy i regionen</label><label><input type="checkbox" id="push-ambulance"> Luftambulanse i regionen</label><label><input type="checkbox" disabled> Strømbrudd – datakilde avventer</label><p class="muted">Velg varslene du ønsker. Nye kategorier er av som standard. Flyobservasjoner bekrefter ikke et oppdrag. Lokale hendelser bygger på tilgjengelige offentlige meldinger.</p><div class="push-category-actions"><button type="button" id="push-category-save">Lagre varsler</button><button type="button" id="push-test">Send testvarsel</button></div><p id="push-category-status" role="status" aria-live="polite">Slå på varsling for å koble til serveren.</p></fieldset></section><section id="pwa-install-section" class="pwa-install-section" aria-label="Installer app" hidden><button id="pwa-install-button" type="button">Installer Kristiansund Live</button><p id="pwa-install-guide" tabindex="-1" hidden></p></section><fieldset class="map-layer-settings"><legend>Kartlag</legend><div class="map-layer-grid"><label><input type="checkbox" id="map-layer-aircraft" checked> Fly</label><label><input type="checkbox" id="map-layer-vessels" checked> Fartøy</label><label><input type="checkbox" id="map-layer-cameras" checked> Webkameraer</label><label><input type="checkbox" id="map-layer-aquaculture" checked> Oppdrettsanlegg</label><label><input type="checkbox" id="map-layer-traffic" checked> Trafikkmeldinger</label><label><input type="checkbox" id="map-layer-police" checked> Politihendelser</label><label><input type="checkbox" id="map-layer-thunder" checked> Lyn og farevarsler</label><label><input type="checkbox" id="map-layer-water" checked> Vann og avløp</label><label><input type="checkbox" id="map-layer-power" checked> Strøm – planlagte stans (pilot)</label></div></fieldset><fieldset id="personal-overview-settings"><legend>Tilpass informasjonsvisning</legend><p class="muted">Velg seksjoner og rekkefølge. Åpne og lukk seksjonene direkte i oversikten.</p><div id="personal-overview-options"></div><button id="personal-overview-reset" type="button">Gjenopprett standardvisning</button></fieldset><section class="map-settings-sources" aria-label="Datakilder"><details class="live-source-health-details"><summary id="local-source-summary">Datakilder og tilgjengelighet</summary><div id="local-source-status" class="live-source-note"></div><div id="live-source-health"><div class="live-event-empty">Kontrollerer datakildene…</div></div><p>Status gjelder mottatte data, ikke garanti for full dekning eller fravær av hendelser.</p></details></section><details class="settings-advanced"><summary>Avanserte funksjoner</summary><small class="settings-layer-note">Lokale hendelser innen 25 NM prioriteres. Fly utenfor 50 NM styrer ikke kartutsnittet.</small><small id="sound-note" style="grid-column:1/-1;color:var(--m)">Lyd er på som standard. Nettleseren kan kreve ett trykk før lyd spilles.</small><small id="thunder-feed-status" style="display:block;margin-top:6px">Lyn og torden: henter data</small><div class="live-event-actions"><button id="local-source-details" type="button" aria-expanded="false" hidden>Vis utvidede vei- og politimeldinger</button></div><small>Utvidede meldinger vises på hovedsiden etter at innstillingene lukkes.</small><section class="map-settings-tools" aria-label="Ekstra verktøy"><details id="photo-identify" class="photo-identify-panel">
 <summary>Identifiser fly eller båt fra bilde (test)</summary>
 <p class="muted">Velg et originalt JPEG-bilde. EXIF, GPS og kompassretning leses kun på denne enheten. Ingen bilder eller posisjoner lastes opp eller lagres.</p>
 <div class="photo-id-fields">
@@ -2782,6 +2802,84 @@ header .source-warning-wrap{display:none!important}
    button.textContent=open?'Skjul utvidede vei- og politimeldinger':'Vis utvidede vei- og politimeldinger';
   });
  })();
+</script>
+
+<script>
+(function(){
+ const definitions=[['local-events','Lokale hendelser'],['air-traffic-section','Flytrafikk'],['sea-traffic-section','Sjøtrafikk'],['weather-section','Vær']];
+ const panel=document.querySelector('.nearest-panel'), group=panel?.querySelector('.live-schedule-group'), home=document.getElementById('immersive-sheet-content'), root=document.getElementById('personal-overview-options');
+ if(!panel||!group||!home||!root)return;
+ const nodes=new Map(definitions.map(([id])=>[id,document.getElementById(id)]));
+ if([...nodes.values()].some(n=>!n))return;
+ const key='ksu-personal-overview-v1';
+ const defaults=()=>definitions.map(([id])=>({id,visible:true,open:false}));
+ let state=defaults();
+ try{
+  const saved=JSON.parse(localStorage.getItem(key)||'null');
+  if(Array.isArray(saved)){
+   const ids=new Set(),valid=[];
+   for(const row of saved)if(row&&nodes.has(row.id)&&!ids.has(row.id)){ids.add(row.id);valid.push({id:row.id,visible:row.visible!==false,open:row.open===true});}
+   state=[...valid,...defaults().filter(row=>!ids.has(row.id))];
+  }
+ }catch(_){}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify(state));}catch(_){}};
+ const media=window.matchMedia('(min-width:900px) and (min-height:640px) and (display-mode:browser), (max-width:899px) and (display-mode:browser), (min-width:900px) and (min-height:640px) and (display-mode:standalone), (max-width:899px) and (display-mode:standalone)');
+ const narrow=window.matchMedia('(max-width:899px)');
+ const controls=new Map();
+ for(const [id,label] of definitions){
+  const node=nodes.get(id),button=document.createElement('button');
+  button.type='button';button.className='personal-section-toggle';button.textContent=label;
+  button.addEventListener('click',()=>{const row=state.find(x=>x.id===id);row.open=!row.open;save();apply();});
+  node.prepend(button);node.classList.add('personal-section');controls.set(id,button);
+ }
+ function active(){return media.matches&&!document.body.classList.contains('display-on')&&!document.body.classList.contains('radar-immersive')&&!document.fullscreenElement;}
+ function apply(){
+  const enabled=active();
+  document.body.classList.toggle('personal-overview-active',enabled);
+  if(enabled){
+   // Move the actual sections rather than duplicate their data or listeners.
+   for(const row of state){
+    const node=nodes.get(row.id);
+    if(node.parentElement!==panel)panel.append(node);
+    node.style.setProperty('--personal-order',String(state.indexOf(row)));
+    node.dataset.personalVisible=String(row.visible);node.dataset.personalOpen=String(row.open);
+    controls.get(row.id).setAttribute('aria-expanded',String(row.open));
+   }
+   // DOM order follows visual order for keyboard and assistive technology.
+   const current=[...panel.children].filter(n=>n.classList.contains('personal-section')).map(n=>n.id);
+   if(current.join(',')!==state.map(x=>x.id).join(','))for(const row of state)panel.append(nodes.get(row.id));
+  }else{
+   const events=nodes.get('local-events'),air=nodes.get('air-traffic-section'),sea=nodes.get('sea-traffic-section'),weather=nodes.get('weather-section');
+   if(narrow.matches){const main=document.querySelector('main'),road=document.getElementById('mobile-road');if(events.parentElement!==main)main.insertBefore(events,road);}
+   else if(events.parentElement!==panel)panel.insertBefore(events,home);
+   if(air.parentElement!==group)group.append(air);
+   if(sea.parentElement!==group)group.append(sea);
+   if(weather.parentElement!==panel)panel.append(weather);
+  }
+ }
+ function options(){
+  root.replaceChildren();
+  state.forEach((row,i)=>{
+   const line=document.createElement('div');line.className='personal-overview-row';
+   const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=row.visible;
+   const name=definitions.find(x=>x[0]===row.id)[1];label.append(check,document.createTextNode(name));
+   check.addEventListener('change',()=>{row.visible=check.checked;save();apply();});
+   line.append(label);
+   for(const [offset,caption] of [[-1,'↑'],[1,'↓']]){
+    const button=document.createElement('button');button.type='button';button.textContent=caption;
+    button.setAttribute('aria-label','Flytt '+name+(offset<0?' opp':' ned'));button.disabled=i+offset<0||i+offset>=state.length;
+    button.addEventListener('click',()=>{[state[i],state[i+offset]]=[state[i+offset],state[i]];save();apply();options();});
+    line.append(button);
+   }
+   root.append(line);
+  });
+ }
+ document.getElementById('personal-overview-reset')?.addEventListener('click',()=>{state=defaults();save();apply();options();});
+ media.addEventListener?.('change',apply);narrow.addEventListener?.('change',apply);
+ document.addEventListener('fullscreenchange',apply);
+ new MutationObserver(apply).observe(document.body,{attributes:true,attributeFilter:['class']});
+ options();apply();
+})();
 </script>
 <script src="pwa-install.js?v=2"></script>
 <script src="site-update.js?v=2"></script>
