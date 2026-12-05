@@ -2440,6 +2440,19 @@ body.display-on .pwa-install-banner,body.radar-immersive .pwa-install-banner{dis
 @media(max-width:340px){
  body:not(.display-on):not(.radar-immersive) .nearest-panel .aircraft-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* Second mobile overview pass: keep source details accessible. */
+@media(max-width:899px){
+ body:not(.display-on):not(.radar-immersive) .local-events-caption{display:none}
+ body:not(.display-on):not(.radar-immersive) .local-events-overview h2{margin:0}
+ body:not(.display-on):not(.radar-immersive) .live-event-locate{min-height:36px;padding:3px 6px}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .schedule-row.matched .schedule-live-detail{display:none}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .speedboat-main strong{display:inline}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .speedboat-main small:first-of-type{display:inline;margin-left:4px}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .live-technical-details summary,
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .schedule-more summary,
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .weather-overview-details summary{min-height:34px;padding:5px 0}
+ body:not(.display-on):not(.radar-immersive) .nearest-panel .speedboat-credit{margin-top:3px}
+}
 </style>
 </head>
 <body>
@@ -2568,7 +2581,7 @@ body.display-on .pwa-install-banner,body.radar-immersive .pwa-install-banner{dis
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=12"></script>
-<script src="traffic-headline.js?v=22"></script>
+<script src="traffic-headline.js?v=23"></script>
 
 
 <script>
