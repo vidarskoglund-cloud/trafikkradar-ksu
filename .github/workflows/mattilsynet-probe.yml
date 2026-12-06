@@ -11,6 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+      - name: Test smilefjes map module
+        run: |
+          node --check map/smilefjes-layer.js
+          node --test tests/smilefjes-layer.test.js
       - name: Download and inspect official CSV
         shell: bash
         run: |
