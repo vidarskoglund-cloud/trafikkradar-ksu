@@ -50,6 +50,12 @@
     const mouth=g.face==='smile'?'M9 16 Q16 24 23 16':g.face==='neutral'?'M9 19 H23':'M9 22 Q16 14 23 22';
     return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="'+g.color+'" stroke="#fff" stroke-width="1.5"/><circle cx="11" cy="11" r="1.6" fill="#fff"/><circle cx="21" cy="11" r="1.6" fill="#fff"/><path d="'+mouth+'" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'+(count>1?'<span style="position:absolute;right:-4px;top:-4px;background:#fff;color:#172b3b;border-radius:8px;padding:0 4px;font:700 11px system-ui">'+count+'</span>':'');
   }
+  function restaurantUrl(p){
+    const id=typeof p.id==='string'&&/^([A-Za-z0-9]+)_Tilsynsobjekt$/.exec(p.id);
+    if(!id||typeof p.restaurantUrl!=='string')return null;
+    const match=/^https:\/\/smilefjes\.mattilsynet\.no\/spisested\/[A-Za-z0-9_%.-]+\/[A-Za-z0-9_%.-]+\.([A-Za-z0-9]+)\/?$/.exec(p.restaurantUrl);
+    return match&&match[1]===id[1]?p.restaurantUrl:null;
+  }
   function dateText(value){
     if(!value||!Number.isFinite(Date.parse(value)))return 'Ukjent';
     return new Intl.DateTimeFormat('nb-NO',{dateStyle:'medium',timeZone:'Europe/Oslo'}).format(new Date(value));
@@ -78,9 +84,10 @@
             add('small','Detaljerte kontrollpunkter er ikke tilgjengelige.');
           }else add('small','Nærmere opplysninger om bruddene er ikke tilgjengelige.');
         }
+        const url=restaurantUrl(p);
+        const a=document.createElement('a');a.href=url||'https://smilefjes.mattilsynet.no/kommune/kristiansund/';a.target='_blank';a.rel='noopener noreferrer';a.textContent=url?'Se fullstendig tilsynsrapport':'Finn spisestedet hos Mattilsynet';a.style.display='block';a.style.marginTop='6px';node.appendChild(a);
       }
       add('small','Kilde: Mattilsynet · '+dateText(data.sourceLastModified)+'. Resultatet gjelder tilsynsdatoen.');
-      const a=document.createElement('a');a.href='https://smilefjes.mattilsynet.no/';a.target='_blank';a.rel='noopener noreferrer';a.textContent='Sjekk hos Mattilsynet';node.appendChild(document.createElement('br'));node.appendChild(a);
       return node;
     }
     function render(){
@@ -131,6 +138,6 @@
     if(typeof timer.unref==='function')timer.unref();
     return {layer,refresh,dispose:()=>{clearInterval(timer);if(typeof map.off==='function')map.off('zoomend',onZoom);}};
   }
-  const api={parse,groupPlaces,grades,create,verifiedViolations,clusterPlaces};
+  const api={parse,groupPlaces,grades,create,verifiedViolations,clusterPlaces,restaurantUrl};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.KsuSmilefjes=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
