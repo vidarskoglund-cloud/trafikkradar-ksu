@@ -96,3 +96,16 @@ test('traffic rows target only existing live markers and uniquely matched flight
  planes.pop();flight.status_code='C';assert.equal(api.has('flight','f1'),false);
  assert.equal(typeof listeners.click,'function');assert.equal(typeof listeners.keydown,'function');
 });
+
+test('water leaks accept municipal spelling and map independently of boil advice',()=>{
+ const worker=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const line=worker.split('\n').find(x=>x.includes('const leakReported='));
+ assert.ok(line);
+ const classify=new Function('notice','cleaned',line+';return leakReported;');
+ assert.equal(classify({title:'Vannlekasje i Fredriciaveien'},'Pågående vannlekkasje'),true);
+ assert.equal(classify({title:'Vannlekkasje i Fredericiaveien'},'Pågående vannlekkasje. Lekkasjen er reparert'),false);
+ assert.match(src,/\['boil_advisory_reported','water_leak_reported'\]\.includes/);
+ assert.match(src,/replace\(\/\^Fredriciaveien\$\/i,'Fredericiaveien'\)/);
+ assert.match(worker,/water_leak_stale/);
+ assert.match(worker,/boil_advisory_stale/);
+});
