@@ -2407,7 +2407,7 @@ function localMapControlAction(action){
   holdManualMapControl();
   if(action==='center'){
   const [lat,lon]=kristiansundPoint();
-  map.fitBounds(areaBounds(lat,lon,3),{padding:[28,28],maxZoom:14,animate:false});
+  map.fitBounds(areaBounds(lat,lon,1.2),{padding:[20,20],maxZoom:14,animate:false});
   explicitMapMode='center';
   }
  }else{
