@@ -35,6 +35,14 @@ function publicOrderRoadHazard(text){
  return /\b(?:sjanglet|sjangler|gått|går|løpt|løper)\s+ut\s*i\s+veibanen\b/iu.test(text)
   || /\b(?:gjenstand|hindring|trafikkfare)\s+(?:i|på)\s+veibanen\b/iu.test(text);
 }
+// Accept only a named public venue from the official structured area field.
+function publicPolicePlace(area){
+ const name=String(area||'').trim().replace(/^Kristiansund\s*[,–-]\s*/i,'');
+ if(!/^[\p{L}][\p{L} -]{2,73}$/u.test(name))return null;
+ if(!/(?:stadion(?:et)?|idrettshall(?:en)?|idrettsanlegg(?:et)?|idrettspark(?:en)?|sportshall(?:en)?|arena(?:en)?|hallen|park(?:en)?|torg(?:et)?|plassen|kulturhus(?:et)?|bibliotek(?:et)?|kjøpesenter(?:et)?|bussterminal(?:en)?)$/iu.test(name))return null;
+ if(/^(?:stadion(?:et)?|idrettshall(?:en)?|idrettsanlegg(?:et)?|arena(?:en)?|hallen|park(?:en)?|torg(?:et)?|plassen|kulturhus(?:et)?|bibliotek(?:et)?|kjøpesenter(?:et)?|bussterminal(?:en)?)$/iu.test(name))return null;
+ return name;
+}
 function publicPoliceContext(messages,kind){
  if(!Array.isArray(messages))return {};
  const report=/^(?:melding om|meldt om|det er meldt om|politiet har mottatt melding om)\s+/i;
@@ -1010,7 +1018,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=9");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=10");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -1058,11 +1066,12 @@ export default {
             const messages=Array.isArray(row?.messages)?row.messages:[];
             const publicText=messages.map(m=>String(m?.text||m?.message||m?.content||'')).join(' ').slice(0,900);
             const roadHazard=kind==='orden'&&publicOrderRoadHazard(publicText);
-            const mapEligible=['trafikk','brann','redning'].includes(kind)||roadHazard;
+            const publicPlace=publicPolicePlace(area);
+            const mapEligible=['trafikk','brann','redning'].includes(kind)||roadHazard||(kind==='orden'&&Boolean(publicPlace));
             const categoryLabel=/^[\p{L}][\p{L} /-]{0,43}$/u.test(rawCategory.trim())?rawCategory.trim():'Politihendelse';
             const avoidedCollision=/\b(?:hindre|unngå|avverge)\s+(?:en\s+)?kollisjon\b/i.test(publicText);
             const dangerousOvertaking=/\b(?:farlig\s+forbikjøring(?:en)?|forbikjøring(?:en)?\b[^.!?]{0,100}\bfarlig)\b/i.test(publicText);
-            const classification=kind==='annen'?categoryLabel:kind==='orden'?(roadHazard?'Hendelse i veibanen':'Ro og orden'):/fartskontroll|trafikkontroll|laserkontroll|hastighetskontroll/i.test(publicText)
+            const classification=kind==='annen'?categoryLabel:kind==='orden'?(roadHazard?'Hendelse i veibanen':publicPlace&&/ordensforstyrrelse/i.test(publicText)?'Ordensforstyrrelse':'Ro og orden'):/fartskontroll|trafikkontroll|laserkontroll|hastighetskontroll/i.test(publicText)
               ? 'Trafikkontroll'
               : kind==='trafikk'&&(/trafikkulykke|utforkjøring/i.test(publicText)||(!avoidedCollision&&/kollisjon/i.test(publicText)))
                 ? 'Trafikkulykke'
@@ -1077,7 +1086,7 @@ export default {
               ['Bergsøysundbrua',/\bbergsøysundbru(?:a|en)?\b/i],
               ['Sørsundbrua',/\bsørsundbru(?:a|en)?\b/i]
             ].filter(([,pattern])=>pattern.test(area+' '+publicText));
-            const landmark=mapEligible&&classification!=='Trafikkontroll'&&structures.length===1?structures[0][0]:null;
+            const landmark=mapEligible&&(kind!=='orden'||roadHazard)&&classification!=='Trafikkontroll'&&structures.length===1?structures[0][0]:null;
             // Per the official feed, we only have textual area labels.
             // Never fabricate latitude/longitude from place names.
             // Extract only a public street name, never house numbers or narratives.
@@ -1088,10 +1097,10 @@ export default {
             const streetPattern=new RegExp('\\b(?:i|ved|på)\\s+([A-ZÆØÅ][\\p{L}-]*(?:\\s+[\\p{L}-]+){0,3}\\s'+suffix+'|[A-ZÆØÅ][\\p{L}-]*'+suffix+')(?=\\s|[.,;:()]|$)','u');
             const areaPattern=new RegExp('^(?:Kristiansund\\s*[,–-]\\s*)?([\\p{L} -]{2,65}'+suffix+')$','iu');
             const streetMatch=area.match(areaPattern)||publicText.match(streetPattern);
-            const street=mapEligible&&classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
+            const street=mapEligible&&(kind!=='orden'||roadHazard)&&classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
             const safeArea=mapEligible&&/^[\p{L}][\p{L} /,-]{0,74}$/u.test(area)?area:'Kristiansund';
             records.set(id, { id, category:kind, label:classification==='Redningsmelding'&&category.trim()==='sjø'?'Sjømelding':classification,
-              area:safeArea, street, landmark, map_eligible:mapEligible&&classification!=='Trafikkontroll', updated_at:new Date(timestamp).toISOString(), active,
+              area:safeArea, street, landmark, public_place:mapEligible&&classification!=='Trafikkontroll'?publicPlace:null, map_eligible:mapEligible&&classification!=='Trafikkontroll', updated_at:new Date(timestamp).toISOString(), active,
               ...(classification!=='Trafikkontroll'?publicPoliceContext(messages,kind):{}) });
           }
           if (!body.hasMoreResults || !body.messageThreads.length) break;
