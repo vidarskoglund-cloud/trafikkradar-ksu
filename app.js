@@ -488,6 +488,33 @@ async function resolvePoliceLandmark(name){
  policeLandmarkCache.set(name,task);
  const result=await task;if(!result)policeLandmarkCache.delete(name);return result;
 }
+// Reviewed public-venue reference points, not incident coordinates.
+// Nordmøre stadion: former name verified by KBK; approximate venue centre:
+// https://mapcarta.com/W706776689 (© OpenStreetMap contributors).
+const POLICE_PUBLIC_VENUES=[{name:'Nordmøre stadion',aliases:['Nordmøre stadion','Kristiansund stadion','Gressbanen'],lat:63.12482,lon:7.71824,publicVenue:true,source:'OpenStreetMap'}];
+const policePublicPlaceCache=new Map();
+async function resolvePolicePublicPlace(name){
+ const key=String(name||'').trim().toLowerCase();
+ if(!/^[\p{L}][\p{L} -]{2,73}$/u.test(key))return null;
+ const known=POLICE_PUBLIC_VENUES.find(v=>v.aliases.some(a=>a.toLowerCase()===key));
+ if(known)return known;
+ if(policePublicPlaceCache.has(key))return policePublicPlaceCache.get(key);
+ const task=(async()=>{try{
+  const q=new URLSearchParams({sok:name,knr:'1505',fuzzy:'false',utkoordsys:'4258',treffPerSide:'50'});
+  const response=await fetch('https://ws.geonorge.no/stedsnavn/v1/navn?'+q,{signal:AbortSignal.timeout(8000)});
+  if(!response.ok)return null;
+  const data=await response.json();
+  if(Number(data.metadata?.totaltAntallTreff)>50)return null;
+  const publicType=/^(?:stadion|idrettsanlegg|idrettsplass|idrettsbane|idrettshall|sportshall|fotballbane|park|torg|plass|kulturhus|bibliotek|kjøpesenter|bussterminal)$/i;
+  const matches=(data.navn||[]).filter(x=>String(x.skrivemåte||'').trim().toLowerCase()===key&&publicType.test(x.navneobjekttype||'')&&Array.isArray(x.kommuner)&&x.kommuner.some(k=>String(k.kommunenummer)==='1505')&&x.stedsnummer!=null&&Number.isFinite(x.representasjonspunkt?.nord)&&Number.isFinite(x.representasjonspunkt?.øst)&&Number(x.representasjonspunkt?.koordsys||4258)===4258&&cityFocusDistanceNm(x.representasjonspunkt.nord,x.representasjonspunkt.øst)<=LOCAL_FOCUS_NM);
+  const unique=new Map(matches.map(x=>[x.stedsnummer,x]));
+  if(unique.size!==1)return null;
+  const p=[...unique.values()][0].representasjonspunkt;
+  return {name,lat:p.nord,lon:p.øst,publicVenue:true,source:'Kartverket'};
+ }catch(_){return null;}})();
+ policePublicPlaceCache.set(key,task);
+ const result=await task;if(!result)policePublicPlaceCache.delete(key);return result;
+}
 let policeResolved=[],policeGeneration=0;
 let policeRenderKey='';
 function policePublicContextMarkup(item){
@@ -526,7 +553,7 @@ function renderPoliceAreaNotices(){
  const time=new Date(item.updated_at).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Oslo'});
  const id=String(item.id||'');
  const url=/^[a-zA-Z0-9_-]{4,70}$/.test(id)?'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(id):'https://www.politiet.no/politiloggen';
- const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><div>'+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div>'+policePublicContextMarkup(item)+'<small>'+(area.landmark?'Markering av navngitt tunnel/bru (Kartverket), ikke hendelsens eksakte posisjon.':'Omtrentlig plassering, ikke eksakt hendelsessted.')+'</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
+ const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+' · '+time+'</div><div>'+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div>'+policePublicContextMarkup(item)+'<small>'+(area.landmark?'Markering av navngitt tunnel/bru (Kartverket), ikke hendelsens eksakte posisjon.':area.publicVenue?'Offentlig sted ('+safeTrafficText(area.source)+'), ikke eksakt hendelsessted.':'Omtrentlig plassering, ikke eksakt hendelsessted.')+'</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
  L.marker([area.lat,area.lon],{pane:'policeNoticePane',icon:policeEventIcon(item),title:label+' – '+area.name,localEventId:id}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(policeNoticeLayer);
  }
 }
@@ -545,7 +572,7 @@ window.KsuPoliceMap={async update(items){
  const generation=++policeGeneration;
  const eligible=(Array.isArray(items)?items:[]).filter(i=>!/kontroll/i.test(i.label||'')&&i.map_eligible!==false&&['trafikk','brann','redning','orden'].includes(i.category)&&Date.now()-Date.parse(i.updated_at)<(i.active?6:24)*3600000).slice(0,8);
  const resolved=await Promise.all(eligible.map(async item=>{
- const area=(item.landmark?await resolvePoliceLandmark(item.landmark):null)||(item.street?await resolvePoliceStreet(item.street):null)||KNOWN_POLICE_AREAS.find(x=>x.pattern.test(String(item.area||'').trim()));
+ const area=(item.public_place?await resolvePolicePublicPlace(item.public_place):null)||(item.landmark?await resolvePoliceLandmark(item.landmark):null)||(item.street?await resolvePoliceStreet(item.street):null)||KNOWN_POLICE_AREAS.find(x=>x.pattern.test(String(item.area||'').trim()));
  return area?{item,area}:null;
  }));
  if(generation!==policeGeneration)return;

@@ -56,7 +56,7 @@ test('public police context extracts generic report and latest dated status with
  assert.deepEqual(context([{createdOn:'2026-12-03T15:30:00Z',text:'Mulig elektrisk feil undersøkes som årsak til brannen.'}],'brann'),{latest_context:'Mulig elektrisk feil undersøkes som årsak',latest_context_at:'2026-12-03T15:30:00.000Z'});
  assert.deepEqual(context([{text:'En redningsmelding uten nærmere klassifisering.'}],'redning'),{});
  assert.match(worker,/classification!=='Trafikkontroll'\?publicPoliceContext\(messages,kind\):\{\}/);
- assert.match(worker,/workers\.dev\/police\?v=9/);
+ assert.match(worker,/workers\.dev\/police\?v=10/);
 });
 test('police popup shows optional public context and retains original source link and location caveat',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
@@ -135,4 +135,44 @@ test('all recent official categories appear, but private events and controls do 
  assert.ok(items.every(i=>!i.mapSource&&!i.mapId));
  assert.equal(items[0].message,'Tyveri · Kristiansund');
  assert.equal(items[1].message,'Ro og orden · Kristiansund');
+});
+
+test('named public order venues are admitted without admitting generic or private addresses',()=>{
+ const worker=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const a=worker.indexOf('function publicPolicePlace('),b=worker.indexOf('function publicPoliceContext(',a);
+ const place=new Function(worker.slice(a,b)+';return publicPolicePlace')();
+ assert.equal(place('Nordmøre Stadion'),'Nordmøre Stadion');
+ assert.equal(place('Kristiansund, Nordmøre Stadion'),'Nordmøre Stadion');
+ assert.equal(place('Kristiansund idrettshall'),'Kristiansund idrettshall');
+ for(const value of ['Kristiansund','Stadion','Privat bolig','Magnar Isaksens vei 1','Nordmøre Stadion 12',''])assert.equal(place(value),null,value);
+ assert.match(worker,/roadHazard\|\|\(kind==='orden'&&Boolean\(publicPlace\)\)/);
+ assert.match(worker,/public_place:mapEligible&&classification!=='Trafikkontroll'\?publicPlace:null/);
+});
+test('public venue lookup accepts only exact unique local public features, with reviewed stadium fallback',async()=>{
+ const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
+ const a=app.indexOf('const POLICE_PUBLIC_VENUES='),b=app.indexOf('let policeResolved=',a);
+ let requested=[],rows=[],total=1;
+ const resolve=new Function('fetch','cityFocusDistanceNm','LOCAL_FOCUS_NM',app.slice(a,b)+';return resolvePolicePublicPlace')(
+   async url=>{requested.push(String(url));return {ok:true,json:async()=>({metadata:{totaltAntallTreff:total},navn:rows})}},
+   ()=>1,25);
+ const venue=await resolve('Nordmøre Stadion');
+ assert.equal(venue.name,'Nordmøre stadion');
+ assert.equal(venue.lat,63.12482);assert.equal(venue.lon,7.71824);
+ assert.equal((await resolve('Kristiansund stadion')).lon,venue.lon);
+ assert.equal(requested.length,0);
+ const record={skrivemåte:'Test idrettshall',navneobjekttype:'idrettshall',kommuner:[{kommunenummer:'1505'}],stedsnummer:123,representasjonspunkt:{nord:63.11,øst:7.73,koordsys:4258}};
+ rows=[{...record,navneobjekttype:'bolig'}];assert.equal(await resolve('Test idrettshall'),null);
+ rows=[{...record,kommuner:[{kommunenummer:'1554'}]}];assert.equal(await resolve('Test idrettshall'),null);
+ rows=[record,{...record,stedsnummer:124}];assert.equal(await resolve('Test idrettshall'),null);
+ rows=[record];total=51;assert.equal(await resolve('Test idrettshall'),null);
+ total=1;const hit=await resolve('Test idrettshall');
+ assert.equal(hit.source,'Kartverket');assert.equal(hit.lat,63.11);
+ assert.match(requested.at(-1),/knr=1505/);
+ assert.equal((await resolve('Test idrettshall 12')),null);
+});
+test('closed stadium order event exposes location and map link without personal details',async()=>{
+ const h=harness({response:{ok:true,incidents:[{id:'stadion1',category:'orden',label:'Ordensforstyrrelse',area:'Nordmøre Stadion',public_place:'Nordmøre Stadion',map_eligible:true,updated_at:new Date().toISOString(),active:false}]}});
+ await h.settle();const item=h.window.KsuPoliceStatus.localEvents().items[0];
+ assert.equal(item.message,'Ordensforstyrrelse · Nordmøre Stadion');
+ assert.equal(item.state,'ended');assert.equal(item.mapId,'stadion1');
 });
