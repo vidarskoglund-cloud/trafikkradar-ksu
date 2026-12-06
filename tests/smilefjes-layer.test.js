@@ -23,3 +23,11 @@ test('cluster only nearby places when zoomed out, preserve exact locations at zo
   assert.deepEqual(clusterPlaces(d,project,14).map(g=>g.map(p=>p.id)),[['a','d','b'],['c']]);
   assert.deepEqual(clusterPlaces(d,project,17).map(g=>g.map(p=>p.id)),[['a','d'],['b'],['c']]);
 });
+
+test('direct official restaurant link must match exact inspection object ID',()=>{
+  const {restaurantUrl}=require('../map/smilefjes-layer.js');
+  const p={id:'Z1603160810474212024DIQTF_Tilsynsobjekt',restaurantUrl:'https://smilefjes.mattilsynet.no/spisested/kristiansund_n/atlanten_cafe.Z1603160810474212024DIQTF/'};
+  assert.equal(restaurantUrl(p),p.restaurantUrl);
+  for(const value of [undefined,p.restaurantUrl.replace('https:','http:'),p.restaurantUrl.replace('smilefjes.mattilsynet.no','example.com'),p.restaurantUrl.replace('DIQTF','OTHER'),p.restaurantUrl+'?x=1',p.restaurantUrl.replace('/spisested/','/kommune/')])assert.equal(restaurantUrl({...p,restaurantUrl:value}),null);
+  assert.equal(restaurantUrl({...p,id:'wrong'}),null);
+});
