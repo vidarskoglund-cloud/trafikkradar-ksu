@@ -54,10 +54,11 @@ test('explicit Avinor departure or cancellation overrides a cached KSU arrival r
  assert.equal(check({}),true);
 });
 function bannerFixture(){
- const banner={textContent:'',hidden:true,dataset:{},classList:{remove(){}}};
+ const banner={textContent:'',hidden:true,dataset:{},classList:{remove(){}},replaceChildren(...nodes){this.textContent=nodes.map(n=>n.textContent).join(' · ');}};
  const enabled=new Set(['aircraft']);
  const c=vm.createContext({
   $:id=>id==='proximity-alert'?banner:null,
+  document:{createElement:()=>({textContent:'',style:{}})},
   manualMapUntil:0,manualBannerTarget:null,policeFocusUntil:0,
   smartMapTarget:{key:'fly:target'},
   mapTrafficLayerEnabled:key=>enabled.has(key),
@@ -68,7 +69,7 @@ function bannerFixture(){
   Number,String,Date
  });
  // Exercise the same operational-status function used in the aircraft details.
- vm.runInContext(section('function ksuOperationalStatus(','function base64UrlToUint8Array(')+
+ vm.runInContext(section('function validRouteAirport(','function routeText(')+section('function routeAirportPair(','function drawRoute(')+section('function ksuOperationalStatus(','function base64UrlToUint8Array(')+
   section('function withinKsuAlertArea(','// Lightweight local diagnostics'),c);
  return {c,banner,enabled};
 }

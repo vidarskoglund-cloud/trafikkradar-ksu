@@ -4,9 +4,10 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../app.js'),'utf8');
 function section(start,end){return source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));}
+const routeCacheSource=fs.readFileSync(require('node:path').join(__dirname,'../aircraft/route-cache.js'),'utf8');
 function setup(){
-  const context=vm.createContext({Math,Number,Date,Map,Set,rad:x=>x*Math.PI/180,recentPlaneCache:new Map(),aircraftRouteCache:new Map(),dist:()=>0});
-  vm.runInContext(section('function isGroundOrTaxi','function nearestKnownAirport')+
+  const context=vm.createContext({Math,Number,Date,Map,Set,rad:x=>x*Math.PI/180,recentPlaneCache:new Map(),dist:()=>0});
+  vm.runInContext(routeCacheSource+'\n'+section('function cachedAircraftRoute','function rememberAircraftRoute')+section('function isGroundOrTaxi','function nearestKnownAirport')+
     section('function getTrackDeg','function planeIcon')+
     section('function interpolatedPlanePosition','let lastMotionFrame')+
     section('function normalize','function getTrackDeg')+
@@ -22,7 +23,7 @@ test('taxi motion advances between frames and has a short bounded horizon',()=>{
  const c=context();let prev=c.interpolatedPlanePosition(plane,1000);
  for(let time=1016;time<=4000;time+=16){const next=c.interpolatedPlanePosition(plane,time);assert(next[1]>prev[1]);assert(next[1]-prev[1]<0.00001);prev=next;}
  const end=c.interpolatedPlanePosition(plane,1000000);
- const limit=c.destinationPoint(plane.lat,plane.lon,20*5/3600,90);
+ const limit=c.destinationPoint(plane.lat,plane.lon,20*3/3600,90);
  assert(Math.abs(end[1]-limit[1])<1e-9);
 });
 test('lost signal and stopped aircraft remain stationary',()=>{
@@ -43,8 +44,8 @@ test('repeated cached coordinates do not restart prediction',()=>{
 });
 test('render keeps markers, updates click data and removes filtered aircraft',()=>{
  const c=context();let creates=0;const removed=[];
- Object.assign(c,{list:[plane],motionMarkers:new Map(),layer:{removeLayer:m=>removed.push(m)},planeIcon:()=>({}),localRelevant:()=>true,observablePasserby:()=>false,fNm:()=>'',render:()=>{},select:p=>{c.clicked=p;},L:{marker:(pos)=>{creates++;return {pos,addTo(){return this},on(event,fn){this.click=fn;return this},setIcon(){},getTooltip(){return this.tooltip},setTooltipContent(t){this.tooltip=t},bindTooltip(t){this.tooltip=t;return this}};}}});
- const block=section('  const visibleKeys=new Set();','  const nearest=list[0]||null;');
+ Object.assign(c,{list:[plane],motionMarkers:new Map(),liveDistanceState:new Map(),layer:{removeLayer:m=>removed.push(m)},planeIcon:()=>({}),localRelevant:()=>true,observablePasserby:()=>false,fNm:()=>'',render:()=>{},select:p=>{c.clicked=p;},L:{marker:(pos)=>{creates++;return {pos,addTo(){return this},on(event,fn){this.click=fn;return this},setIcon(){},getTooltip(){return this.tooltip},setTooltipContent(t){this.tooltip=t},bindTooltip(t){this.tooltip=t;return this}};}}});
+ const block=section('  const visibleKeys=new Set();','  const now=Date.now();\n  const focusKey=');
  const render=()=>vm.runInContext('{'+block+'}',c);
  render();const original=c.motionMarkers.get('abc').marker;
  c.list=[{...plane,lat:63.1101}];render();assert.equal(creates,1);assert.equal(c.motionMarkers.get('abc').marker,original);
@@ -78,18 +79,19 @@ test('initial aircraft within the area do not cause an arrival sound',()=>{
 
 test('idle overview lasts only six seconds and returns to KSU close view',()=>{
  const c=vm.createContext({});vm.runInContext(section('function idleViewPlan','function hasMapTraffic'),c);
- assert.equal(c.idleViewPlan(0).radius,35);assert.equal(c.idleViewPlan(32000).radius,45);
- assert.equal(c.idleViewPlan(54000).radius,60);assert.equal(c.idleViewPlan(59000).radius,60);
- assert.equal(c.idleViewPlan(60000).radius,35);
+ assert.equal(c.idleViewPlan(0).radius,25);assert.equal(c.idleViewPlan(32000).radius,35);
+ assert.equal(c.idleViewPlan(54000).radius,45);assert.equal(c.idleViewPlan(59000).radius,45);
+ assert.equal(c.idleViewPlan(60000).radius,25);
 });
 test('distant unrelated and lost aircraft do not hold the map zoomed out',()=>{
  const c=vm.createContext({ksuDistanceNm:p=>p.distance,confirmedKsuArrival:p=>p.arrival===true});
- vm.runInContext(section('function hasMapTraffic','function focusIdleCandidate'),c);
+ vm.runInContext(section('function confirmedGround','function isGroundOrTaxi')+section('function hasMapTraffic','function focusIdleCandidate'),c);
  assert.equal(c.hasMapTraffic([]),false);
  assert.equal(c.hasMapTraffic([{distance:57}]),false);
  assert.equal(c.hasMapTraffic([{distance:20,signalLost:true}]),false);
  assert.equal(c.hasMapTraffic([{distance:25}]),true);
  assert.equal(c.hasMapTraffic([{distance:100,arrival:true}]),true);
+ assert.equal(c.hasMapTraffic([{distance:25,alt:'ground'}]),false);
 });
 
 test('schedule hides completed flights and uses revised time for delays',()=>{
@@ -117,14 +119,14 @@ test('estimated status marks only later times as delayed',()=>{
 });
 
 test('route misses retry on entering 25 NM, throttle repeats and prevent concurrent requests',()=>{
- const c=vm.createContext({Date,routeCache:new Map(),routeAttempts:new Map(),routeRequests:new Set(),local25Traffic:p=>p.distance<=25,observablePasserby:()=>false});
- vm.runInContext(section('function routeLookupScope','async function enrichRoute'),c);
- const p={flight:'TEST',distance:45};
- c.routeCache.set('TEST',null);c.routeAttempts.set('TEST',{scope:'',at:1000});
+ const c=vm.createContext({Date,selected:null,isHighOverflight:()=>false,local25Traffic:p=>p.distance<=25,observablePasserby:()=>false});
+ vm.runInContext(routeCacheSource+'\n'+section('function cachedAircraftRoute','function rememberAircraftRoute')+section('function routeLookupScope','async function enrichRoute')+'\nObject.assign(globalThis,{routeCache,routeAttempts,routeRequests});',c);
+ const p={flight:'TEST',distance:45};const key=c.flightRouteKey(p);
+ c.routeCache.set(key,null);c.routeAttempts.set(key,{scope:'',at:1000});
  assert.equal(c.canLookupRoute(p,2000),false);
  p.distance=24;assert.equal(c.canLookupRoute(p,2000),true);
- c.routeAttempts.set('TEST',{scope:'zone25',at:2000});assert.equal(c.canLookupRoute(p,3000),false);
+ c.routeAttempts.set(key,{scope:'zone25',at:2000});assert.equal(c.canLookupRoute(p,3000),false);
  assert.equal(c.canLookupRoute(p,302000),true);
- c.routeRequests.add('TEST');assert.equal(c.canLookupRoute(p,302000),false);c.routeRequests.clear();
- c.routeCache.set('TEST',{airport_codes:'OSL-KSU'});assert.equal(c.canLookupRoute(p,302000),false);
+ c.routeRequests.add(key);assert.equal(c.canLookupRoute(p,302000),false);c.routeRequests.clear();
+ c.routeCache.set(key,{airport_codes:'OSL-KSU'});assert.equal(c.canLookupRoute(p,302000),false);
 });
