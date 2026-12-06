@@ -72,9 +72,6 @@ located = {}
 statuses = collections.Counter()
 for key,(date,row,grade) in candidates:
     statuses[row.get('status','')] += 1
-    if row['status'].strip() != '0':
-        outcomes['unrecognized inspection status'] += 1
-        continue
     if key in conflicts:
         outcomes['conflicting inspection'] += 1
         continue
@@ -114,6 +111,7 @@ for key,(date,row,grade) in candidates:
     time.sleep(0.25)
 print('Expanded candidate count:', len(candidates))
 print('Observed inspection statuses:', dict(statuses))
+print('Published latest status/grade pairs nationally:', dict(collections.Counter((v[1]['status'],v[2]) for v in latest.values())))
 print('Kartverket outcomes:', dict(outcomes))
 if outcomes['API or data error']:
     raise RuntimeError('Address validation incomplete due to API or data errors')
@@ -163,8 +161,8 @@ for key,(date,row,grade) in candidates:
         time.sleep(0.25)
     register[memo[org]] += 1
 print('Registry outcomes:',dict(register))
-if register['registry API error'] or outcomes['unrecognized inspection status']:
-    raise RuntimeError('Unverified registry or inspection status; retaining last complete data')
+if register['registry API error']:
+    raise RuntimeError('Unverified registry; retaining last complete data')
 try:
     req = urllib.request.Request('https://smilefjes.mattilsynet.no/kommune/kristiansund/',headers={'User-Agent':'KristiansundLive data-quality probe'})
     with urllib.request.urlopen(req,timeout=15) as response:
@@ -188,7 +186,7 @@ for key,(date,row,grade) in candidates:
     lat,lon = located[key]
     records.append(dict(id=key, inspectionId=row['tilsynid'], name=row['navn'], address=row['adrlinje1'], postalCode=row['postnr'], postalPlace=row['poststed'], municipality='1505', lat=lat, lon=lon, inspectionDate=date.isoformat(), grade=grade))
 records.sort(key=lambda r:(r['name'].casefold(),r['id']))
-if not records or invalid:
+if not records or invalid or not modified:
     raise ValueError('No safe preview or invalid source rows')
 payload = dict(schemaVersion=1, preview=os.environ.get('SMILEFJES_PREVIEW','1')!='0', source='Mattilsynet', sourceUrl='https://smilefjes.mattilsynet.no/', license='CC BY 4.0', sourceLastModified=modified, fetchedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(), sourceSha256=hashlib.sha256(raw).hexdigest(), newestInspection=newest.isoformat(), municipality='1505', candidateCount=len(candidates), mappedCount=len(records), omittedCount=len(candidates)-len(records), places=records)
 preview = root / 'smilefjes-preview'
