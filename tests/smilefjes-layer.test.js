@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const {parse,groupPlaces,grades,create,verifiedViolations}=require('../map/smilefjes-layer.js');
+const {parse,groupPlaces,grades,create,verifiedViolations,clusterPlaces}=require('../map/smilefjes-layer.js');
 const place={id:'a',municipality:'1505',name:'Teststed',address:'Testgate 1',lat:63.11,lon:7.73,grade:0,inspectionDate:'2026-11-17'};
 function dataset(places=[place]){return {schemaVersion:1,source:'Mattilsynet',municipality:'1505',candidateCount:places.length,mappedCount:places.length,omittedCount:0,places};}
 test('grade mapping',()=>assert.deepEqual(grades.map(g=>g.face),['smile','smile','neutral','sad']));
@@ -15,4 +15,11 @@ test('official violation themes must agree with the overall inspection grade',()
   for(const rows of [undefined,[],[{name:'',grade:1}],[{name:'Test',grade:0}],[{name:'Test',grade:2}],[{name:'Test',grade:4}]])assert.equal(verifiedViolations({...place,grade:1,violationThemes:rows},'violationThemes'),null);
   assert.equal(verifiedViolations({...place,grade:2,violationThemes:themes},'violationThemes'),null);
   assert.deepEqual(verifiedViolations({...place,violations:[]},'violations'),[]);
+});
+
+test('cluster only nearby places when zoomed out, preserve exact locations at zoom 17',()=>{
+  const d=dataset([place,{...place,id:'b',lat:63.1101},{...place,id:'c',lat:63.15},{...place,id:'d'}]);
+  const project=p=>({x:(p.lat-63.11)*10000,y:0});
+  assert.deepEqual(clusterPlaces(d,project,14).map(g=>g.map(p=>p.id)),[['a','d','b'],['c']]);
+  assert.deepEqual(clusterPlaces(d,project,17).map(g=>g.map(p=>p.id)),[['a','d'],['b'],['c']]);
 });
