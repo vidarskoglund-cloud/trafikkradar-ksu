@@ -48,7 +48,7 @@
     function setStatus(msg){if(status)status.textContent=msg;}
     function popup(group){
       const node=document.createElement('div');
-      const add=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;node.appendChild(el);};
+      const add=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;if(tag==='small'){el.style.display='block';el.style.marginTop='6px';}node.appendChild(el);};
       for(const p of group){
         add('strong',p.name);add('div',p.address+' '+p.postalCode+' '+p.postalPlace);
         add('div',grades[p.grade].label);add('div','Siste registrerte tilsyn: '+dateText(p.inspectionDate));
