@@ -5,7 +5,7 @@
   "sourceUrl": "https://smilefjes.mattilsynet.no/",
   "license": "CC BY 4.0",
   "sourceLastModified": "2026-11-19T11:42:09+00:00",
-  "fetchedAt": "2026-12-06T19:45:09.568622+00:00",
+  "fetchedAt": "2026-12-06T19:58:02.182061+00:00",
   "sourceSha256": "5b768cc47cdb1a50f5724cab036f79bfd6f5b8a8baf6748dccc418db0d71b503",
   "newestInspection": "2026-11-17",
   "municipality": "1505",
@@ -24,7 +24,8 @@
       "lat": 63.1240271237723,
       "lon": 7.732797288299763,
       "inspectionDate": "2026-03-17",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2603171617051971056PEYWO_Tilsynsobjekt",
@@ -37,7 +38,8 @@
       "lat": 63.112090823192574,
       "lon": 7.729581188132245,
       "inspectionDate": "2026-03-17",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z1409121114251680383BPKRY_Tilsynsobjekt",
@@ -50,7 +52,8 @@
       "lat": 63.1158403648582,
       "lon": 7.723291843460511,
       "inspectionDate": "2024-11-14",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z1309011945176643252MTXYR_Tilsynsobjekt",
@@ -63,7 +66,8 @@
       "lat": 63.111962718878104,
       "lon": 7.727313519813407,
       "inspectionDate": "2026-03-18",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z1006090416484561190RQZXB_Tilsynsobjekt",
@@ -89,7 +93,13 @@
       "lat": 63.1105913318781,
       "lon": 7.733387486409558,
       "inspectionDate": "2026-03-18",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Lokaler og utstyr",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z2607071113225432025YSTJH_Tilsynsobjekt",
@@ -102,7 +112,13 @@
       "lat": 63.110582660036,
       "lon": 7.729567772710224,
       "inspectionDate": "2026-10-29",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Lokaler og utstyr",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z2504011119539892025OCESZ_Tilsynsobjekt",
@@ -115,7 +131,8 @@
       "lat": 63.11157574425265,
       "lon": 7.731757878139954,
       "inspectionDate": "2026-03-18",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z1911132138078870127XLFTH_Tilsynsobjekt",
@@ -128,7 +145,8 @@
       "lat": 63.11062637707094,
       "lon": 7.7329504214610285,
       "inspectionDate": "2026-01-26",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2003040607011560128ELHMU_Tilsynsobjekt",
@@ -141,7 +159,13 @@
       "lat": 63.11047844793917,
       "lon": 7.781075001502677,
       "inspectionDate": "2026-08-11",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Merking og sporbarhet",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z2406171028296811022GSENO_Tilsynsobjekt",
@@ -154,7 +178,13 @@
       "lat": 63.11661578869328,
       "lon": 7.749881833985076,
       "inspectionDate": "2026-08-11",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Merking og sporbarhet",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z1901231345104733251LJFMA_Tilsynsobjekt",
@@ -167,7 +197,13 @@
       "lat": 63.11610304430013,
       "lon": 7.731890268752572,
       "inspectionDate": "2026-10-29",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Lokaler og utstyr",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z2004271117220560127NVYSH_Tilsynsobjekt",
@@ -180,7 +216,17 @@
       "lat": 63.111138008684925,
       "lon": 7.7324495380973675,
       "inspectionDate": "2026-03-17",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Lokaler og utstyr",
+          "grade": 1
+        },
+        {
+          "name": "Mathåndtering og tilberedning",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z2009221456311440127HEVOA_Tilsynsobjekt",
@@ -193,7 +239,8 @@
       "lat": 63.11062637707094,
       "lon": 7.7329504214610285,
       "inspectionDate": "2026-03-18",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2604091503387032024RPDSQ_Tilsynsobjekt",
@@ -206,7 +253,8 @@
       "lat": 63.1114492077829,
       "lon": 7.730104730268063,
       "inspectionDate": "2026-10-29",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2007021108121970128KHGPU_Tilsynsobjekt",
@@ -219,7 +267,8 @@
       "lat": 63.11047844793917,
       "lon": 7.781075001502677,
       "inspectionDate": "2026-03-18",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z1811221149312623252CZLOT_Tilsynsobjekt",
@@ -232,7 +281,21 @@
       "lat": 63.1183023602616,
       "lon": 7.732323073025497,
       "inspectionDate": "2026-03-17",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Lokaler og utstyr",
+          "grade": 1
+        },
+        {
+          "name": "Merking og sporbarhet",
+          "grade": 1
+        },
+        {
+          "name": "Rutiner og ledelse",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z1611241003250953252BMOWM_Tilsynsobjekt",
@@ -245,7 +308,8 @@
       "lat": 63.110634513530485,
       "lon": 7.731349330494052,
       "inspectionDate": "2026-11-11",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2510272059275450127NJABS_Tilsynsobjekt",
@@ -258,7 +322,8 @@
       "lat": 63.110399507112376,
       "lon": 7.773937675693399,
       "inspectionDate": "2026-01-28",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2603171623156341056PZDAJ_Tilsynsobjekt",
@@ -271,7 +336,17 @@
       "lat": 63.112090823192574,
       "lon": 7.729581188132245,
       "inspectionDate": "2026-03-17",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Mathåndtering og tilberedning",
+          "grade": 1
+        },
+        {
+          "name": "Merking og sporbarhet",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z2209141606020730128PSEKS_Tilsynsobjekt",
@@ -284,7 +359,8 @@
       "lat": 63.11358358590739,
       "lon": 7.732358887697206,
       "inspectionDate": "2026-03-17",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z1905061402403420127VPFLU_Tilsynsobjekt",
@@ -297,7 +373,8 @@
       "lat": 63.10968949040962,
       "lon": 7.774849176568204,
       "inspectionDate": "2026-03-18",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2606151225584241070SNBFZ_Tilsynsobjekt",
@@ -310,7 +387,17 @@
       "lat": 63.11107868512371,
       "lon": 7.729843665173126,
       "inspectionDate": "2026-06-12",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Lokaler og utstyr",
+          "grade": 1
+        },
+        {
+          "name": "Rutiner og ledelse",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z2409031659257720127AXDHW_Tilsynsobjekt",
@@ -323,7 +410,13 @@
       "lat": 63.114172841797576,
       "lon": 7.733601074802182,
       "inspectionDate": "2026-03-18",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Lokaler og utstyr",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z2507220923419590128WPTKC_Tilsynsobjekt",
@@ -336,7 +429,13 @@
       "lat": 63.11095730958528,
       "lon": 7.728302720523693,
       "inspectionDate": "2025-10-15",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Lokaler og utstyr",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z1810151241261422025DNSZQ_Tilsynsobjekt",
@@ -349,7 +448,8 @@
       "lat": 63.09761725000479,
       "lon": 7.821293497909285,
       "inspectionDate": "2026-03-18",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2505201151350870128PNJLK_Tilsynsobjekt",
@@ -362,7 +462,8 @@
       "lat": 63.11157574425265,
       "lon": 7.731757878139954,
       "inspectionDate": "2025-10-27",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2004220751585650128NHXOV_Tilsynsobjekt",
@@ -375,7 +476,8 @@
       "lat": 63.11047844793917,
       "lon": 7.781075001502677,
       "inspectionDate": "2026-03-18",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2610062153182170127RGXGR_Tilsynsobjekt",
@@ -388,7 +490,8 @@
       "lat": 63.11157574425265,
       "lon": 7.731757878139954,
       "inspectionDate": "2026-11-11",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z1006090416386241190CXNYP_Tilsynsobjekt",
@@ -401,7 +504,8 @@
       "lat": 63.11412279920177,
       "lon": 7.827175561343991,
       "inspectionDate": "2026-03-16",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z1907021631037250128SQRDH_Tilsynsobjekt",
@@ -427,7 +531,8 @@
       "lat": 63.110582660036,
       "lon": 7.729567772710224,
       "inspectionDate": "2026-04-15",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z1007090937007641011SNCDN_Tilsynsobjekt",
@@ -440,7 +545,13 @@
       "lat": 63.10732592001486,
       "lon": 7.734834505731184,
       "inspectionDate": "2026-03-17",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Lokaler og utstyr",
+          "grade": 1
+        }
+      ]
     },
     {
       "id": "Z1006090416559821190UQIEV_Tilsynsobjekt",
@@ -453,7 +564,8 @@
       "lat": 63.109913875103636,
       "lon": 7.73099690002492,
       "inspectionDate": "2026-06-11",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z1503021403454573217OXQWZ_Tilsynsobjekt",
@@ -466,7 +578,8 @@
       "lat": 63.11144374061928,
       "lon": 7.788955216672026,
       "inspectionDate": "2026-03-18",
-      "grade": 0
+      "grade": 0,
+      "violationThemes": []
     },
     {
       "id": "Z2401111532484470128XLWAG_Tilsynsobjekt",
@@ -479,7 +592,13 @@
       "lat": 63.10946597447856,
       "lon": 7.730227573163121,
       "inspectionDate": "2026-03-17",
-      "grade": 1
+      "grade": 1,
+      "violationThemes": [
+        {
+          "name": "Lokaler og utstyr",
+          "grade": 1
+        }
+      ]
     }
   ]
 }
