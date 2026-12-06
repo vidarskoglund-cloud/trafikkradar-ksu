@@ -15,9 +15,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --retry 2 --max-time 60 --max-filesize 100000000 --dump-header "$RUNNER_TEMP/tilsyn.headers" --output "$RUNNER_TEMP/tilsyn.csv" https://smilefjes.mattilsynet.no/api/tilsyn.csv
-          grep -iE "^(last-modified|etag|date):" "$RUNNER_TEMP/tilsyn.headers" || true
-          python3 - "$RUNNER_TEMP/tilsyn.csv" <<'PY'
+          cat > "$RUNNER_TEMP/mattilsynet-probe.py" <<'PY'
           import csv, sys, io, collections, datetime, re
           raw = open(sys.argv[1], 'rb').read()
           try:
@@ -102,8 +100,8 @@ jobs:
                       if math.isfinite(lat) and math.isfinite(lon) and 62.9 < lat < 63.3 and 7.5 < lon < 8.1:
                           points.add((lat,lon))
                   outcomes['exact unique address' if len(points)==1 else 'ambiguous' if points else 'no exact address'] += 1
-              if len(points) == 1:
-                  located[key] = next(iter(points))
+                  if len(points) == 1:
+                      located[key] = next(iter(points))
               except Exception as exc:
                   outcomes['API or data error'] += 1
                   print('Address query failed:', type(exc).__name__, getattr(exc,'code',''))
@@ -187,6 +185,10 @@ jobs:
           print('Preview records:',len(records),'omitted:',payload['omittedCount'])
           print('Preview grade counts:',dict(collections.Counter(r['grade'] for r in records)))
           PY
+          python3 -m py_compile "$RUNNER_TEMP/mattilsynet-probe.py"
+          curl --fail --location --retry 2 --max-time 60 --max-filesize 100000000 --dump-header "$RUNNER_TEMP/tilsyn.headers" --output "$RUNNER_TEMP/tilsyn.csv" https://smilefjes.mattilsynet.no/api/tilsyn.csv
+          grep -iE "^(last-modified|etag|date):" "$RUNNER_TEMP/tilsyn.headers" || true
+          python3 "$RUNNER_TEMP/mattilsynet-probe.py" "$RUNNER_TEMP/tilsyn.csv"
       - name: Upload isolated preview data
         uses: actions/upload-artifact@v4
         with:
