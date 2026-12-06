@@ -168,7 +168,7 @@ jobs:
           import hashlib
           root = Path(sys.argv[1]).parent
           headers = (root / 'tilsyn.headers').read_text(encoding='iso-8859-1')
-          dates = re.findall(r'^last-modified:\s*(.+), headers, re.I|re.M)
+          dates = [line.split(':',1)[1].strip() for line in headers.splitlines() if line.lower().startswith('last-modified:')]
           modified = parsedate_to_datetime(dates[-1].strip()).isoformat() if dates else None
           records = []
           for key,(date,row,grade) in candidates:
