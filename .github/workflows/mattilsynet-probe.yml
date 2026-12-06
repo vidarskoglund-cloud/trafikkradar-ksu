@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - test/mattilsynet-smilefjes
+      - main
     paths:
       - 'scripts/build-smilefjes.py'
       - 'map/smilefjes-layer.js'
@@ -58,7 +59,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
   publish-data:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     needs: probe
     runs-on: ubuntu-latest
     timeout-minutes: 5
