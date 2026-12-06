@@ -37,7 +37,7 @@
   }
   function create(L,map,input,status,options={}){
     const layer=L.layerGroup();
-    let data=null,pending=null,lastError=false;
+    let data=null,pending=null,lastError=false,lastAttempt=0;
     const key='ksu-map-layer-smilefjes';
     function setStatus(msg){if(status)status.textContent=msg;}
     function popup(group){
@@ -63,6 +63,8 @@
     }
     async function refresh(){
       if(pending)return pending;
+      lastAttempt=Date.now();
+      if(!data)setStatus('Henter Mattilsynets tilsynsdata…');
       pending=(async()=>{
         try{
           const response=await fetch(options.url||'data/smilefjes.json',{cache:'no-cache'});
@@ -72,7 +74,7 @@
           data=next;lastError=false;render();
         }catch(e){
           lastError=true;
-          if(data)render();else setStatus('Mattilsynets data er utilgjengelige');
+          if(data)render();else setStatus('Mattilsynets data er midlertidig utilgjengelige. Prøver igjen automatisk.');
         }
       })();
       try{await pending;}finally{pending=null;}
@@ -85,7 +87,9 @@
     try{input.checked=localStorage.getItem(key)==='on';}catch(e){}
     input.addEventListener('change',()=>{try{localStorage.setItem(key,input.checked?'on':'off');}catch(e){}apply();});
     apply();
-    return {layer,refresh};
+    const timer=setInterval(()=>{if(input.checked && !pending && Date.now()-lastAttempt >= (lastError?30000:300000))refresh();},30000);
+    if(typeof timer.unref==='function')timer.unref();
+    return {layer,refresh,dispose:()=>clearInterval(timer)};
   }
   const api={parse,groupPlaces,grades,create};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.KsuSmilefjes=api;
