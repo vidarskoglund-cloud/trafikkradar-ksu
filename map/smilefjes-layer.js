@@ -32,10 +32,23 @@
     }
     return Array.from(groups.values());
   }
+  // Group only nearby screen positions; never move the map during automatic rendering.
+  function clusterPlaces(data,project,zoom){
+    const exact=groupPlaces(data);
+    if(zoom>=17)return exact;
+    const result=[];
+    for(const group of exact){
+      const p=project(group[0]);
+      let target=result.find(g=>g.points.every(q=>Math.hypot(q.x-p.x,q.y-p.y)<=32));
+      if(!target){target={places:[],points:[]};result.push(target);}
+      target.places.push(...group);target.points.push(p);
+    }
+    return result.map(g=>g.places);
+  }
   function faceSvg(grade,count){
     const g=grades[grade];
     const mouth=g.face==='smile'?'M9 16 Q16 24 23 16':g.face==='neutral'?'M9 19 H23':'M9 22 Q16 14 23 22';
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="'+g.color+'" stroke="#fff" stroke-width="1.5"/><circle cx="11" cy="11" r="1.6" fill="#fff"/><circle cx="21" cy="11" r="1.6" fill="#fff"/><path d="'+mouth+'" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'+(count>1?'<span style="position:absolute;right:-4px;top:-4px;background:#fff;color:#172b3b;border-radius:8px;padding:0 4px;font:700 11px system-ui">'+count+'</span>':'');
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="'+g.color+'" stroke="#fff" stroke-width="1.5"/><circle cx="11" cy="11" r="1.6" fill="#fff"/><circle cx="21" cy="11" r="1.6" fill="#fff"/><path d="'+mouth+'" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'+(count>1?'<span style="position:absolute;right:-4px;top:-4px;background:#fff;color:#172b3b;border-radius:8px;padding:0 4px;font:700 11px system-ui">'+count+'</span>':'');
   }
   function dateText(value){
     if(!value||!Number.isFinite(Date.parse(value)))return 'Ukjent';
@@ -49,33 +62,40 @@
     function popup(group){
       const node=document.createElement('div');
       const add=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;if(tag==='small'){el.style.display='block';el.style.marginTop='6px';}node.appendChild(el);};
-      for(const p of group){
-        add('strong',p.name);add('div',p.address+' '+p.postalCode+' '+p.postalPlace);
-        add('div',grades[p.grade].label);add('div','Siste registrerte tilsyn: '+dateText(p.inspectionDate));
+      for(const [index,p] of group.entries()){
+        if(index){const hr=document.createElement('hr');node.appendChild(hr);}
+        add('strong',p.name);add('div',[p.address,p.postalCode,p.postalPlace].filter(Boolean).join(' '));
+        add('div',grades[p.grade].label);add('div','Tilsyn: '+dateText(p.inspectionDate));
         const details=verifiedViolations(p,'violations');
         const themes=verifiedViolations(p,'violationThemes');
         if(p.grade>0){
           if(details && details.length){
             add('strong','Kontrollpunkter med registrerte brudd');
-            for(const v of details)add('div','• '+v.name+' (karakter '+v.grade+')');
+            for(const v of details)add('div','• '+v.name+(v.grade===p.grade?'':' (karakter '+v.grade+')'));
           }else if(themes && themes.length){
             add('strong','Områder med registrerte brudd');
-            for(const v of themes)add('div','• '+v.name+' (karakter '+v.grade+')');
+            for(const v of themes)add('div','• '+v.name+(v.grade===p.grade?'':' (karakter '+v.grade+')'));
             add('small','Detaljerte kontrollpunkter er ikke tilgjengelige.');
           }else add('small','Nærmere opplysninger om bruddene er ikke tilgjengelige.');
         }
       }
-      add('small','Kilde: Mattilsynet. Kildedato: '+dateText(data.sourceLastModified)+'. Resultatet gjelder tidspunktet for tilsynet.');
+      add('small','Kilde: Mattilsynet · '+dateText(data.sourceLastModified)+'. Resultatet gjelder tilsynsdatoen.');
       const a=document.createElement('a');a.href='https://smilefjes.mattilsynet.no/';a.target='_blank';a.rel='noopener noreferrer';a.textContent='Sjekk hos Mattilsynet';node.appendChild(document.createElement('br'));node.appendChild(a);
       return node;
     }
     function render(){
-      const groups=groupPlaces(data);
+      const zoom=map.getZoom();
+      const groups=clusterPlaces(data,p=>map.project([p.lat,p.lon],zoom),zoom);
       layer.clearLayers();
       for(const group of groups){
         const first=group[0], grade=Math.max(...group.map(p=>p.grade));
-        const icon=L.divIcon({className:'smilefjes-map-marker',html:faceSvg(grade,group.length),iconSize:[32,32],iconAnchor:[16,16]});
-        L.marker([first.lat,first.lon],{icon,title:group.map(p=>p.name).join(', '),keyboard:true}).bindPopup(()=>popup(group),{maxWidth:300}).addTo(layer);
+        const icon=L.divIcon({className:'smilefjes-map-marker',html:faceSvg(grade,group.length),iconSize:[24,24],iconAnchor:[12,12]});
+        const distinct=group.some(p=>p.lat!==first.lat||p.lon!==first.lon);
+        const marker=L.marker([first.lat,first.lon],{icon,title:distinct?group.length+' spisesteder – zoom inn':group.map(p=>p.name).join(', '),keyboard:true,zIndexOffset:-300});
+        if(distinct){
+          marker.on('click',()=>map.setView([first.lat,first.lon],Math.min(map.getMaxZoom(),Math.max(zoom+2,17))));
+        }else marker.bindPopup(()=>popup(group),{maxWidth:280,maxHeight:300});
+        marker.addTo(layer);
       }
       setStatus((data.preview?'Testdata · ':'')+data.mappedCount+' av '+data.candidateCount+' steder · Kildedato '+dateText(data.sourceLastModified)+(lastError?' · Oppdatering feilet':''));
     }
@@ -105,10 +125,12 @@
     try{input.checked=localStorage.getItem(key)==='on';}catch(e){}
     input.addEventListener('change',()=>{try{localStorage.setItem(key,input.checked?'on':'off');}catch(e){}apply();});
     apply();
+    const onZoom=()=>{if(input.checked&&data)render();};
+    if(typeof map.on==='function')map.on('zoomend',onZoom);
     const timer=setInterval(()=>{if(input.checked && !pending && Date.now()-lastAttempt >= (lastError?30000:300000))refresh();},30000);
     if(typeof timer.unref==='function')timer.unref();
-    return {layer,refresh,dispose:()=>clearInterval(timer)};
+    return {layer,refresh,dispose:()=>{clearInterval(timer);if(typeof map.off==='function')map.off('zoomend',onZoom);}};
   }
-  const api={parse,groupPlaces,grades,create,verifiedViolations};
+  const api={parse,groupPlaces,grades,create,verifiedViolations,clusterPlaces};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.KsuSmilefjes=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
