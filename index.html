@@ -1992,7 +1992,8 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .live-map-controls button+button{border-top:1px solid #d0d9de}
 /* Compact horizontal map modes; preserve touch height and existing actions. */
 .live-map-controls button{padding-inline:3px!important;font-size:10px;letter-spacing:-.15px}
-.live-map-controls button+button{border-left:1px solid #d0d9de}
+.live-map-controls{flex-direction:column!important;align-items:stretch;width:max-content}
+.live-map-controls button+button{border-top:1px solid #d0d9de!important;border-left:0}
 .live-map-controls button[data-state="paused"]{background:#153e59;color:#fff}
 .live-map-controls button[data-state="auto"]:disabled{background:#e3edf0;color:#36505e;opacity:1}
 .live-map-controls button:focus-visible{outline:2px solid #0095c9;outline-offset:-3px}
