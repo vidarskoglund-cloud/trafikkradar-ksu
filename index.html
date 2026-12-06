@@ -1990,6 +1990,9 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .live-map-controls{display:flex;flex-direction:column;overflow:hidden;border-radius:7px!important;box-shadow:0 2px 6px #0006}
 .live-map-controls button{display:block;box-sizing:border-box;min-width:70px;min-height:34px;padding:4px 7px;background:#fff;color:#172b3b;border:0;font:650 11px/1.2 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .live-map-controls button+button{border-top:1px solid #d0d9de}
+/* Compact horizontal map modes; preserve touch height and existing actions. */
+.live-map-controls button{padding-inline:3px!important;font-size:10px;letter-spacing:-.15px}
+.live-map-controls button+button{border-left:1px solid #d0d9de}
 .live-map-controls button[data-state="paused"]{background:#153e59;color:#fff}
 .live-map-controls button[data-state="auto"]:disabled{background:#e3edf0;color:#36505e;opacity:1}
 .live-map-controls button:focus-visible{outline:2px solid #0095c9;outline-offset:-3px}
