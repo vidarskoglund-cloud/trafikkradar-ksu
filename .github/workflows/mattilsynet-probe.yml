@@ -1,0 +1,70 @@
+name: Mattilsynet data probe
+on:
+  push:
+    branches:
+      - test/mattilsynet-smilefjes
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download and inspect official CSV
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --max-time 60 --max-filesize 100000000 --output "$RUNNER_TEMP/tilsyn.csv" https://smilefjes.mattilsynet.no/api/tilsyn.csv
+          python3 - "$RUNNER_TEMP/tilsyn.csv" <<'PY'
+          import csv, sys, io, collections, datetime, re
+          raw = open(sys.argv[1], 'rb').read()
+          try:
+              data = raw.decode('utf-8-sig')
+          except UnicodeDecodeError:
+              data = raw.decode('cp1252')
+          reader = csv.DictReader(io.StringIO(data), delimiter=';')
+          required = {'tilsynsobjektid','orgnummer','navn','adrlinje1','postnr','poststed','tilsynid','dato','karakter'}
+          if not reader.fieldnames:
+              raise ValueError('Empty CSV')
+          reader.fieldnames = [x.strip().lower() for x in reader.fieldnames]
+          missing = required - set(reader.fieldnames)
+          if missing:
+              raise ValueError('Missing columns: ' + ', '.join(sorted(missing)))
+          latest = {}
+          conflicts = set()
+          count = invalid = 0
+          newest = datetime.date.min
+          for row in reader:
+              count += 1
+              try:
+                  key = row['tilsynsobjektid'].strip()
+                  date = datetime.datetime.strptime(row['dato'].strip(), '%d%m%Y').date()
+                  grade = int(row['karakter'])
+                  if not key or grade not in range(4) or date > datetime.date.today():
+                      raise ValueError()
+              except (ValueError, TypeError, AttributeError):
+                  invalid += 1
+                  continue
+              newest = max(newest, date)
+              prev = latest.get(key)
+              if prev is None or date > prev[0]:
+                  latest[key] = (date, row, grade)
+                  conflicts.discard(key)
+              elif date == prev[0] and (row['tilsynid'] != prev[1]['tilsynid'] or grade != prev[2]):
+                  conflicts.add(key)
+          if not latest:
+              raise ValueError('No valid inspection records')
+          # Indicative only: postal names are not municipal boundaries.
+          local = [(k, v) for k,v in latest.items() if re.fullmatch(r'KRISTIANSUND(?: N)?|FREI|RENSVIK|BJERKESTRAND|KVALVÅG', (v[1]['poststed'] or '').strip().upper())]
+          print('CSV bytes:', len(raw))
+          print('Columns:', ', '.join(reader.fieldnames))
+          print('Rows:', count, 'invalid:', invalid)
+          print('Unique inspection objects:', len(latest))
+          print('Newest inspection:', newest)
+          print('Same-day conflicts nationwide:', len(conflicts))
+          print('Indicative local candidates (not verified active or within municipality):', len(local))
+          print('Local same-day conflicts:', sum(k in conflicts for k,v in local))
+          print('Local postal names:', dict(collections.Counter(v[1]['poststed'] for k,v in local)))
+          print('Local candidates with missing address:', sum(not (v[1]['adrlinje1'] or '').strip() for k,v in local))
+          PY
