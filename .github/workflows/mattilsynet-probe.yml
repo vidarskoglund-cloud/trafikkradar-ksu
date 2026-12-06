@@ -77,6 +77,7 @@ jobs:
           postal = {str(n) for n in [*range(6500,6530),*range(6546,6550)]}
           candidates = [(k,v) for k,v in latest.items() if (v[1]['postnr'] or '').strip() in postal or any(k==lk for lk,_ in local)]
           outcomes = collections.Counter()
+          located = {}
           statuses = collections.Counter()
           for key,(date,row,grade) in candidates:
               statuses[row.get('status','')] += 1
@@ -101,6 +102,8 @@ jobs:
                       if math.isfinite(lat) and math.isfinite(lon) and 62.9 < lat < 63.3 and 7.5 < lon < 8.1:
                           points.add((lat,lon))
                   outcomes['exact unique address' if len(points)==1 else 'ambiguous' if points else 'no exact address'] += 1
+              if len(points) == 1:
+                  located[key] = next(iter(points))
               except Exception as exc:
                   outcomes['API or data error'] += 1
                   print('Address query failed:', type(exc).__name__, getattr(exc,'code',''))
@@ -160,4 +163,34 @@ jobs:
               print('Official municipality page count:', match.group(1) if match else 'not parsed')
           except Exception as exc:
               print('Official municipality page error:',type(exc).__name__,getattr(exc,'code',''))
+          from pathlib import Path
+          from email.utils import parsedate_to_datetime
+          import hashlib
+          root = Path(sys.argv[1]).parent
+          headers = (root / 'tilsyn.headers').read_text(encoding='iso-8859-1')
+          dates = re.findall(r'^last-modified:\s*(.+), headers, re.I|re.M)
+          modified = parsedate_to_datetime(dates[-1].strip()).isoformat() if dates else None
+          records = []
+          for key,(date,row,grade) in candidates:
+              org = (row['orgnummer'] or '').strip()
+              if key not in located or not memo.get(org,'').startswith('registered subunit'):
+                  continue
+              lat,lon = located[key]
+              records.append(dict(id=key, inspectionId=row['tilsynid'], name=row['navn'], address=row['adrlinje1'], postalCode=row['postnr'], postalPlace=row['poststed'], municipality='1505', lat=lat, lon=lon, inspectionDate=date.isoformat(), grade=grade))
+          records.sort(key=lambda r:(r['name'].casefold(),r['id']))
+          if not records or invalid:
+              raise ValueError('No safe preview or invalid source rows')
+          payload = dict(schemaVersion=1, preview=True, source='Mattilsynet', sourceUrl='https://smilefjes.mattilsynet.no/', license='CC BY 4.0', sourceLastModified=modified, fetchedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(), sourceSha256=hashlib.sha256(raw).hexdigest(), newestInspection=newest.isoformat(), municipality='1505', candidateCount=len(candidates), mappedCount=len(records), omittedCount=len(candidates)-len(records), places=records)
+          preview = root / 'smilefjes-preview'
+          preview.mkdir(exist_ok=True)
+          (preview / 'smilefjes.json').write_text(json.dumps(payload,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print('Preview records:',len(records),'omitted:',payload['omittedCount'])
+          print('Preview grade counts:',dict(collections.Counter(r['grade'] for r in records)))
           PY
+      - name: Upload isolated preview data
+        uses: actions/upload-artifact@v4
+        with:
+          name: mattilsynet-preview
+          path: ${{ runner.temp }}/smilefjes-preview/smilefjes.json
+          retention-days: 7
+          if-no-files-found: error
