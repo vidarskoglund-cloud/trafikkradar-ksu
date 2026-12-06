@@ -5549,6 +5549,7 @@ window.KsuTrafficHealth=()=>{
  };
 };
 
+// Compact controls beside Leaflet
 // Three explicit map modes; temporary gesture pauses retain the existing auto timeout.
 (function(){
  const control=L.control({position:'topleft'});
