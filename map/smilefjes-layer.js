@@ -17,6 +17,12 @@
     }
     return data;
   }
+  function verifiedViolations(p,key){
+    const rows=p[key];
+    if(!Array.isArray(rows)||rows.some(v=>!v||typeof v.name!=='string'||!v.name.trim()||!Number.isInteger(v.grade)||v.grade<1||v.grade>3||v.grade>p.grade))return null;
+    if(p.grade>0&&(!rows.length||Math.max(...rows.map(v=>v.grade))!==p.grade))return null;
+    return rows;
+  }
   function groupPlaces(data){
     const groups=new Map();
     for(const p of parse(data).places){
@@ -46,6 +52,18 @@
       for(const p of group){
         add('strong',p.name);add('div',p.address+' '+p.postalCode+' '+p.postalPlace);
         add('div',grades[p.grade].label);add('div','Siste registrerte tilsyn: '+dateText(p.inspectionDate));
+        const details=verifiedViolations(p,'violations');
+        const themes=verifiedViolations(p,'violationThemes');
+        if(p.grade>0){
+          if(details && details.length){
+            add('strong','Kontrollpunkter med registrerte brudd');
+            for(const v of details)add('div','• '+v.name+' (karakter '+v.grade+')');
+          }else if(themes && themes.length){
+            add('strong','Områder med registrerte brudd');
+            for(const v of themes)add('div','• '+v.name+' (karakter '+v.grade+')');
+            add('small','Detaljerte kontrollpunkter er ikke tilgjengelige.');
+          }else add('small','Nærmere opplysninger om bruddene er ikke tilgjengelige.');
+        }
       }
       add('small','Kilde: Mattilsynet. Kildedato: '+dateText(data.sourceLastModified)+'. Resultatet gjelder tidspunktet for tilsynet.');
       const a=document.createElement('a');a.href='https://smilefjes.mattilsynet.no/';a.target='_blank';a.rel='noopener noreferrer';a.textContent='Sjekk hos Mattilsynet';node.appendChild(document.createElement('br'));node.appendChild(a);
@@ -91,6 +109,6 @@
     if(typeof timer.unref==='function')timer.unref();
     return {layer,refresh,dispose:()=>clearInterval(timer)};
   }
-  const api={parse,groupPlaces,grades,create};
+  const api={parse,groupPlaces,grades,create,verifiedViolations};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.KsuSmilefjes=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
