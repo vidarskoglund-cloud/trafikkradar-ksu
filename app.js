@@ -5563,7 +5563,7 @@ window.KsuTrafficHealth=()=>{
    button.setAttribute('aria-pressed',String(active));
    button.style.background=active?(key==='auto'?'#176344':'#153e59'):'#fff';
    button.style.color=active?'#fff':'#172b3b';
-   button.textContent=key==='center'?'⌖ Sentrum':key==='auto'?(mode==='paused'?'▷ Auto (pause)':'▷ Auto'):'✋ Manuell';
+   button.textContent=key==='center'?'⌖ Sentrum':key==='auto'?(mode==='paused'?'▷ Auto (pause)':'▷ Auto'):'✋︎ Manuell';
   }
  }
  control.onAdd=()=>{
