@@ -5,7 +5,7 @@
   "sourceUrl": "https://smilefjes.mattilsynet.no/",
   "license": "CC BY 4.0",
   "sourceLastModified": "2026-11-19T11:42:09+00:00",
-  "fetchedAt": "2026-12-06T20:08:05.469620+00:00",
+  "fetchedAt": "2026-12-06T20:31:22.890797+00:00",
   "sourceSha256": "5b768cc47cdb1a50f5724cab036f79bfd6f5b8a8baf6748dccc418db0d71b503",
   "newestInspection": "2026-11-17",
   "municipality": "1505",
@@ -25,6 +25,7 @@
       "lon": 7.732797288299763,
       "inspectionDate": "2026-03-17",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/atlanten_cafe.Z1603160810474212024DIQTF/",
       "violationThemes": []
     },
     {
@@ -39,6 +40,7 @@
       "lon": 7.729581188132245,
       "inspectionDate": "2026-03-17",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/azteko.Z2603171617051971056PEYWO/",
       "violationThemes": []
     },
     {
@@ -53,6 +55,7 @@
       "lon": 7.723291843460511,
       "inspectionDate": "2024-11-14",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/bestemors_hage.Z1409121114251680383BPKRY/",
       "violationThemes": []
     },
     {
@@ -67,6 +70,7 @@
       "lon": 7.727313519813407,
       "inspectionDate": "2026-03-18",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/boteco.Z1309011945176643252MTXYR/",
       "violationThemes": []
     },
     {
@@ -80,7 +84,8 @@
       "lat": 63.11047844793917,
       "lon": 7.781075001502677,
       "inspectionDate": "2026-03-23",
-      "grade": 0
+      "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/braud_sirkus.Z1006090416484561190RQZXB/"
     },
     {
       "id": "Z2603181108033612024OYKDA_Tilsynsobjekt",
@@ -94,6 +99,7 @@
       "lon": 7.733387486409558,
       "inspectionDate": "2026-03-18",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/bryggekanten_brasserie.Z2603181108033612024OYKDA/",
       "violationThemes": [
         {
           "name": "Lokaler og utstyr",
@@ -113,6 +119,7 @@
       "lon": 7.729567772710224,
       "inspectionDate": "2026-10-29",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/burger_king_kristiansund.Z2607071113225432025YSTJH/",
       "violationThemes": [
         {
           "name": "Lokaler og utstyr",
@@ -132,6 +139,7 @@
       "lon": 7.731757878139954,
       "inspectionDate": "2026-03-18",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/diner_thai_thai.Z2504011119539892025OCESZ/",
       "violationThemes": []
     },
     {
@@ -146,6 +154,7 @@
       "lon": 7.7329504214610285,
       "inspectionDate": "2026-01-26",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/espresso_house_kristiansund.Z1911132138078870127XLFTH/",
       "violationThemes": []
     },
     {
@@ -160,6 +169,7 @@
       "lon": 7.781075001502677,
       "inspectionDate": "2026-08-11",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/futura_bowling.Z2003040607011560128ELHMU/",
       "violationThemes": [
         {
           "name": "Merking og sporbarhet",
@@ -179,6 +189,7 @@
       "lon": 7.749881833985076,
       "inspectionDate": "2026-08-11",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/goma_pizza_og_grill.Z2406171028296811022GSENO/",
       "violationThemes": [
         {
           "name": "Merking og sporbarhet",
@@ -198,6 +209,7 @@
       "lon": 7.731890268752572,
       "inspectionDate": "2026-10-29",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/haandverkeren_restaurant.Z1901231345104733251LJFMA/",
       "violationThemes": [
         {
           "name": "Lokaler og utstyr",
@@ -217,6 +229,7 @@
       "lon": 7.7324495380973675,
       "inspectionDate": "2026-03-17",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/havnekontoret.Z2004271117220560127NVYSH/",
       "violationThemes": [
         {
           "name": "Lokaler og utstyr",
@@ -240,6 +253,7 @@
       "lon": 7.7329504214610285,
       "inspectionDate": "2026-03-18",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/jordbaerpikene_storkaia.Z2009221456311440127HEVOA/",
       "violationThemes": []
     },
     {
@@ -254,6 +268,7 @@
       "lon": 7.730104730268063,
       "inspectionDate": "2026-10-29",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/kafe_waldorff.Z2604091503387032024RPDSQ/",
       "violationThemes": []
     },
     {
@@ -268,6 +283,7 @@
       "lon": 7.781075001502677,
       "inspectionDate": "2026-03-18",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/kos_kafe_og_spiseri.Z2007021108121970128KHGPU/",
       "violationThemes": []
     },
     {
@@ -282,6 +298,7 @@
       "lon": 7.732323073025497,
       "inspectionDate": "2026-03-17",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/kranaskjaeret.Z1811221149312623252CZLOT/",
       "violationThemes": [
         {
           "name": "Lokaler og utstyr",
@@ -309,6 +326,7 @@
       "lon": 7.731349330494052,
       "inspectionDate": "2026-11-11",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/lille_bistro_sticks.Z1611241003250953252BMOWM/",
       "violationThemes": []
     },
     {
@@ -323,6 +341,7 @@
       "lon": 7.773937675693399,
       "inspectionDate": "2026-01-28",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/mcdonalds_kristiansund.Z2510272059275450127NJABS/",
       "violationThemes": []
     },
     {
@@ -337,6 +356,7 @@
       "lon": 7.729581188132245,
       "inspectionDate": "2026-03-17",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/mia_fusionlab.Z2603171623156341056PZDAJ/",
       "violationThemes": [
         {
           "name": "Mathåndtering og tilberedning",
@@ -360,6 +380,7 @@
       "lon": 7.732358887697206,
       "inspectionDate": "2026-03-17",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/namaste_indian_tandoori.Z2209141606020730128PSEKS/",
       "violationThemes": []
     },
     {
@@ -374,6 +395,7 @@
       "lon": 7.774849176568204,
       "inspectionDate": "2026-03-18",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/neptun_lekeland_as.Z1905061402403420127VPFLU/",
       "violationThemes": []
     },
     {
@@ -388,6 +410,7 @@
       "lon": 7.729843665173126,
       "inspectionDate": "2026-06-12",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/plan_a.Z2606151225584241070SNBFZ/",
       "violationThemes": [
         {
           "name": "Lokaler og utstyr",
@@ -411,6 +434,7 @@
       "lon": 7.733601074802182,
       "inspectionDate": "2026-03-18",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/poppel.Z2409031659257720127AXDHW/",
       "violationThemes": [
         {
           "name": "Lokaler og utstyr",
@@ -430,6 +454,7 @@
       "lon": 7.728302720523693,
       "inspectionDate": "2025-10-15",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/patar.Z2507220923419590128WPTKC/",
       "violationThemes": [
         {
           "name": "Lokaler og utstyr",
@@ -449,6 +474,7 @@
       "lon": 7.821293497909285,
       "inspectionDate": "2026-03-18",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/frei/rensvik_pizza_grill.Z1810151241261422025DNSZQ/",
       "violationThemes": []
     },
     {
@@ -463,6 +489,7 @@
       "lon": 7.731757878139954,
       "inspectionDate": "2025-10-27",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/radhus_go2grill_sportsbar.Z2505201151350870128PNJLK/",
       "violationThemes": []
     },
     {
@@ -477,6 +504,7 @@
       "lon": 7.781075001502677,
       "inspectionDate": "2026-03-18",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/sabrura_futura.Z2004220751585650128NHXOV/",
       "violationThemes": []
     },
     {
@@ -491,6 +519,7 @@
       "lon": 7.731757878139954,
       "inspectionDate": "2026-11-11",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/samba_house_as.Z2610062153182170127RGXGR/",
       "violationThemes": []
     },
     {
@@ -505,6 +534,7 @@
       "lon": 7.827175561343991,
       "inspectionDate": "2026-03-16",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/select_service_partner.Z1006090416386241190CXNYP/",
       "violationThemes": []
     },
     {
@@ -518,7 +548,8 @@
       "lat": 63.11047844793917,
       "lon": 7.781075001502677,
       "inspectionDate": "2026-03-23",
-      "grade": 0
+      "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/smaka.Z1907021631037250128SQRDH/"
     },
     {
       "id": "Z1702200925015632024LZXPN_Tilsynsobjekt",
@@ -532,6 +563,7 @@
       "lon": 7.729567772710224,
       "inspectionDate": "2026-04-15",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/sushi_chinahouse.Z1702200925015632024LZXPN/",
       "violationThemes": []
     },
     {
@@ -546,6 +578,7 @@
       "lon": 7.734834505731184,
       "inspectionDate": "2026-03-17",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/sorom_restaurant_thon_hotel_kristiansund.Z1007090937007641011SNCDN/",
       "violationThemes": [
         {
           "name": "Lokaler og utstyr",
@@ -565,6 +598,7 @@
       "lon": 7.73099690002492,
       "inspectionDate": "2026-06-11",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/the_social.Z1006090416559821190UQIEV/",
       "violationThemes": []
     },
     {
@@ -579,6 +613,7 @@
       "lon": 7.788955216672026,
       "inspectionDate": "2026-03-18",
       "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/tor_sevaldsen_kafe.Z1503021403454573217OXQWZ/",
       "violationThemes": []
     },
     {
@@ -593,6 +628,7 @@
       "lon": 7.730227573163121,
       "inspectionDate": "2026-03-17",
       "grade": 1,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/venezia_restaurant_pizzeria.Z2401111532484470128XLWAG/",
       "violationThemes": [
         {
           "name": "Lokaler og utstyr",
