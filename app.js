@@ -204,23 +204,25 @@ async function refreshWaterMap(){
   if(!response.ok)throw Error('HTTP '+response.status);
   const data=await response.json();
   if(!data.ok||!Array.isArray(data.notices))throw Error('Invalid feed');
-  const rows=await Promise.all(data.notices.filter(n=>n.incident_status==='boil_advisory_reported').map(async n=>{
+  const rows=await Promise.all(data.notices.filter(n=>['boil_advisory_reported','water_leak_reported'].includes(n.incident_status)).map(async n=>{
    // Start with explicitly named streets; do not infer a precise outage boundary.
    const match=String(n.title||'').match(/\bi\s+([\p{Lu}][\p{L} .'-]{1,65}?(?:gate|gata|veien|vegen))(?=\s|$|[,.–-])/u);
    if(!match)return null;
-   const area=await resolvePoliceStreet(match[1].trim());
+   const street=match[1].trim().replace(/^Fredriciaveien$/i,'Fredericiaveien');
+   const area=await resolvePoliceStreet(street);
    return area?{n,area}:null;
   }));
   waterMapRows=rows.filter(Boolean);waterMapCheckedAt=Date.now();
   waterNoticeLayer.clearLayers();
   for(const {n,area} of waterMapRows){
    const popup=document.createElement('div');
-   const heading=document.createElement('strong');heading.textContent=area.name+' – kokeanbefaling';
+   const label=n.incident_status==='water_leak_reported'?'Vannlekkasje sist meldt':'Kokeanbefaling';
+   const heading=document.createElement('strong');heading.textContent=area.name+' – '+label;
    const note=document.createElement('div');note.textContent='Sist meldt av kommunen. Omtrentlig gateplassering, ikke avgrensning av berørt område.';
    const link=document.createElement('a');link.href=n.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Les kommunens originalmelding';
    popup.append(heading,note,link);
    const icon=localEventIcon('water');
-   L.marker([area.lat,area.lon],{icon,title:area.name+' – kokeanbefaling',localEventId:String(n.id)}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(waterNoticeLayer);
+   L.marker([area.lat,area.lon],{icon,title:area.name+' – '+label,localEventId:String(n.id)}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(waterNoticeLayer);
   }
  }catch(_){waterMapRows=[];waterNoticeLayer.clearLayers();waterFocusUntil=0;}
  finally{waterMapPending=false;}
@@ -4716,7 +4718,7 @@ function renderProximityAlert(list){
     }
   }else if(source==='water'){
     const row=waterMapRows.find(({n})=>String(n.id)===String(id));
-    if(row&&now-waterMapCheckedAt<=600000&&mapTrafficLayerEnabled('water')){text='💧 '+row.area.name+' · Kokeanbefaling sist meldt';tone='water';}
+    if(row&&now-waterMapCheckedAt<=600000&&mapTrafficLayerEnabled('water')){text='💧 '+row.area.name+' · '+(row.n.incident_status==='water_leak_reported'?'Vannlekkasje sist meldt':'Kokeanbefaling sist meldt');tone='water';}
   }else if(source==='police'){
     const row=policeResolved.find(({item})=>String(item.id)===String(id));
     if(row&&mapTrafficLayerEnabled('police')&&localEventMarker('police',id)){text='Politi · '+row.area.name+' · '+row.item.label+(row.item.active?'':' · Avsluttet');tone='police';}
