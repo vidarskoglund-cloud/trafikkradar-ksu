@@ -163,10 +163,29 @@ for key,(date,row,grade) in candidates:
 print('Registry outcomes:',dict(register))
 if register['registry API error']:
     raise RuntimeError('Unverified registry; retaining last complete data')
+# Match official restaurant hrefs to the CSV object ID, never by name.
+from html.parser import HTMLParser
+class OfficialLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = collections.defaultdict(set)
+    def handle_starttag(self, tag, attrs):
+        if tag != 'a':
+            return
+        href = dict(attrs).get('href') or ''
+        url = urllib.parse.urljoin('https://smilefjes.mattilsynet.no/kommune/kristiansund/', href)
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme != 'https' or parts.netloc != 'smilefjes.mattilsynet.no' or parts.query or parts.fragment:
+            return
+        match = re.fullmatch(r'/spisested/[A-Za-z0-9_%.-]+/[A-Za-z0-9_%.-]+[.]([A-Za-z0-9]+)/?', parts.path)
+        if match:
+            self.links[match.group(1) + '_Tilsynsobjekt'].add(url)
+official_links = OfficialLinks()
 try:
     req = urllib.request.Request('https://smilefjes.mattilsynet.no/kommune/kristiansund/',headers={'User-Agent':'KristiansundLive data-quality probe'})
     with urllib.request.urlopen(req,timeout=15) as response:
         html = response.read(2000000).decode('utf-8',errors='replace')
+    official_links.feed(html)
     match = re.search(r'(\d+)\s+spisesteder',html,re.I)
     print('Official municipality page count:', match.group(1) if match else 'not parsed')
 except Exception as exc:
@@ -185,6 +204,11 @@ for key,(date,row,grade) in candidates:
         continue
     lat,lon = located[key]
     records.append(dict(id=key, inspectionId=row['tilsynid'], name=row['navn'], address=row['adrlinje1'], postalCode=row['postnr'], postalPlace=row['poststed'], municipality='1505', lat=lat, lon=lon, inspectionDate=date.isoformat(), grade=grade))
+for record in records:
+    urls = official_links.links.get(record['id'], set())
+    if len(urls) == 1:
+        record['restaurantUrl'] = next(iter(urls))
+print('Official restaurant links matched:', sum('restaurantUrl' in r for r in records), 'of', len(records))
 records.sort(key=lambda r:(r['name'].casefold(),r['id']))
 if not records or invalid or not modified:
     raise ValueError('No safe preview or invalid source rows')
