@@ -8,23 +8,32 @@ function fixture(camera=false,gesture=false){
  const source=src.slice(src.indexOf('function localMapControlAction('),src.indexOf('function holdManualMapControl(){'));
  assert.ok(source.includes('function localMapControlAction'));
  const setup=new Function('actions','cameraPopupOpen','manualGestureActive',`
- let autoMapTransition=true,manualMapUntil=Date.now()+120000;
+ let autoMapTransition=true,manualMapUntil=Date.now()+120000,explicitMapMode='auto',manualBannerTarget=null;
+ const SMART_MAP_MANUAL_MS=120000;
  let idleViewStartedAt=5,idleViewPhase=1,idleGlimpseSince=5,overflightIntroUntil=1,smartMapTarget={key:'fly:old',rank:4},smartMapChangedAt=1,smartMapLastTrafficAt=1,smartMapLastMoveAt=1;
  const planes=[],map={stop:()=>actions.push('stop'),closePopup:()=>actions.push('close'),fitBounds:(bounds,opts)=>actions.push(['center',bounds,opts])};
  const kristiansundPoint=()=>[63.1103,7.7279],areaBounds=(...a)=>a,settings=()=>({});
  `+`
- function holdManualMapControl(){manualMapUntil=Date.now()+120000;actions.push('pause');}
+ function holdManualMapControl(){actions.push('pause');realHoldManualMapControl();}
  function fitMap(){actions.push('resume');}
  function updateMapFocusStatus(){actions.push('status');}
- `+source+`
- return {run:localMapControlAction,state:()=>({manualMapUntil,smartMapTarget,smartMapLastMoveAt})};
+ `+source+src.slice(src.indexOf('function holdManualMapControl(){'),src.indexOf("map.on('zoomstart'",src.indexOf('function holdManualMapControl(){'))).replace('function holdManualMapControl(){','function realHoldManualMapControl(){')+`
+ return {run:localMapControlAction,hold:holdManualMapControl,state:()=>({explicitMapMode,manualMapUntil,smartMapTarget,smartMapLastMoveAt})};
  `);
  return {...setup(actions,camera,gesture),actions};
 }
-test('center uses the city and retains a two-minute manual pause',()=>{
+test('center uses the approved 1.2 NM view and stays fixed until Auto',()=>{
  const f=fixture();assert.equal(f.run('center'),true);
- assert.deepEqual(f.actions,['stop','close','pause',['center',[63.1103,7.7279,3],{padding:[28,28],maxZoom:14,animate:false}],'status']);
- assert.ok(f.state().manualMapUntil>Date.now());
+ assert.deepEqual(f.actions,['stop','close','pause','status',['center',[63.1103,7.7279,1.2],{padding:[20,20],maxZoom:14,animate:false}],'status']);
+ assert.equal(f.state().explicitMapMode,'center');
+ assert.equal(f.state().manualMapUntil,Infinity);
+ f.run('resume');assert.equal(f.state().explicitMapMode,'auto');assert.equal(f.state().manualMapUntil,0);
+});
+test('manual mode persists; gestures in auto retain a bounded two-minute pause',()=>{
+ const f=fixture();assert.equal(f.run('manual'),true);
+ assert.equal(f.state().explicitMapMode,'manual');assert.equal(f.state().manualMapUntil,Infinity);
+ f.run('resume');const before=Date.now();f.hold();
+ assert.ok(f.state().manualMapUntil>=before+120000&&f.state().manualMapUntil<=Date.now()+120000);
 });
 test('resume clears manual pause and stale focus before evaluating current traffic',()=>{
  const f=fixture();assert.equal(f.run('resume'),true);
@@ -92,4 +101,11 @@ test('persistent vessel names are restricted to focus at all zooms, and camera m
  assert.deepEqual(icon.iconSize,[26,26]);
  assert.deepEqual(icon.iconAnchor,[13,13]);
  assert.match(html,/\.harbor-camera-icon\{[^}]*width:26px;height:26px/);
+});
+
+ test('map controls stack on the left and retain touch target height',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ assert.match(src,/L\.control\(\{position:'topleft'\}\)/);
+ assert.match(html,/\.live-map-controls\{flex-direction:column!important;align-items:stretch;width:max-content\}/);
+ assert.match(html,/@media\(pointer:coarse\)\{\.live-map-controls button\{min-height:40px\}\}/);
 });
