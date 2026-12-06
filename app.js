@@ -1759,6 +1759,7 @@ function idleCandidates(list){
   return list.slice().sort((a,b)=>a.d-b.d).filter(p=>nm(p.d)>50).slice(0,3);
 }
 let idleViewStartedAt=null, idleViewPhase=-1, manualMapUntil=0;
+let explicitMapMode='auto';
 function idleViewPlan(elapsedMs){
   const seconds=(elapsedMs/1000)%60;
   if(seconds<32)return {phase:0,radius:25};
@@ -1787,7 +1788,7 @@ function focusIdleCandidate(list,advance=false){
   }
   return true;
 }
-map.on('dragstart',()=>{manualMapUntil=cameraPopupOpen?Number.POSITIVE_INFINITY:Date.now()+120000;idleViewStartedAt=null;idleViewPhase=-1;updateMapFocusStatus();});
+map.on('dragstart',()=>{if(explicitMapMode==='center')explicitMapMode='manual';manualMapUntil=cameraPopupOpen||explicitMapMode!=='auto'?Number.POSITIVE_INFINITY:Date.now()+120000;idleViewStartedAt=null;idleViewPhase=-1;updateMapFocusStatus();});
 function confirmedKsuArrival(p){
   const info=ksuFlightInfo(p);
   // An explicit departure or cancellation takes precedence over an older route.
@@ -2398,14 +2399,19 @@ function fitMap(list,s){
 // while an automatic flyToBounds transition is already in progress.
 // Explicit map controls use the same two-minute pause as a map gesture.
 function localMapControlAction(action){
- if(cameraPopupOpen||manualGestureActive||!['center','resume'].includes(action))return false;
+ if(cameraPopupOpen||manualGestureActive||!['center','resume','manual'].includes(action))return false;
  if(autoMapTransition){map.stop();autoMapTransition=false;}
  map.closePopup();
- if(action==='center'){
+ if(action==='center'||action==='manual'){
+  explicitMapMode=action;
   holdManualMapControl();
+  if(action==='center'){
   const [lat,lon]=kristiansundPoint();
   map.fitBounds(areaBounds(lat,lon,3),{padding:[28,28],maxZoom:14,animate:false});
+  explicitMapMode='center';
+  }
  }else{
+  explicitMapMode='auto';
   manualMapUntil=0;
   idleViewStartedAt=null;idleViewPhase=-1;idleGlimpseSince=null;
   overflightIntroUntil=0;smartMapTarget={key:'normal',rank:0};
@@ -2418,7 +2424,7 @@ function localMapControlAction(action){
 function holdManualMapControl(){
  manualBannerTarget=null;
  const until=Date.now()+SMART_MAP_MANUAL_MS;
- manualMapUntil=cameraPopupOpen?Number.POSITIVE_INFINITY:until;
+ manualMapUntil=cameraPopupOpen||explicitMapMode!=='auto'?Number.POSITIVE_INFINITY:until;
  overflightIntroUntil=0;
  idleViewStartedAt=null;
  idleViewPhase=-1;
@@ -2430,6 +2436,7 @@ map.on('zoomstart',()=>{
 const gestureSurface=map.getContainer();
 let touchOrigin=null,lastTouchHoldAt=0,manualGestureActive=false;
 function beginManualGesture(){
+ if(explicitMapMode==='center')explicitMapMode='manual';
  manualGestureActive=true;
  holdManualMapControl();
  if(autoMapTransition){map.stop();autoMapTransition=false;}
@@ -2452,9 +2459,9 @@ gestureSurface.addEventListener('touchmove',event=>{
 gestureSurface.addEventListener('touchend',event=>{if(!event.touches.length)finishManualGesture();},{passive:true,capture:true});
 gestureSurface.addEventListener('touchcancel',finishManualGesture,{passive:true,capture:true});
 gestureSurface.addEventListener('click',event=>{
- if(event.target.closest?.('.leaflet-control-zoom-in,.leaflet-control-zoom-out')){holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}}
+ if(event.target.closest?.('.leaflet-control-zoom-in,.leaflet-control-zoom-out')){if(explicitMapMode==='center')explicitMapMode='manual';holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}}
 },true);
-gestureSurface.addEventListener('wheel',()=>{holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}},{passive:true,capture:true});
+gestureSurface.addEventListener('wheel',()=>{if(explicitMapMode==='center')explicitMapMode='manual';holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}},{passive:true,capture:true});
 map.on('dragend',holdManualMapControl);
 map.on('zoomend',()=>{if(manualGestureActive)holdManualMapControl();});
 function airportLabel(a){
@@ -5542,30 +5549,33 @@ window.KsuTrafficHealth=()=>{
  };
 };
 
-// Compact controls beside Leaflet's zoom buttons, also available in fullscreen.
+// Three explicit map modes; temporary gesture pauses retain the existing auto timeout.
 (function(){
  const control=L.control({position:'topleft'});
- let center,auto;
+ const buttons={};
  function paint(){
-  if(!auto||!center)return;
   const blocked=cameraPopupOpen||manualGestureActive;
-  const paused=Date.now()<manualMapUntil;
-  center.disabled=blocked;
-  auto.disabled=blocked||!paused;
-  const label=paused?'Start auto':'Auto på';
-  if(auto.textContent!==label)auto.textContent=label;
-  auto.dataset.state=paused?'paused':'auto';
-  auto.title=paused?'Gjenoppta automatisk kartstyring nå':'Automatisk kartstyring er aktiv';
-  auto.setAttribute('aria-label',auto.title);
+  const mode=explicitMapMode==='auto'&&Date.now()<manualMapUntil?'paused':explicitMapMode;
+  for(const [key,button] of Object.entries(buttons)){
+   const active=mode===key;
+   button.disabled=blocked;
+   button.setAttribute('aria-pressed',String(active));
+   button.style.background=active?(key==='auto'?'#176344':'#153e59'):'#fff';
+   button.style.color=active?'#fff':'#172b3b';
+   button.textContent=key==='center'?'⌖ Sentrum':key==='auto'?(mode==='paused'?'▷ Auto (pause)':'▷ Auto'):'✋ Manuell';
+  }
  }
  control.onAdd=()=>{
   const root=L.DomUtil.create('div','leaflet-bar live-map-controls');
-  root.setAttribute('role','group');root.setAttribute('aria-label','Kartstyring');
-  center=L.DomUtil.create('button','live-map-center',root);
-  center.type='button';center.textContent='Sentrum';center.title='Vis Kristiansund sentrum og pause automatisk kartstyring i to minutter';
-  auto=L.DomUtil.create('button','live-map-auto',root);auto.type='button';
-  center.addEventListener('click',()=>{localMapControlAction('center');paint();});
-  auto.addEventListener('click',()=>{localMapControlAction('resume');paint();});
+  root.style.flexDirection='row';
+  root.style.maxWidth='calc(100vw - 100px)';
+  root.setAttribute('role','group');root.setAttribute('aria-label','Kartmodus');
+  for(const [key,action,title] of [['center','center','Fast oversikt over Kristiansund'],['auto','resume','Automatisk kartstyring'],['manual','manual','Styr kartet selv']]){
+   const button=L.DomUtil.create('button','live-map-'+key,root);
+   buttons[key]=button;button.type='button';button.title=title;
+   button.style.minWidth='0';button.style.borderTop='0';button.style.padding='5px 8px';
+   button.addEventListener('click',()=>{localMapControlAction(action);paint();});
+  }
   L.DomEvent.disableClickPropagation(root);L.DomEvent.disableScrollPropagation(root);
   paint();return root;
  };
