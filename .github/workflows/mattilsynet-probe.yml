@@ -24,10 +24,11 @@ jobs:
           except UnicodeDecodeError:
               data = raw.decode('cp1252')
           reader = csv.DictReader(io.StringIO(data), delimiter=';')
-          required = {'tilsynsobjektid','orgnummer','navn','adrlinje1','postnr','poststed','tilsynid','dato','karakter'}
+          required = {'tilsynsobjektid','orgnummer','navn','adrlinje1','postnr','poststed','tilsynid','dato','total_karakter'}
           if not reader.fieldnames:
               raise ValueError('Empty CSV')
           reader.fieldnames = [x.strip().lower() for x in reader.fieldnames]
+          print('Observed CSV columns:', ', '.join(reader.fieldnames), flush=True)
           missing = required - set(reader.fieldnames)
           if missing:
               raise ValueError('Missing columns: ' + ', '.join(sorted(missing)))
@@ -40,7 +41,7 @@ jobs:
               try:
                   key = row['tilsynsobjektid'].strip()
                   date = datetime.datetime.strptime(row['dato'].strip(), '%d%m%Y').date()
-                  grade = int(row['karakter'])
+                  grade = int(row['total_karakter'])
                   if not key or grade not in range(4) or date > datetime.date.today():
                       raise ValueError()
               except (ValueError, TypeError, AttributeError):
@@ -60,6 +61,8 @@ jobs:
           print('CSV bytes:', len(raw))
           print('Columns:', ', '.join(reader.fieldnames))
           print('Rows:', count, 'invalid:', invalid)
+          if invalid:
+              print('WARNING: Invalid rows require review before publication')
           print('Unique inspection objects:', len(latest))
           print('Newest inspection:', newest)
           print('Same-day conflicts nationwide:', len(conflicts))
