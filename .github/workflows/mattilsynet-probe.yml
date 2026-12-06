@@ -3,9 +3,11 @@ on:
   push:
     branches:
       - test/mattilsynet-smilefjes
+      - feature/smilefjes-kravpunkter
       - main
     paths:
       - 'scripts/build-smilefjes.py'
+      - 'scripts/enrich-smilefjes.py'
       - 'map/smilefjes-layer.js'
       - 'tests/smilefjes-layer.test.js'
       - 'index.html'
@@ -13,6 +15,7 @@ on:
   pull_request:
     paths:
       - 'scripts/build-smilefjes.py'
+      - 'scripts/enrich-smilefjes.py'
       - 'map/smilefjes-layer.js'
       - 'tests/smilefjes-layer.test.js'
       - '.github/workflows/mattilsynet-probe.yml'
@@ -34,7 +37,7 @@ jobs:
         run: |
           node --check map/smilefjes-layer.js
           node --test tests/smilefjes-layer.test.js
-          python3 -m py_compile scripts/build-smilefjes.py
+          python3 -m py_compile scripts/build-smilefjes.py scripts/enrich-smilefjes.py
       - name: Restore address and business cache
         uses: actions/cache@v4
         with:
@@ -50,6 +53,8 @@ jobs:
           set -euo pipefail
           curl --fail --location --retry 2 --max-time 60 --max-filesize 100000000 --dump-header "$RUNNER_TEMP/tilsyn.headers" --output "$RUNNER_TEMP/tilsyn.csv" https://smilefjes.mattilsynet.no/api/tilsyn.csv
           python3 scripts/build-smilefjes.py "$RUNNER_TEMP/tilsyn.csv"
+          curl --fail --location --retry 2 --max-time 120 --max-filesize 250000000 --dump-header "$RUNNER_TEMP/kravpunkter.headers" --output "$RUNNER_TEMP/kravpunkter.csv" https://smilefjes.mattilsynet.no/api/kravpunkter.csv
+          python3 scripts/enrich-smilefjes.py "$RUNNER_TEMP/smilefjes-preview/smilefjes.json" "$RUNNER_TEMP/kravpunkter.csv" "$RUNNER_TEMP/kravpunkter.headers"
           node -e 'const fs=require("node:fs");require("./map/smilefjes-layer.js").parse(JSON.parse(fs.readFileSync(process.argv[1],"utf8")))' "$RUNNER_TEMP/smilefjes-preview/smilefjes.json"
       - name: Upload validated data
         uses: actions/upload-artifact@v4
