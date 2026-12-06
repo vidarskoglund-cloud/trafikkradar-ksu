@@ -9,13 +9,14 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Download and inspect official CSV
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --retry 2 --max-time 60 --max-filesize 100000000 --output "$RUNNER_TEMP/tilsyn.csv" https://smilefjes.mattilsynet.no/api/tilsyn.csv
+          curl --fail --location --retry 2 --max-time 60 --max-filesize 100000000 --dump-header "$RUNNER_TEMP/tilsyn.headers" --output "$RUNNER_TEMP/tilsyn.csv" https://smilefjes.mattilsynet.no/api/tilsyn.csv
+          grep -iE "^(last-modified|etag|date):" "$RUNNER_TEMP/tilsyn.headers" || true
           python3 - "$RUNNER_TEMP/tilsyn.csv" <<'PY'
           import csv, sys, io, collections, datetime, re
           raw = open(sys.argv[1], 'rb').read()
@@ -70,4 +71,43 @@ jobs:
           print('Local same-day conflicts:', sum(k in conflicts for k,v in local))
           print('Local postal names:', dict(collections.Counter(v[1]['poststed'] for k,v in local)))
           print('Local candidates with missing address:', sum(not (v[1]['adrlinje1'] or '').strip() for k,v in local))
+          import urllib.parse, urllib.request, json, time, unicodedata, math
+          def norm(s):
+              return re.sub(r'\s+', '', unicodedata.normalize('NFC', str(s or '')).casefold())
+          postal = {str(n) for n in [*range(6500,6530),*range(6546,6550)]}
+          candidates = [(k,v) for k,v in latest.items() if (v[1]['postnr'] or '').strip() in postal or any(k==lk for lk,_ in local)]
+          outcomes = collections.Counter()
+          statuses = collections.Counter()
+          for key,(date,row,grade) in candidates:
+              statuses[row.get('status','')] += 1
+              if key in conflicts:
+                  outcomes['conflicting inspection'] += 1
+                  continue
+              address = (row['adrlinje1'] or '').strip()
+              postcode = (row['postnr'] or '').strip()
+              if not address or not postcode:
+                  outcomes['incomplete address'] += 1
+                  continue
+              query = urllib.parse.urlencode({'sok':address,'kommunenummer':'1505','postnummer':postcode,'treffPerSide':100})
+              try:
+                  with urllib.request.urlopen('https://api.kartverket.no/adresser/v1/sok?'+query, timeout=8) as response:
+                      data = json.load(response)
+                  points = set()
+                  for hit in data.get('adresser',[]):
+                      if str(hit.get('kommunenummer')) != '1505' or str(hit.get('postnummer')) != postcode or norm(hit.get('adressetekst')) != norm(address):
+                          continue
+                      pt = hit.get('representasjonspunkt') or {}
+                      lat,lon = float(pt['lat']),float(pt['lon'])
+                      if math.isfinite(lat) and math.isfinite(lon) and 62.9 < lat < 63.3 and 7.5 < lon < 8.1:
+                          points.add((lat,lon))
+                  outcomes['exact unique address' if len(points)==1 else 'ambiguous' if points else 'no exact address'] += 1
+              except Exception as exc:
+                  outcomes['API or data error'] += 1
+                  print('Address query failed:', type(exc).__name__, getattr(exc,'code',''))
+              time.sleep(0.25)
+          print('Expanded candidate count:', len(candidates))
+          print('Observed inspection statuses:', dict(statuses))
+          print('Kartverket outcomes:', dict(outcomes))
+          if outcomes['API or data error']:
+              raise RuntimeError('Address validation incomplete due to API or data errors')
           PY
