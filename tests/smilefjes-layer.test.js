@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+const test=require('node:test');
+const {parse,groupPlaces,grades,create}=require('../map/smilefjes-layer.js');
+const place={id:'a',municipality:'1505',name:'Teststed',address:'Testgate 1',lat:63.11,lon:7.73,grade:0,inspectionDate:'2026-11-17'};
+function dataset(places=[place]){return {schemaVersion:1,source:'Mattilsynet',municipality:'1505',candidateCount:places.length,mappedCount:places.length,omittedCount:0,places};}
+test('grade mapping',()=>assert.deepEqual(grades.map(g=>g.face),['smile','smile','neutral','sad']));
+test('valid data and shared address grouping',()=>{const d=dataset([place,{...place,id:'b',grade:2},{...place,id:'c',lat:63.12}]);assert.equal(parse(d),d);assert.deepEqual(groupPlaces(d).map(g=>g.length),[2,1]);});
+test('reject invalid source and inconsistent counts',()=>{assert.throws(()=>parse({...dataset(),source:'unknown'}));assert.throws(()=>parse({...dataset(),mappedCount:0}));});
+test('reject duplicate ids, wrong municipality, invalid grade, location and date',()=>{assert.throws(()=>parse(dataset([place,place])));for(const patch of [{municipality:'1506'},{grade:4},{lat:NaN},{lon:0},{inspectionDate:'2026-02-30'},{name:''}])assert.throws(()=>parse(dataset([{...place,...patch}])));});
+test('layer disabled initially and no map movement',()=>{const layers=new Set();let requests=0;const map={hasLayer:x=>layers.has(x),removeLayer:x=>layers.delete(x)};const L={layerGroup:()=>({addTo:()=>layers.add('layer')})};const input={checked:true,addEventListener:()=>{}};const old=global.fetch;global.fetch=()=>{requests++;throw Error('unexpected request');};try{create(L,map,input,{textContent:''});assert.equal(input.checked,false);assert.equal(layers.size,0);assert.equal(requests,0);}finally{global.fetch=old;}});
