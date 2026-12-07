@@ -15,7 +15,7 @@ function setup({target=null,manual=false,plane=null,vessel=null,source='direct'}
  const body={dataset:{liveSource:source}};
  const ctx=vm.createContext({
   Date,Number,String,smartMapTarget:target,
-  manualMapUntil:manual?now+60000:0,
+  explicitMapMode:'auto',manualMapUntil:manual?now+60000:0,
   planes:plane?[plane]:[],
   vessels:vessel?[vessel]:[],
   renderProximityAlert:list=>bannerCalls.push(list),
