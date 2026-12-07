@@ -2400,7 +2400,7 @@ function fitCenterMap(list,now,force=false){
  // Never wait for cooldown if a target has left the area or the viewport resized.
  if(!force&&!resized&&!changed&&now-state.lastMoveAt<CENTER_MOVE_MS)return;
  if(!force&&!resized&&!changed&&map.getZoom()===frame.zoom&&
-   (!target||map.getBounds().pad(-0.2).contains([target.lat,target.lon])))return;
+   (target?map.getBounds().pad(-0.2).contains([target.lat,target.lon]):map.distance(map.getCenter(),frame.center)<5))return;
  if(changed){
   state.key=key;state.label=target?.label||'';state.startedAt=now;
   if(target?.event)state.seen.add(key);
@@ -2410,7 +2410,9 @@ function fitCenterMap(list,now,force=false){
  if(map.getZoom()===frame.zoom&&Math.hypot(a.x-b.x,a.y-b.y)<2){updateMapFocusStatus(now);return;}
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  // setView avoids flyTo's intermediate zoom-out beyond the permitted overview.
- const animate=!reduced&&!force&&!resized;
+ const animate=!reduced&&!force&&!resized&&map.getZoom()===frame.zoom;
+ // Zoom and pan together can temporarily expose a different region in Leaflet.
+ // Only animate same-scale pans; zoom changes use the clamped final viewport.
  autoMapTransition=true;
  map.once('moveend',()=>{autoMapTransition=false;});
  map.setView(frame.center,frame.zoom,{animate,pan:{animate,duration:1.2},zoom:{animate}});
