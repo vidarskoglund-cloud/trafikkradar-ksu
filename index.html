@@ -2668,7 +2668,7 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261207-centerfocus1"></script>
+<script src="app.js?v=20261207-centerfocus2"></script>
 <script src="map/smilefjes-layer.js?v=6"></script>
 <script>if(window.KsuSmilefjes && typeof map!=="undefined"){try{window.KsuSmilefjes.create(L,map,document.getElementById("map-layer-smilefjes"),document.getElementById("smilefjes-layer-status"));}catch(e){document.getElementById("smilefjes-layer-status").textContent="Spisesteder: kartlaget kunne ikke startes.";}}</script>
 <script src="offshore-map.js?v=3"></script>
@@ -3090,6 +3090,11 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
   catch(_){error=true;}
   finally{busy=false;render();}
  }
+ // Read-only focus candidates; no additional Entur requests.
+ window.KsuCenterMovingBuses=(now=Date.now())=>{
+  if(!checkbox.checked||error||!lastSuccess||now-lastSuccess>30000)return [];
+  return [...markers.values()].filter(({v,lastMovement:m})=>v.at_stop!==true&&now-v.time<=60000&&m&&now-m.at<=45000&&m.estimatedKmh>=3&&m.estimatedKmh<=130).map(({v})=>({vehicle_id:v.vehicle_id,route:v.route,lat:v.lat,lon:v.lon}));
+ };
  window.KsuBusDiagnostics=()=>({...diagnostics,latestChanges:diagnostics.latestChanges.map(x=>({...x})),visibleBuses:markers.size,sourceError:error});
  refresh();setInterval(refresh,10000);setInterval(()=>{if(data.length)render();},10000);
 })();
