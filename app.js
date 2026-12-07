@@ -287,14 +287,14 @@ let cameraPopupOpen=false, harborCamerasRendered=false;
 function holdCameraView(){
  cameraPopupOpen=true;
  // Cancel any automatic animated relocation already in progress.
- map.stop();
- holdManualMapControl();
+ map.stop();autoMapTransition=false;
+ holdManualMapControl(true);
  manualMapUntil=Number.POSITIVE_INFINITY;
  updateMapFocusStatus();
 }
 function releaseCameraView(){
  cameraPopupOpen=false;
- holdManualMapControl();
+ holdManualMapControl(true);
 }
 function harborCameraIcon(){
  return L.divIcon({
@@ -1789,6 +1789,8 @@ function idleCandidates(list){
 }
 let idleViewStartedAt=null, idleViewPhase=-1, manualMapUntil=0;
 let explicitMapMode='auto';
+const CENTER_RADIUS_NM=1.2,CENTER_MOVE_MS=10000,CENTER_EVENT_MS=25000,CENTER_ROTATE_MS=45000;
+let centerFocusState={key:'normal',label:'',startedAt:0,lastMoveAt:0,seen:new Set(),size:''};
 function idleViewPlan(elapsedMs){
   const seconds=(elapsedMs/1000)%60;
   if(seconds<32)return {phase:0,radius:25};
@@ -2060,6 +2062,7 @@ const SMART_MAP_MOVE_COOLDOWN_MS=12000;
 /* Header status describes the actual automatic map target, not the aircraft
    remembered in the information panel. Counts are shown in the stats row. */
 function mapFocusStatusText(now=Date.now()){
+  if(explicitMapMode==='center'&&!cameraPopupOpen)return centerFocusState.label?'Sentrum · '+centerFocusState.label:'Sentrum · oversikt';
   if(now<manualMapUntil)return 'Kartvisning valgt manuelt';
   const key=String(smartMapTarget?.key||'');
   if(key.startsWith('thunder:'))return 'Viser lyn og torden ved Kristiansund';
@@ -2274,7 +2277,7 @@ function idleAircraftGlimpse(list,now){
 // Pan only when hidden/near the covered edge; leave ordinary map focus intact.
 let immersiveVisibilityPending=false;
 function ensureImmersiveTargetVisible(){
- if(cameraPopupOpen)return;
+ if(cameraPopupOpen||explicitMapMode==='center')return;
  if(!document.body.classList.contains('radar-immersive'))return;
  const panel=document.querySelector('.nearest-panel');
  const mapElement=map.getContainer();
@@ -2310,7 +2313,7 @@ function ensureImmersiveTargetVisible(){
   map.panBy([dx,dy],{animate:false});
 }
 function queueImmersiveTargetVisibility(){
- if(immersiveVisibilityPending)return;
+ if(explicitMapMode==='center')return; if(immersiveVisibilityPending)return;
  immersiveVisibilityPending=true;
  requestAnimationFrame(()=>{
   immersiveVisibilityPending=false;
@@ -2318,9 +2321,106 @@ function queueImmersiveTargetVisibility(){
  });
 }
 window.KsuEnsureSelectedVisible=queueImmersiveTargetVisibility;
+// Sentrum has its own bounded camera policy. Its largest permitted viewport
+// is the existing 1.2 NM overview at the current screen size, not the Auto area.
+function centerFocusCandidates(list,now){
+ const choices=[];
+ function add(key,label,lat,lon,rank,event=false){
+  if(lat==null||lon==null||lat===''||lon==='')return;
+  lat=Number(lat);lon=Number(lon);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||cityFocusDistanceNm(lat,lon)>CENTER_RADIUS_NM)return;
+  choices.push({key,label,lat,lon,rank,event,d:cityFocusDistanceNm(lat,lon)});
+ }
+ if(mapTrafficLayerEnabled('vessels')&&lastSuccessfulAisAt>0&&now-lastSuccessfulAisAt<=90000&&!lastAisRefreshError){
+  for(const v of vessels){
+   const m=movingHarborVessel(v);
+   if(m)add('bat:'+m.key,'Følger '+(v.name||'fartøy'),m.lat,m.lon,routineLocalFerry(v)?2:3);
+  }
+ }
+ if(mapTrafficLayerEnabled('aircraft')&&document.body.dataset.liveSource==='direct'){
+  for(const p of list||[]){
+   if(!p||p.signalLost||p.alt==null||p.alt===''||!Number.isFinite(Number(p.alt))||Number(p.alt)>5000||!(Number(p.gs)>5))continue;
+   add(smartPlaneIdentity(p),'Følger '+(p.flight||p.reg||'fly'),p.lat,p.lon,4);
+  }
+ }
+ if(mapTrafficLayerEnabled('police')){
+  for(const {item,area} of policeResolved){
+   const age=now-Date.parse(item.updated_at);
+   if(item.active&&age>=0&&age<30*60000)add('police:'+item.id,'Viser politimelding',area.lat,area.lon,8,true);
+  }
+ }
+ if(mapTrafficLayerEnabled('water')&&now-waterMapCheckedAt<=600000){
+  for(const {n,area} of waterMapRows)add('water:'+n.id,'Viser vannmelding',area.lat,area.lon,7,true);
+ }
+ if(mapTrafficLayerEnabled('thunder')&&now-thunderLoadedAt<=15*60000){
+  for(const r of thunderStrikes){
+   const age=thunderAge(r,now);
+   if(age>=-1&&age<=15)add('lightning:'+r.id,'Viser lynaktivitet',r.lat,r.lon,9,true);
+  }
+ }
+ return choices.sort((a,b)=>b.rank-a.rank||a.d-b.d||a.key.localeCompare(b.key));
+}
+function chooseCenterFocus(choices,state,now){
+ const current=choices.find(c=>c.key===state.key);
+ const available=choices.filter(c=>!c.event||(!state.seen.has(c.key))||(c===current&&now-state.startedAt<CENTER_EVENT_MS));
+ const best=available[0]||null;
+ if(!current||!available.includes(current))return best;
+ if(best&&best.rank>current.rank&&best.event)return best;
+ if(current.event||now-state.startedAt<CENTER_ROTATE_MS)return current;
+ return available.find(c=>c.key!==current.key&&c.rank>=current.rank-1)||current;
+}
+function centerFocusFrame(target){
+ const size=map.getSize();
+ if(size.x<=40||size.y<=40)return null;
+ const bounds=areaBounds(...kristiansundPoint(),CENTER_RADIUS_NM);
+ const overviewZoom=Math.min(14,map.getBoundsZoom(bounds,false,L.point(40,40)));
+ if(!Number.isFinite(overviewZoom))return null;
+ // Leaflet fitBounds uses the midpoint of projected corners (not latitude midpoint).
+ const nw=map.project(bounds.getNorthWest(),overviewZoom),se=map.project(bounds.getSouthEast(),overviewZoom);
+ const origin={x:(nw.x+se.x)/2,y:(nw.y+se.y)/2};
+ if(!target)return {center:map.unproject(L.point(origin.x,origin.y),overviewZoom),zoom:overviewZoom};
+ const zoom=Math.min(16,overviewZoom+(target.event?1:2));
+ const scale=map.getZoomScale(zoom,overviewZoom);
+ const projected=map.project([target.lat,target.lon],zoom);
+ // Clamp the entire viewport, including its edges, inside the original overview.
+ const dx=Math.max(0,size.x*(scale-1)/2),dy=Math.max(0,size.y*(scale-1)/2);
+ const x=Math.max(origin.x*scale-dx,Math.min(origin.x*scale+dx,projected.x));
+ const y=Math.max(origin.y*scale-dy,Math.min(origin.y*scale+dy,projected.y));
+ return {center:map.unproject(L.point(x,y),zoom),zoom};
+}
+function fitCenterMap(list,now,force=false){
+ if(cameraPopupOpen||manualGestureActive||autoMapTransition)return;
+ const state=centerFocusState;
+ const size=map.getSize(),sizeKey=size.x+'x'+size.y;
+ const resized=state.size!==sizeKey;
+ const target=chooseCenterFocus(centerFocusCandidates(list,now),state,now);
+ const key=target?.key||'normal',changed=key!==state.key;
+ const frame=centerFocusFrame(target);
+ if(!frame)return;
+ // Never wait for cooldown if a target has left the area or the viewport resized.
+ if(!force&&!resized&&!changed&&now-state.lastMoveAt<CENTER_MOVE_MS)return;
+ if(!force&&!resized&&!changed&&map.getZoom()===frame.zoom&&
+   (!target||map.getBounds().pad(-0.2).contains([target.lat,target.lon])))return;
+ if(changed){
+  state.key=key;state.label=target?.label||'';state.startedAt=now;
+  if(target?.event)state.seen.add(key);
+ }
+ state.lastMoveAt=now;state.size=sizeKey;
+ const a=map.project(map.getCenter(),frame.zoom),b=map.project(frame.center,frame.zoom);
+ if(map.getZoom()===frame.zoom&&Math.hypot(a.x-b.x,a.y-b.y)<2){updateMapFocusStatus(now);return;}
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ // setView avoids flyTo's intermediate zoom-out beyond the permitted overview.
+ const animate=!reduced&&!force&&!resized;
+ autoMapTransition=true;
+ map.once('moveend',()=>{autoMapTransition=false;});
+ map.setView(frame.center,frame.zoom,{animate,pan:{animate,duration:1.2},zoom:{animate}});
+ if(!animate)autoMapTransition=false;
+ updateMapFocusStatus(now);
+}
 function fitMap(list,s){
   if(cameraPopupOpen)return;
   const now=Date.now();
+  if(explicitMapMode==='center'){fitCenterMap(list,now);return;}
   if(manualGestureActive||now<manualMapUntil)return;
   if(focusPoliceNotice()){renderProximityAlert(list);return;}
   // Route-wide overviews no longer interrupt the local automatic view.
@@ -2431,14 +2531,22 @@ function localMapControlAction(action){
  if(cameraPopupOpen||manualGestureActive||!['center','resume','manual'].includes(action))return false;
  if(autoMapTransition){map.stop();autoMapTransition=false;}
  map.closePopup();
- if(action==='center'||action==='manual'){
-  explicitMapMode=action;
-  holdManualMapControl();
-  if(action==='center'){
-  const [lat,lon]=kristiansundPoint();
-  map.fitBounds(areaBounds(lat,lon,1.2),{padding:[20,20],maxZoom:14,animate:false});
+ if(action==='center'){
   explicitMapMode='center';
-  }
+  // Keep all other automatic and delayed camera paths paused in this mode.
+  manualMapUntil=Number.POSITIVE_INFINITY;
+  manualBannerTarget=null;overflightIntroUntil=0;
+  idleViewStartedAt=null;idleViewPhase=-1;
+  smartMapTarget={key:'normal',rank:0};
+  const size=map.getSize();
+  centerFocusState={key:'normal',label:'',startedAt:0,lastMoveAt:Date.now(),seen:new Set(),size:size.x+'x'+size.y};
+  const [lat,lon]=kristiansundPoint();
+  autoMapTransition=true;
+  map.fitBounds(areaBounds(lat,lon,CENTER_RADIUS_NM),{padding:[20,20],maxZoom:14,animate:false});
+  autoMapTransition=false;
+ }else if(action==='manual'){
+  explicitMapMode='manual';
+  holdManualMapControl();
  }else{
   explicitMapMode='auto';
   manualMapUntil=0;
@@ -2450,7 +2558,8 @@ function localMapControlAction(action){
  updateMapFocusStatus();
  return true;
 }
-function holdManualMapControl(){
+function holdManualMapControl(keepCenter=false){
+ if(explicitMapMode==='center'&&keepCenter!==true)explicitMapMode='manual';
  manualBannerTarget=null;
  const until=Date.now()+SMART_MAP_MANUAL_MS;
  manualMapUntil=cameraPopupOpen||explicitMapMode!=='auto'?Number.POSITIVE_INFINITY:until;
@@ -2493,6 +2602,8 @@ gestureSurface.addEventListener('click',event=>{
 gestureSurface.addEventListener('wheel',()=>{if(explicitMapMode==='center')explicitMapMode='manual';holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}},{passive:true,capture:true});
 map.on('dragend',holdManualMapControl);
 map.on('zoomend',()=>{if(manualGestureActive)holdManualMapControl();});
+// Keep local activity responsive even if an aircraft or AIS fetch fails.
+setInterval(()=>{if(explicitMapMode==='center')fitCenterMap(planes,Date.now());},5000);
 function airportLabel(a){
   if(!a)return'';
   const code=a.iata||a.icao||a.code||'';
@@ -5600,7 +5711,7 @@ window.KsuTrafficHealth=()=>{
   root.style.flexDirection='row';
   root.style.maxWidth='calc(100vw - 100px)';
   root.setAttribute('role','group');root.setAttribute('aria-label','Kartmodus');
-  for(const [key,action,title] of [['center','center','Fast oversikt over Kristiansund'],['auto','resume','Automatisk kartstyring'],['manual','manual','Styr kartet selv']]){
+  for(const [key,action,title] of [['center','center','Automatisk zoom innenfor Kristiansund sentrum'],['auto','resume','Automatisk kartstyring'],['manual','manual','Styr kartet selv']]){
    const button=L.DomUtil.create('button','live-map-'+key,root);
    buttons[key]=button;button.type='button';button.title=title;
    button.style.minWidth='0';button.style.borderTop='0';button.style.padding='5px 8px';
