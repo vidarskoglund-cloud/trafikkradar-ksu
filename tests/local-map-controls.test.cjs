@@ -119,7 +119,7 @@ test('manual interaction leaves dynamic center mode; Auto resumes normally',()=>
 function centerFixture(){
  // Projected coordinates approximate a local tile plane; use actual Leaflet in live acceptance.
  const setup=new Function('src',[
- 'const CENTER_RADIUS_NM=1.2,CENTER_MOVE_MS=10000,CENTER_EVENT_MS=25000,CENTER_ROTATE_MS=45000;',
+ 'const CENTER_RADIUS_NM=1.2,CENTER_MOVE_MS=10000,CENTER_EVENT_MS=25000,CENTER_ROTATE_MS=45000,CENTER_OVERVIEW_MS=10000;',
  'let size={x:800,y:600},zoom=12,center={lat:0,lng:0},moves=[],cameraPopupOpen=false,manualGestureActive=false,autoMapTransition=false;',
  'let centerFocusState={key:"normal",label:"",startedAt:0,lastMoveAt:0,seen:new Set(),size:"800x600"};',
  'let candidates=[],now=100000; const project=(p,z)=>{const a=Array.isArray(p)?p:[p.lat,p.lng];return {x:a[1]*2**z,y:-a[0]*2**z}};',
@@ -163,10 +163,35 @@ test('center prioritizes a local event once, then rotates between moving vessels
 test('center candidate selection rejects outside, stale and missing positions',()=>{
  const source=src.slice(src.indexOf('function centerFocusCandidates('),src.indexOf('function chooseCenterFocus('));
  const get=new Function('vessels','policeResolved','waterMapRows','thunderStrikes','lastSuccessfulAisAt','now',
- 'const CENTER_RADIUS_NM=1.2,lastAisRefreshError="",waterMapCheckedAt=now,thunderLoadedAt=now,document={body:{dataset:{liveSource:"direct"}}};const cityFocusDistanceNm=(a,b)=>Math.hypot(a,b),mapTrafficLayerEnabled=()=>true,movingHarborVessel=v=>v,routineLocalFerry=()=>false,smartPlaneIdentity=p=>"fly:"+p.hex,thunderAge=()=>0;'+source+';return centerFocusCandidates;');
+ 'const CENTER_RADIUS_NM=1.2,lastAisRefreshError="",waterMapCheckedAt=now,thunderLoadedAt=now,document={body:{dataset:{liveSource:"direct"}}};const cityFocusDistanceNm=(a,b)=>Math.hypot(a,b),mapTrafficLayerEnabled=()=>true,movingHarborVessel=v=>v,routineLocalFerry=()=>false,vesselKey=v=>v.key,vesselPositionStatus=t=>({state:t||"unknown"}),window={},smartPlaneIdentity=p=>"fly:"+p.hex,thunderAge=()=>0;'+source+';return centerFocusCandidates;');
  const now=1000000;
  const getCandidates=get([{key:'inside',lat:0.5,lon:0.5},{key:'outside',lat:1.3,lon:0},{key:'missing',lat:null,lon:0}],[],[],[],now,now);
  assert.deepEqual(getCandidates([{hex:'outside',lat:0,lon:2,alt:1000,gs:100}],now).map(c=>c.key),['bat:inside']);
  const stale=get([{key:'old',lat:0,lon:0}],[],[],[],now-91000,now);
  assert.deepEqual(stale([],now),[]);
+});
+
+test('single moving vessel periodically releases focus for a short overview',()=>{
+ const f=centerFixture(),v={key:'bat:1',label:'Follows boat',lat:0.04,lon:0.04,rank:3};
+ f.setCandidates([v]);f.fit([],100000);
+ f.fit([],145000);assert.equal(f.state.key,'normal');assert.equal(f.moves.at(-1).z,12);
+ f.fit([],150000);assert.equal(f.state.key,'normal');
+ f.fit([],155000);assert.equal(f.state.key,v.key);assert.equal(f.moves.at(-1).z,14);
+});
+test('fresh AIS speed can trigger city focus before a second observation, stale AIS cannot',()=>{
+ const source=src.slice(src.indexOf('function centerFocusCandidates('),src.indexOf('function chooseCenterFocus('));
+ const now=1000000;
+ const get=new Function('vessels','window','now',
+ 'const CENTER_RADIUS_NM=1.2,lastAisRefreshError="",lastSuccessfulAisAt=now,waterMapCheckedAt=now,thunderLoadedAt=now,document={body:{dataset:{liveSource:"direct"}}},policeResolved=[],waterMapRows=[],thunderStrikes=[];const cityFocusDistanceNm=(a,b)=>Math.hypot(a,b),mapTrafficLayerEnabled=()=>true,movingHarborVessel=()=>null,routineLocalFerry=()=>false,vesselKey=v=>v.key,vesselPositionStatus=t=>({state:t}),smartPlaneIdentity=p=>"fly:"+p.hex,thunderAge=()=>0;'+source+';return centerFocusCandidates([],now);');
+ const choices=get([{key:'moving',lat:0.3,lon:0.3,speed:1.1,msgtime:'fresh'},{key:'stopped',lat:0,lon:0,speed:0.1,msgtime:'fresh'},{key:'old',lat:0,lon:0,speed:10,msgtime:'old'}],{KsuCenterMovingBuses:()=>[{vehicle_id:'inside',lat:0.5,lon:0.5},{vehicle_id:'outside',lat:2,lon:0}]},now);
+ assert.deepEqual(choices.map(c=>c.key),['bat:moving','bus:inside']);
+});
+test('bus focus uses recently observed motion, not a bus stopped at a stop or stale source',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),source=html.slice(html.indexOf(' window.KsuCenterMovingBuses='),html.indexOf(' window.KsuBusDiagnostics='));
+ const get=new Function('window','checkbox','error','lastSuccess','markers',source+';return window.KsuCenterMovingBuses;');
+ const now=1000000,entry=(id,at_stop,age,speed)=>({v:{vehicle_id:id,at_stop,time:now-age,lat:63.11,lon:7.73},lastMovement:{at:now-age,estimatedKmh:speed}});
+ const rows=new Map([['a',entry('a',false,10000,20)],['b',entry('b',true,10000,20)],['c',entry('c',false,50000,20)],['d',entry('d',false,10000,0)]]);
+ assert.deepEqual(get({},{checked:true},false,now,rows)(now).map(v=>v.vehicle_id),['a']);
+ assert.deepEqual(get({},{checked:true},true,now,rows)(now),[]);
+ assert.deepEqual(get({},{checked:false},false,now,rows)(now),[]);
 });
