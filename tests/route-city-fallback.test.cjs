@@ -58,3 +58,18 @@ test('route drawing preserves manual zoom and avoids stale async endpoints',()=>
  assert.match(app,/dashArray:'7 8'/);
  assert.match(app,/Omtrentlig byområde:/);
 });
+
+test('KSU and ENKB always use Kvernberget, including wrong provider coordinates and code-only endpoints',async()=>{
+ const start=app.indexOf('function airportCoords(a){');
+ const end=app.indexOf('// Missing airport coordinates',start);
+ const routeStart=app.indexOf('async function overflightRoutePoint(airport){');
+ const routeEnd=app.indexOf('async function showOverflightRouteIntro',routeStart);
+ const resolve=new Function('mapAreas','airportLabel','fetch',app.slice(start,end)+app.slice(routeStart,routeEnd)+';return {airportCoords,overflightRoutePoint};')({airport:{lat:63.1118,lon:7.8245}},()=> 'KSU',()=>{throw Error('KSU must never be geocoded by city');});
+ for(const a of [{iata:'KSU',lat:63.1103,lon:7.7279},{icao:'ENKB',city:'Kristiansund'},{code:'ksu'},{iata:'',icao:'enkb',latitude:0,longitude:0}]){
+  assert.deepEqual(resolve.airportCoords(a),[63.1118,7.8245]);
+  assert.deepEqual(await resolve.overflightRoutePoint(a),{point:[63.1118,7.8245],approximate:false,label:'KSU'});
+ }
+ assert.deepEqual(resolve.airportCoords({iata:'OSL',lat:60.1939,lon:11.1004}),[60.1939,11.1004]);
+ assert.match(app,/let home=L\.marker\(\[mapAreas\.airport\.lat,mapAreas\.airport\.lon\]/);
+ assert.match(app,/home\.setLatLng\(\[mapAreas\.airport\.lat,mapAreas\.airport\.lon\]\)/);
+});
