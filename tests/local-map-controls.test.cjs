@@ -235,3 +235,49 @@ test('bus focus uses recently observed motion, not a bus stopped at a stop or st
  assert.deepEqual(get({},{checked:true},true,now,rows)(now),[]);
  assert.deepEqual(get({},{checked:false},false,now,rows)(now),[]);
 });
+
+function busDirectionFixture(){
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const first=html.indexOf(' function busBearingBetween('),last=html.indexOf(' function icon(v){',first);
+ assert.ok(first>=0&&last>first);
+ return new Function(html.slice(first,last)+';return {busBearingBetween,busDirectionTarget,busTurnAngle,paintBusDirection};')();
+}
+test('bus arrow uses fresh Entur bearing including zero, and falls back to measured GPS direction',()=>{
+ const {busBearingBetween,busDirectionTarget}=busDirectionFixture();
+ const now=1000000,v={time:now-1000,speed_raw:5,bearing:0};
+ assert.equal(busDirectionTarget(v,null,now),0);
+ assert.equal(busDirectionTarget({...v,bearing:270},null,now),270);
+ const p={lat:63.11,lon:7.73};
+ assert.ok(Math.abs(busBearingBetween(p,{lat:63.12,lon:7.73}))<1e-8);
+ assert.ok(Math.abs(busBearingBetween(p,{lat:63.1,lon:7.73})-180)<1e-8);
+ const east=busBearingBetween(p,{lat:63.11,lon:7.74});
+ assert.ok(Math.abs(east-90)<0.01);
+ const m={at:v.time,speed:25,bearing:east};
+ assert.equal(busDirectionTarget({...v,bearing:null,speed_raw:null},m,now),east);
+ assert.equal(busDirectionTarget({...v,bearing:999},m,now),east);
+ assert.equal(busDirectionTarget({...v,bearing:null},null,now),null);
+});
+test('bus arrow hides on stops, unknown motion, stale fixes and invalid GPS movement',()=>{
+ const {busDirectionTarget}=busDirectionFixture();
+ const now=1000000,v={time:now-1000,bearing:90,speed_raw:5};
+ const m={at:v.time,speed:25,bearing:90};
+ assert.equal(busDirectionTarget({...v,at_stop:true},m,now),null);
+ assert.equal(busDirectionTarget({...v,speed_raw:0},m,now),null);
+ assert.equal(busDirectionTarget({...v,time:now-61000},m,now),null);
+ assert.equal(busDirectionTarget({...v,speed_raw:null},null,now),null);
+ assert.equal(busDirectionTarget({...v,speed_raw:null}, {...m,speed:150},now),null);
+ assert.equal(busDirectionTarget({...v,speed_raw:null}, {...m,at:v.time-10000},now),null);
+});
+test('bus arrow rotates by shortest arc, outside icon footprint; route stays upright',()=>{
+ const {busTurnAngle,paintBusDirection}=busDirectionFixture();
+ assert.equal(busTurnAngle(350,10,0.5),0);
+ assert.equal(busTurnAngle(10,350,0.5),0);
+ const attrs=new Map(),arrow={style:{},setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)};
+ const row={heading:90,directionHalfW:28,directionHalfH:12.5,marker:{getElement:()=>({querySelector:()=>({querySelector:()=>arrow})})}};
+ paintBusDirection(row);
+ assert.equal(arrow.style.transform,'translate(-50%,-50%) rotate(90deg) translateY(-35px)');
+ assert.equal(attrs.has('hidden'),false);
+ row.heading=0;paintBusDirection(row);
+ assert.equal(arrow.style.transform,'translate(-50%,-50%) rotate(0deg) translateY(-19.5px)');
+ row.heading=null;paintBusDirection(row);assert.equal(attrs.has('hidden'),true);
+});
