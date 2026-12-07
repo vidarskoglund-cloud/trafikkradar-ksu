@@ -60,31 +60,71 @@ test('city overview reduces routine vessel labels below zoom 14',()=>{
  assert.ok(html.includes('.compact-vessel-labels .vessel-wrap:not(.is-focused):not(:hover):not(:focus-within) :is(.fast-ferry-label,.coastal-ship-label,.vessel-priority-label,.vessel-secondary-label){display:none}'));
 });
 
-test('AIS marker catches up to received fix within 800 ms; duplicate renders do not restart it',()=>{
+function vesselMotionFixture(key='257982900'){
  const a=src.indexOf('const vesselMarkers=new Map();'),b=src.indexOf('const VESSEL_HARBOR_CENTER=',a);
  assert.ok(a>=0&&b>a);
- const setup=new Function('nm','dist',src.slice(a,b)+';return {vesselMarkers,vesselAnimation,scheduleVesselMotion,vesselMotionFrame,VESSEL_TWEEN_MS}');
+ const setup=new Function('nm','dist',src.slice(a,b)+';return {vesselMarkers,vesselAnimation,scheduleVesselMotion,vesselMotionFrame,VESSEL_TWEEN_MS,settleVesselMotion,paintVesselHeading}');
  const api=setup(x=>x,(a,b,c,d)=>Math.hypot(a-c,b-d)*60);
  const icon={style:{}};
  let pos={lat:63.11,lng:7.73};
  const marker={getLatLng:()=>pos,setLatLng:([lat,lng])=>{pos={lat,lng}},getElement:()=>({querySelector:()=>icon})};
- const key='257982900';api.vesselMarkers.set(key,marker);
+ api.vesselMarkers.set(key,marker);
+ return {api,marker,icon,key,position:()=>pos};
+}
+test('AIS marker follows received fix over 20 seconds; duplicate renders do not restart it',()=>{
+ const {api,marker,icon,key,position}=vesselMotionFixture();
  const fix={lat:63.114,lon:7.734,speed:5,heading:90};
  api.scheduleVesselMotion(marker,key,fix,1000);
- assert.equal(api.VESSEL_TWEEN_MS,800);
- api.vesselMotionFrame(1400);
- assert.ok(pos.lat>63.11&&pos.lat<fix.lat);
- api.scheduleVesselMotion(marker,key,fix,1400);
+ assert.equal(api.VESSEL_TWEEN_MS,20000);
+ api.vesselMotionFrame(6000);
+ assert.ok(Math.abs(position().lat-63.111)<1e-9);
+ api.scheduleVesselMotion(marker,key,fix,6000);
  assert.equal(api.vesselAnimation.get(key).started,1000);
- api.vesselMotionFrame(1800);
- assert.equal(pos.lat,fix.lat);assert.equal(pos.lng,fix.lon);
+ api.vesselMotionFrame(11000);
+ assert.ok(Math.abs(position().lat-63.112)<1e-9);
+ api.vesselMotionFrame(21000);
+ assert.equal(position().lat,fix.lat);assert.equal(position().lng,fix.lon);
  assert.equal(icon.style.transform,'rotate(0deg)');assert.equal(api.vesselAnimation.size,0);
- api.scheduleVesselMotion(marker,key,{...fix,lat:fix.lat+0.00001},1900);
- assert.equal(pos.lat,fix.lat+0.00001);assert.equal(api.vesselAnimation.size,0);
- api.scheduleVesselMotion(marker,key,{...fix,lat:63.115,speed:0},2000);
- assert.equal(pos.lat,63.115);assert.equal(api.vesselAnimation.size,0);
- api.scheduleVesselMotion(marker,key,{...fix,lat:64},2100);
- assert.equal(pos.lat,64);assert.equal(api.vesselAnimation.size,0);
+ api.vesselMotionFrame(31000);assert.equal(position().lat,fix.lat);
+ api.scheduleVesselMotion(marker,key,{...fix,lat:fix.lat+0.00001},31001);
+ assert.equal(position().lat,fix.lat+0.00001);assert.equal(api.vesselAnimation.size,0);
+ api.scheduleVesselMotion(marker,key,{...fix,lat:63.115,speed:0},31002);
+ assert.equal(position().lat,63.115);assert.equal(api.vesselAnimation.size,0);
+ api.scheduleVesselMotion(marker,key,{...fix,lat:64},31003);
+ assert.equal(position().lat,64);assert.equal(api.vesselAnimation.size,0);
+});
+test('new fix continues from displayed position and heading, without extrapolation',()=>{
+ const {api,marker,key,position}=vesselMotionFixture('123');
+ api.paintVesselHeading(marker,key,350);
+ const fix={lat:63.114,lon:7.734,speed:5,heading:10};
+ api.scheduleVesselMotion(marker,key,fix,1000);
+ api.vesselMotionFrame(11000);
+ assert.ok(Math.abs(marker._ksuVesselHeading)<1e-9);
+ const current=position();
+ api.scheduleVesselMotion(marker,key,{...fix,lat:63.116,heading:30},11000);
+ assert.equal(api.vesselAnimation.get(key).from.lat,current.lat);
+ assert.equal(api.vesselAnimation.get(key).from.heading,0);
+ api.vesselMotionFrame(31000);
+ assert.equal(position().lat,63.116);
+ assert.equal(marker._ksuVesselHeading,30);
+});
+test('stationary duplicate, stale AIS and failed source stop ongoing animation',()=>{
+ const {api,marker,key,position}=vesselMotionFixture();
+ const fix={lat:63.114,lon:7.734,speed:5,heading:90};
+ api.scheduleVesselMotion(marker,key,fix,1000);
+ api.vesselMotionFrame(5000);
+ api.scheduleVesselMotion(marker,key,{...fix,speed:0},5000);
+ assert.equal(api.vesselAnimation.size,0);assert.equal(position().lat,fix.lat);
+ const now=Date.parse('2026-12-07T10:00:00Z');
+ api.scheduleVesselMotion(marker,key,{...fix,lat:63.116,msgtime:new Date(now-121000).toISOString()},now);
+ assert.equal(api.vesselAnimation.size,0);assert.equal(position().lat,63.116);
+ const fresh={...fix,lat:63.118,msgtime:new Date(now).toISOString()};
+ api.scheduleVesselMotion(marker,key,fresh,now);
+ assert.equal(api.vesselAnimation.size,1);
+ api.settleVesselMotion();
+ assert.equal(api.vesselAnimation.size,0);assert.equal(position().lat,fresh.lat);
+ api.scheduleVesselMotion(marker,key,fresh,now+1000);
+ assert.equal(api.vesselAnimation.size,0);
 });
 
 test('persistent vessel names are restricted to focus at all zooms, and camera marker is smaller and approximate',()=>{

@@ -3398,52 +3398,79 @@ function vesselKind(v){
 let vesselFocusMmsi='',vesselFocusChangedAt=0,vesselLastFocusAt=0;
 const vesselMarkers=new Map();
 const vesselAnimation=new Map();
-// Use a short visual transition to the received AIS fix, not a full polling interval.
-const VESSEL_TWEEN_MS=800;
+// Interpolate only between received AIS fixes, without predicting future positions.
+const VESSEL_TWEEN_MS=20000;
 function vesselMotionFrame(now=Date.now()){
  for(const [key,entry] of vesselAnimation){
   const marker=vesselMarkers.get(key);
   if(!marker){vesselAnimation.delete(key);continue;}
   const fraction=Math.min(1,Math.max(0,(now-entry.started)/entry.duration));
-  const t=fraction*fraction*(3-2*fraction);
-  const lat=entry.from.lat+(entry.to.lat-entry.from.lat)*t;
-  const lon=entry.from.lon+(entry.to.lon-entry.from.lon)*t;
+  // Constant movement between received fixes avoids acceleration at every poll.
+  const lat=entry.from.lat+(entry.to.lat-entry.from.lat)*fraction;
+  const lon=entry.from.lon+(entry.to.lon-entry.from.lon)*fraction;
   marker.setLatLng([lat,lon]);
   const turn=((entry.to.heading-entry.from.heading+540)%360)-180;
+  const t=fraction*fraction*(3-2*fraction);
   const angle=(entry.from.heading+turn*t+360)%360;
-  const icon=marker.getElement()?.querySelector('.vessel-marker');
-  // Sundbaten symbol stays north-up; only its AIS position moves.
-  if(icon)icon.style.transform='rotate('+(key==='257982900'?0:angle)+'deg)';
+  paintVesselHeading(marker,key,angle);
   if(fraction>=1)vesselAnimation.delete(key);
  }
 }
+function paintVesselHeading(marker,key,angle){
+ marker._ksuVesselHeading=angle;
+ const icon=marker.getElement()?.querySelector('.vessel-marker');
+ // Sundbaten symbol stays north-up; only its AIS position moves.
+ if(icon)icon.style.transform='rotate('+(key==='257982900'?0:angle)+'deg)';
+}
 function vesselHeading(v){
- const heading=Number(v.heading),course=Number(v.course);
+ const heading=v.heading==null||v.heading===''?NaN:Number(v.heading);
+ const course=v.course==null||v.course===''?NaN:Number(v.course);
  const h=Number.isFinite(heading)&&heading>=0&&heading<360?heading:course;
  return Number.isFinite(h)&&h>=0&&h<360?h:0;
 }
+function vesselMotionFixAge(v,now){
+ const raw=String(v.msgtime??'').trim().replace(' ','T');
+ if(!raw)return null;
+ const time=Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)?raw:raw+'Z');
+ return Number.isFinite(time)?now-time:null;
+}
 function scheduleVesselMotion(marker,key,v,now=Date.now()){
+ if(v.lat==null||v.lon==null||v.lat===''||v.lon==='')return;
  const position=marker.getLatLng();
  const target={lat:Number(v.lat),lon:Number(v.lon),heading:vesselHeading(v)};
  if(!Number.isFinite(target.lat)||!Number.isFinite(target.lon))return;
- const icon=marker.getElement()?.querySelector('.vessel-marker');
  const previous=vesselAnimation.get(key);
+ const speed=v.speed==null||v.speed===''?NaN:Number(v.speed);
+ const age=vesselMotionFixAge(v,now);
+ const stale=age!==null&&(age>120000||age< -60000);
+ const snap=()=>{
+  marker.setLatLng([target.lat,target.lon]);vesselAnimation.delete(key);
+  paintVesselHeading(marker,key,target.heading);
+ };
+ // A stop at the same coordinates must cancel an animation, even on a duplicate fix.
+ if(stale||!Number.isFinite(speed)||speed<0.5){snap();return;}
  // Re-rendering the same received fix must not restart an ongoing transition.
- if(previous&&previous.to.lat===target.lat&&previous.to.lon===target.lon&&previous.to.heading===target.heading)return;
- const oldHeading=previous?((previous.from.heading+
-  ((previous.to.heading-previous.from.heading+540)%360-180)*
-  Math.min(1,Math.max(0,(now-previous.started)/previous.duration)))+360)%360:vesselHeading(v);
+ if(previous&&previous.to.lat===target.lat&&previous.to.lon===target.lon&&previous.to.heading===target.heading){
+  if(Number.isFinite(marker._ksuVesselHeading))paintVesselHeading(marker,key,marker._ksuVesselHeading);
+  return;
+ }
+ const oldHeading=Number.isFinite(marker._ksuVesselHeading)?marker._ksuVesselHeading:target.heading;
  const from={lat:position.lat,lon:position.lng,heading:oldHeading};
  const distance=nm(dist(from.lat,from.lon,target.lat,target.lon));
- // Ignore repeated AIS fixes, reject implausible jumps and stop short of
- // extrapolating the vessel beyond its last confirmed AIS location.
- if(distance<0.002){marker.setLatLng([target.lat,target.lon]);vesselAnimation.delete(key);if(icon)icon.style.transform='rotate('+(key==='257982900'?0:target.heading)+'deg)';return;}
- if(distance>1.5){marker.setLatLng([target.lat,target.lon]);vesselAnimation.delete(key);return;}
- const speed=Number(v.speed);
- if(!Number.isFinite(speed)||speed<0.5){marker.setLatLng([target.lat,target.lon]);vesselAnimation.delete(key);return;}
+ // Small corrections and implausibly large jumps are not animated.
+ if(distance<0.002||distance>1.5){snap();return;}
  vesselAnimation.set(key,{from,to:target,started:now,duration:VESSEL_TWEEN_MS});
 }
-
+function settleVesselMotion(){
+ // On source failure, show the last confirmed AIS fix and do not restart the tween on zoom.
+ for(const [key,entry] of vesselAnimation){
+  const marker=vesselMarkers.get(key);
+  if(!marker)continue;
+  marker.setLatLng([entry.to.lat,entry.to.lon]);
+  paintVesselHeading(marker,key,entry.to.heading);
+ }
+ vesselAnimation.clear();
+}
 
 const VESSEL_HARBOR_CENTER=[63.1115,7.7600];
 const VESSEL_HARBOR_CORE_NM=2.2;
@@ -4094,6 +4121,7 @@ function renderVessels(){
    updateMapFocusStatus();
   });
   vesselMarkers.set(key,marker);
+  paintVesselHeading(marker,key,vesselHeading(v));
  }
  for(const [key,marker] of vesselMarkers){
   if(seen.has(key))continue;
@@ -4158,8 +4186,8 @@ async function loadVessels(){
     const age=Date.now()-lastSuccessfulAisAt;
     const recent=lastSuccessfulAisAt>0&&age<=10*60*1000&&vessels.length>0;
     // An interrupted fetch is not evidence that vessels have disappeared.
-    // Keep the last map snapshot briefly, but freeze all vessel animation.
-    vesselAnimation.clear();
+    // Keep the last confirmed map snapshot briefly, without ongoing animation.
+    settleVesselMotion();
     if(recent){
       syncAisOverview();
       return;
