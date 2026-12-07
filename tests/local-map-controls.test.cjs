@@ -123,7 +123,7 @@ function centerFixture(){
  'let size={x:800,y:600},zoom=12,center={lat:0,lng:0},moves=[],cameraPopupOpen=false,manualGestureActive=false,autoMapTransition=false;',
  'let centerFocusState={key:"normal",label:"",startedAt:0,lastMoveAt:0,seen:new Set(),size:"800x600"};',
  'let candidates=[],now=100000; const project=(p,z)=>{const a=Array.isArray(p)?p:[p.lat,p.lng];return {x:a[1]*2**z,y:-a[0]*2**z}};',
- 'const map={getSize:()=>size,getBoundsZoom:()=>12,project,unproject:(p,z)=>({lat:-p.y/2**z,lng:p.x/2**z}),getZoomScale:(a,b)=>2**(a-b),getCenter:()=>center,getZoom:()=>zoom,getBounds:()=>({pad:()=>({contains:()=>false})}),once:()=>{},setView:(c,z,o)=>{center=c;zoom=z;moves.push({c,z,o});autoMapTransition=false}};',
+ 'const map={getSize:()=>size,getBoundsZoom:()=>12,project,unproject:(p,z)=>({lat:-p.y/2**z,lng:p.x/2**z}),getZoomScale:(a,b)=>2**(a-b),getCenter:()=>center,distance:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*111000,getZoom:()=>zoom,getBounds:()=>({pad:()=>({contains:()=>false})}),once:()=>{},setView:(c,z,o)=>{center=c;zoom=z;moves.push({c,z,o});autoMapTransition=false}};',
  'const L={point:(x,y)=>({x,y})},kristiansundPoint=()=>[0,0],areaBounds=()=>({getNorthWest:()=>[0.06,-0.06],getSouthEast:()=>[-0.06,0.06]}),window={matchMedia:()=>({matches:true})},updateMapFocusStatus=()=>{};',
  'const centerFocusCandidates=()=>candidates;',
  src.slice(src.indexOf('function chooseCenterFocus('),src.indexOf('function fitMap(list,s){')),
