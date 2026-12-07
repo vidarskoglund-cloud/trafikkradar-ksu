@@ -2527,8 +2527,10 @@ body.radar-immersive #aircraft-panel-title{display:none!important}
 body.personal-overview-active #bus-traffic-section[data-personal-visible="true"]{display:block!important}
 body.radar-immersive #bus-traffic-section,body.display-on #bus-traffic-section{display:none!important}
 .ksu-bus-icon{background:transparent;border:0}
-.ksu-bus-marker{display:flex;align-items:center;justify-content:center;gap:2px;background:#165dcc;color:#fff;border:1.5px solid #fff;border-radius:7px;padding:3px 5px;box-shadow:0 1px 5px #0009;white-space:nowrap;font:700 11px system-ui;min-width:30px}
+.ksu-bus-marker{position:relative;display:flex;align-items:center;justify-content:center;gap:2px;background:#165dcc;color:#fff;border:1.5px solid #fff;border-radius:7px;padding:3px 5px;box-shadow:0 1px 5px #0009;white-space:nowrap;font:700 11px system-ui;min-width:30px}
 .ksu-bus-marker svg{width:14px;height:14px;flex-shrink:0}
+.ksu-bus-marker .ksu-bus-direction{position:absolute;left:50%;top:50%;width:12px;height:12px;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 2px #0009);z-index:1}
+.ksu-bus-direction[hidden]{display:none}
 .bus-live-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #29445b}
 .bus-live-row>div{flex:1;min-width:0}
 .bus-live-row small{display:block;color:#a9c2d5;font-size:11px}
@@ -3020,10 +3022,57 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
   }
   return [...newest.values()].sort((a,b)=>String(a.route||'').localeCompare(String(b.route||''),'nb',{numeric:true})||a.vehicle_id.localeCompare(b.vehicle_id));
  }
+ // Compass heading, independent of the upright route label. Use only fresh movement evidence.
+ function busBearingBetween(a,b){
+  const rad=Math.PI/180,p=a.lat*rad,q=b.lat*rad,d=(b.lon-a.lon)*rad;
+  return (Math.atan2(Math.sin(d)*Math.cos(q),Math.cos(p)*Math.sin(q)-Math.sin(p)*Math.cos(q)*Math.cos(d))/rad+360)%360;
+ }
+ function busDirectionTarget(v,movement,now){
+  if(v.at_stop===true||now-v.time>60000||v.time>now+30000)return null;
+  const speed=v.speed_raw==null||v.speed_raw===''?NaN:Number(v.speed_raw);
+  if(Number.isFinite(speed)&&speed<=0)return null;
+  const measured=movement&&movement.at===v.time&&movement.speed>=3&&movement.speed<=130;
+  if(!(speed>0)&&!measured)return null;
+  const bearing=v.bearing==null||v.bearing===''?NaN:Number(v.bearing);
+  if(Number.isFinite(bearing)&&bearing>=0&&bearing<360)return bearing;
+  return measured?movement.bearing:null;
+ }
+ function busTurnAngle(from,to,fraction){
+  const turn=((to-from+540)%360)-180;
+  return (from+turn*fraction+360)%360;
+ }
+ function paintBusDirection(row){
+  const el=row.marker.getElement()?.querySelector('.ksu-bus-marker');
+  const arrow=el?.querySelector('.ksu-bus-direction');
+  if(!arrow)return;
+  if(row.heading==null)arrow.setAttribute('hidden','');else arrow.removeAttribute('hidden');
+  if(row.heading==null)return;
+  const a=row.heading*Math.PI/180;
+  const halfW=row.directionHalfW||28,halfH=row.directionHalfH||12.5;
+  const radius=1/Math.max(Math.abs(Math.sin(a))/halfW,Math.abs(Math.cos(a))/halfH)+7;
+  arrow.style.transform='translate(-50%,-50%) rotate('+row.heading+'deg) translateY(-'+radius+'px)';
+ }
+ function updateBusDirection(row,now){
+  const target=error?null:busDirectionTarget(row.v,row.directionMovement,now);
+  if(target!==row.headingTarget){
+   row.headingTarget=target;
+   if(target==null){row.heading=null;row.turn=null;}
+   else if(row.heading==null){row.heading=target;row.turn=null;}
+   else{
+    row.turn={from:row.heading,to:target,start:performance.now(),duration:900};
+    if(!animation)animation=requestAnimationFrame(animate);
+   }
+  }
+  const el=row.marker.getElement()?.querySelector('.ksu-bus-marker');
+  if(el?.offsetWidth&&el?.offsetHeight){row.directionHalfW=el.offsetWidth/2;row.directionHalfH=el.offsetHeight/2;}
+  paintBusDirection(row);
+ }
  function icon(v){
   const el=document.createElement('div');el.className='ksu-bus-marker';
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2');
   const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M5 17V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v12M5 17h14M7 17v3m10-3v3M5 11h14M8 14h2m4 0h2');svg.append(p);el.append(svg,document.createTextNode(String(v.route||'Buss').slice(0,12)));
+  const arrow=document.createElementNS('http://www.w3.org/2000/svg','svg');arrow.setAttribute('class','ksu-bus-direction');arrow.setAttribute('viewBox','0 0 12 12');arrow.setAttribute('aria-hidden','true');arrow.setAttribute('hidden','');
+  const tip=document.createElementNS('http://www.w3.org/2000/svg','path');tip.setAttribute('d','M6 1 L11 11 L6 8 L1 11 Z');tip.setAttribute('fill','#70ddff');tip.setAttribute('stroke','#102d42');tip.setAttribute('stroke-width','1');arrow.append(tip);el.append(arrow);
   return L.divIcon({className:'ksu-bus-icon',html:el,iconSize:[56,25],iconAnchor:[28,12]});
  }
  function popup(v){
@@ -3043,10 +3092,17 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
  function animate(now){
   animation=0;let more=false;
   for(const row of markers.values()){
-   if(!row.motion)continue;
-   const m=row.motion,t=Math.min(1,(now-m.start)/m.duration);
-   row.marker.setLatLng([m.from.lat+(m.to[0]-m.from.lat)*t,m.from.lng+(m.to[1]-m.from.lng)*t]);
-   if(t<1)more=true;else row.motion=null;
+   if(row.motion){
+    const m=row.motion,t=Math.max(0,Math.min(1,(now-m.start)/m.duration));
+    row.marker.setLatLng([m.from.lat+(m.to[0]-m.from.lat)*t,m.from.lng+(m.to[1]-m.from.lng)*t]);
+    if(t<1)more=true;else row.motion=null;
+   }
+   if(row.turn){
+    const m=row.turn,t=Math.max(0,Math.min(1,(now-m.start)/m.duration));
+    row.heading=busTurnAngle(m.from,m.to,t);
+    paintBusDirection(row);
+    if(t<1)more=true;else row.turn=null;
+   }
   }
   if(more)animation=requestAnimationFrame(animate);
  }
@@ -3055,11 +3111,12 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
   for(const [id,row] of markers)if(!keep.has(id)){layer.removeLayer(row.marker);markers.delete(id);}
   for(const v of rows){
    let row=markers.get(v.vehicle_id);
-   if(!row){const marker=L.marker([v.lat,v.lon],{icon:icon(v),title:'FRAM '+(v.route||'Buss'),zIndexOffset:80}).addTo(layer);marker.bindPopup(()=>popup(markers.get(v.vehicle_id)?.v||v));row={marker,v,motion:null,lastMovement:null};markers.set(v.vehicle_id,row);}
+   if(!row){const marker=L.marker([v.lat,v.lon],{icon:icon(v),title:'FRAM '+(v.route||'Buss'),zIndexOffset:80}).addTo(layer);marker.bindPopup(()=>popup(markers.get(v.vehicle_id)?.v||v));row={marker,v,motion:null,lastMovement:null,directionMovement:null,heading:null,headingTarget:null,turn:null};markers.set(v.vehicle_id,row);}
    else if(v.time>row.v.time){
     const from=row.marker.getLatLng(),distance=map.distance(from,[v.lat,v.lon]);
     const measured=map.distance([row.v.lat,row.v.lon],[v.lat,v.lon]),elapsed=(v.time-row.v.time)/1000;
     const speed=elapsed>0?measured/elapsed*3.6:null;
+    row.directionMovement=measured>=5&&elapsed>0&&elapsed<=60&&speed>=3&&speed<=130?{bearing:busBearingBetween(row.v,v),speed,at:v.time}:null;
     diagnostics.newTimestamps++;
     if(measured>=5){
      diagnostics.changedPositions++;
@@ -3073,6 +3130,7 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
     }else row.marker.setLatLng([v.lat,v.lon]);
     if(v.route!==row.v.route)row.marker.setIcon(icon(v));row.v=v;
    }
+   updateBusDirection(row,Date.now());
   }
   status.textContent=error?(rows.length?'Entur ikke tilgjengelig – siste ferske posisjoner':'Entur ikke tilgjengelig'):lastSuccess?rows.length+' busser med fersk GPS-posisjon':'Henter sanntidsdata fra Entur…';
   list.replaceChildren();
