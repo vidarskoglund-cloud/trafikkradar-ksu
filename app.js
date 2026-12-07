@@ -724,7 +724,7 @@ function airportIcon(code,label,kind='route',compact=false){
     iconAnchor:isHome?[24,12]:[15,15]
   });
 }
-let home=L.marker([63.1118,7.8245],{
+let home=L.marker([mapAreas.airport.lat,mapAreas.airport.lon],{
   icon:airportIcon('KSU','Kvernberget','home',true),
   zIndexOffset:900
 }).bindTooltip('KSU / Kvernberget',{direction:'top'}).addTo(map);
@@ -4919,7 +4919,7 @@ async function refresh(){
   if(!document.body.dataset.liveSource){
     $('status').textContent='Henter…';$('status').className='muted';
   }
-  home.setLatLng([s.lat,s.lon]);
+  home.setLatLng([mapAreas.airport.lat,mapAreas.airport.lon]);
   updateRangeRings(s);
   let phase='datakilde';
   try{
@@ -4995,6 +4995,9 @@ async function refresh(){
 }
 function airportCoords(a){
   if(!a)return null;
+  // KSU must always resolve to Kvernberget, never a provider's city centroid.
+  if([a.iata,a.icao,a.code].some(code=>['KSU','ENKB'].includes(String(code||'').trim().toUpperCase())))
+    return [mapAreas.airport.lat,mapAreas.airport.lon];
   const lat=+(a.lat??a.latitude??a.position?.lat);
   const lon=+(a.lon??a.lng??a.longitude??a.position?.lon??a.position?.lng);
   return Number.isFinite(lat)&&Number.isFinite(lon)?[lat,lon]:null;
