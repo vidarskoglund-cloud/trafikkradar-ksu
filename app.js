@@ -1789,7 +1789,7 @@ function idleCandidates(list){
 }
 let idleViewStartedAt=null, idleViewPhase=-1, manualMapUntil=0;
 let explicitMapMode='auto';
-const CENTER_RADIUS_NM=1.2,CENTER_MOVE_MS=10000,CENTER_EVENT_MS=25000,CENTER_ROTATE_MS=45000;
+const CENTER_RADIUS_NM=1.2,CENTER_MOVE_MS=10000,CENTER_EVENT_MS=25000,CENTER_ROTATE_MS=45000,CENTER_OVERVIEW_MS=10000;
 let centerFocusState={key:'normal',label:'',startedAt:0,lastMoveAt:0,seen:new Set(),size:''};
 function idleViewPlan(elapsedMs){
   const seconds=(elapsedMs/1000)%60;
@@ -2333,9 +2333,18 @@ function centerFocusCandidates(list,now){
  }
  if(mapTrafficLayerEnabled('vessels')&&lastSuccessfulAisAt>0&&now-lastSuccessfulAisAt<=90000&&!lastAisRefreshError){
   for(const v of vessels){
-   const m=movingHarborVessel(v);
-   if(m)add('bat:'+m.key,'Følger '+(v.name||'fartøy'),m.lat,m.lon,routineLocalFerry(v)?2:3);
+   const key=vesselKey(v),speed=v.speed==null||v.speed===''?NaN:Number(v.speed);
+   const freshness=vesselPositionStatus(v.msgtime,now).state;
+   // A fresh AIS speed is sufficient in Sentrum; don't wait for a second
+   // position or require the Auto mode's harbour-approach classification.
+   const observed=freshness==='unknown'?movingHarborVessel(v):null;
+   if(key&&((freshness==='fresh'&&Number.isFinite(speed)&&speed>=1)||observed))
+    add('bat:'+key,'Følger '+(v.name||'fartøy'),v.lat,v.lon,routineLocalFerry(v)?3:4);
   }
+ }
+ if(mapTrafficLayerEnabled('buses')){
+  for(const v of window.KsuCenterMovingBuses?.(now)||[])
+   add('bus:'+v.vehicle_id,'Følger buss '+(v.route||''),v.lat,v.lon,3);
  }
  if(mapTrafficLayerEnabled('aircraft')&&document.body.dataset.liveSource==='direct'){
   for(const p of list||[]){
@@ -2364,10 +2373,13 @@ function chooseCenterFocus(choices,state,now){
  const current=choices.find(c=>c.key===state.key);
  const available=choices.filter(c=>!c.event||(!state.seen.has(c.key))||(c===current&&now-state.startedAt<CENTER_EVENT_MS));
  const best=available[0]||null;
- if(!current||!available.includes(current))return best;
+ if(!current||!available.includes(current)){
+  if(state.key==='normal'&&state.startedAt>0&&now-state.startedAt<CENTER_OVERVIEW_MS&&!best?.event)return null;
+  return best;
+ }
  if(best&&best.rank>current.rank&&best.event)return best;
  if(current.event||now-state.startedAt<CENTER_ROTATE_MS)return current;
- return available.find(c=>c.key!==current.key&&c.rank>=current.rank-1)||current;
+ return available.find(c=>c.key!==current.key&&c.rank>=current.rank-1)||null;
 }
 function centerFocusFrame(target){
  const size=map.getSize();
@@ -5705,6 +5717,7 @@ window.KsuTrafficHealth=()=>{
    button.setAttribute('aria-pressed',String(active));
    button.style.background=active?(key==='auto'?'#176344':'#153e59'):'#fff';
    button.style.color=active?'#fff':'#172b3b';
+   if(key==='center')button.title=explicitMapMode==='center'?(centerFocusState.label||'Oversikt – ingen fersk lokal bevegelse valgt'):'Automatisk zoom innenfor Kristiansund sentrum';
    button.textContent=key==='center'?'⌖ Sentrum':key==='auto'?(mode==='paused'?'▷ Auto (pause)':'▷ Auto'):'✋︎ Manuell';
   }
  }
