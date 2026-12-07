@@ -41,7 +41,7 @@ function setup({offscreen=true,manual=false,lost=false,distanceNm=51.5,cityDista
   map,mapAreas:{city:{lat:63.11,lon:7.8}},
   planes:[chosen],selected:chosen,selectedVesselTypeKey:'',
   ksuDistanceNm:()=>distanceNm,render:()=>{},renderProximityAlert:()=>changes.banner.push(ctx.smartMapTarget?.key),manualVesselSelectionUntil:now+60000,
-  manualMapUntil:manual?now+60000:0,
+  explicitMapMode:'auto',manualMapUntil:manual?now+60000:0,
   smartMapTarget:{key:'normal',rank:0},smartMapChangedAt:0,
   smartMapLastTrafficAt:0,smartMapLastMoveAt:0,
   cameraPopupOpen:false,manualGestureActive:false,focusPoliceNotice:()=>false,

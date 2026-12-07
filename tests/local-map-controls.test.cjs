@@ -5,26 +5,26 @@ const path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
 function fixture(camera=false,gesture=false){
  const actions=[];
- const source=src.slice(src.indexOf('function localMapControlAction('),src.indexOf('function holdManualMapControl(){'));
+ const source=src.slice(src.indexOf('function localMapControlAction('),src.indexOf('function holdManualMapControl(keepCenter=false){'));
  assert.ok(source.includes('function localMapControlAction'));
  const setup=new Function('actions','cameraPopupOpen','manualGestureActive',`
  let autoMapTransition=true,manualMapUntil=Date.now()+120000,explicitMapMode='auto',manualBannerTarget=null;
- const SMART_MAP_MANUAL_MS=120000;
+ const SMART_MAP_MANUAL_MS=120000,CENTER_RADIUS_NM=1.2; let centerFocusState={};
  let idleViewStartedAt=5,idleViewPhase=1,idleGlimpseSince=5,overflightIntroUntil=1,smartMapTarget={key:'fly:old',rank:4},smartMapChangedAt=1,smartMapLastTrafficAt=1,smartMapLastMoveAt=1;
- const planes=[],map={stop:()=>actions.push('stop'),closePopup:()=>actions.push('close'),fitBounds:(bounds,opts)=>actions.push(['center',bounds,opts])};
+ const planes=[],map={getSize:()=>({x:800,y:600}),stop:()=>actions.push('stop'),closePopup:()=>actions.push('close'),fitBounds:(bounds,opts)=>actions.push(['center',bounds,opts])};
  const kristiansundPoint=()=>[63.1103,7.7279],areaBounds=(...a)=>a,settings=()=>({});
  `+`
- function holdManualMapControl(){actions.push('pause');realHoldManualMapControl();}
+ function holdManualMapControl(keepCenter=false){actions.push('pause');realHoldManualMapControl(keepCenter);}
  function fitMap(){actions.push('resume');}
  function updateMapFocusStatus(){actions.push('status');}
- `+source+src.slice(src.indexOf('function holdManualMapControl(){'),src.indexOf("map.on('zoomstart'",src.indexOf('function holdManualMapControl(){'))).replace('function holdManualMapControl(){','function realHoldManualMapControl(){')+`
+ `+source+src.slice(src.indexOf('function holdManualMapControl(keepCenter=false){'),src.indexOf("map.on('zoomstart'",src.indexOf('function holdManualMapControl(keepCenter=false){'))).replace('function holdManualMapControl(keepCenter=false){','function realHoldManualMapControl(keepCenter=false){')+`
  return {run:localMapControlAction,hold:holdManualMapControl,state:()=>({explicitMapMode,manualMapUntil,smartMapTarget,smartMapLastMoveAt})};
  `);
  return {...setup(actions,camera,gesture),actions};
 }
-test('center uses the approved 1.2 NM view and stays fixed until Auto',()=>{
+test('center starts with the approved 1.2 NM overview and isolates other auto camera paths',()=>{
  const f=fixture();assert.equal(f.run('center'),true);
- assert.deepEqual(f.actions,['stop','close','pause','status',['center',[63.1103,7.7279,1.2],{padding:[20,20],maxZoom:14,animate:false}],'status']);
+ assert.deepEqual(f.actions,['stop','close',['center',[63.1103,7.7279,1.2],{padding:[20,20],maxZoom:14,animate:false}],'status']);
  assert.equal(f.state().explicitMapMode,'center');
  assert.equal(f.state().manualMapUntil,Infinity);
  f.run('resume');assert.equal(f.state().explicitMapMode,'auto');assert.equal(f.state().manualMapUntil,0);
@@ -108,4 +108,65 @@ test('persistent vessel names are restricted to focus at all zooms, and camera m
  assert.match(src,/L\.control\(\{position:'topleft'\}\)/);
  assert.match(html,/\.live-map-controls\{flex-direction:column!important;align-items:stretch;width:max-content\}/);
  assert.match(html,/@media\(pointer:coarse\)\{\.live-map-controls button\{min-height:40px\}\}/);
+});
+
+test('manual interaction leaves dynamic center mode; Auto resumes normally',()=>{
+ const f=fixture();f.run('center');f.hold();
+ assert.equal(f.state().explicitMapMode,'manual');
+ assert.equal(f.state().manualMapUntil,Infinity);
+ f.run('resume');assert.equal(f.state().explicitMapMode,'auto');
+});
+function centerFixture(){
+ // Projected coordinates approximate a local tile plane; use actual Leaflet in live acceptance.
+ const setup=new Function('src',[
+ 'const CENTER_RADIUS_NM=1.2,CENTER_MOVE_MS=10000,CENTER_EVENT_MS=25000,CENTER_ROTATE_MS=45000;',
+ 'let size={x:800,y:600},zoom=12,center={lat:0,lng:0},moves=[],cameraPopupOpen=false,manualGestureActive=false,autoMapTransition=false;',
+ 'let centerFocusState={key:"normal",label:"",startedAt:0,lastMoveAt:0,seen:new Set(),size:"800x600"};',
+ 'let candidates=[],now=100000; const project=(p,z)=>{const a=Array.isArray(p)?p:[p.lat,p.lng];return {x:a[1]*2**z,y:-a[0]*2**z}};',
+ 'const map={getSize:()=>size,getBoundsZoom:()=>12,project,unproject:(p,z)=>({lat:-p.y/2**z,lng:p.x/2**z}),getZoomScale:(a,b)=>2**(a-b),getCenter:()=>center,distance:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*111000,getZoom:()=>zoom,getBounds:()=>({pad:()=>({contains:()=>false})}),once:()=>{},setView:(c,z,o)=>{center=c;zoom=z;moves.push({c,z,o});autoMapTransition=false}};',
+ 'const L={point:(x,y)=>({x,y})},kristiansundPoint=()=>[0,0],areaBounds=()=>({getNorthWest:()=>[0.06,-0.06],getSouthEast:()=>[-0.06,0.06]}),window={matchMedia:()=>({matches:true})},updateMapFocusStatus=()=>{};',
+ 'const centerFocusCandidates=()=>candidates;',
+ src.slice(src.indexOf('function chooseCenterFocus('),src.indexOf('function fitMap(list,s){')),
+ 'return {frame:centerFocusFrame,choose:chooseCenterFocus,fit:fitCenterMap,moves,state:centerFocusState,project,setCandidates:c=>{candidates=c},setSize:s=>{size=s},size:()=>size};'
+ ].join('\n'));
+ return setup(src);
+}
+test('center focus viewport stays within the original overview at all edges and screen ratios',()=>{
+ const f=centerFixture();
+ for(const [x,y] of [[800,600],[390,760],[1920,500]]){
+  f.setSize({x,y});
+  const base=f.frame(null),origin=f.project(base.center,base.zoom);
+  for(const lat of [-0.15,-0.06,0,0.06,0.15])for(const lon of [-0.15,0,0.15])for(const event of [true,false]){
+   const a=f.frame({lat,lon,event}),scale=2**(a.zoom-base.zoom),p=f.project(a.center,a.zoom);
+   assert.ok(Math.abs(p.x/scale-origin.x)+x/(2*scale)<=x/2+1e-8);
+   assert.ok(Math.abs(p.y/scale-origin.y)+y/(2*scale)<=y/2+1e-8);
+  }
+ }
+});
+test('center focus immediately returns to overview when target disappears, even inside movement cooldown',()=>{
+ const f=centerFixture(),v={key:'bat:1',label:'Follows boat',lat:0.04,lon:0.04,rank:3};
+ f.setCandidates([v]);f.fit([],100000);
+ assert.equal(f.state.key,v.key);assert.equal(f.moves.at(-1).z,14);
+ f.setCandidates([]);f.fit([],101000);
+ assert.equal(f.state.key,'normal');assert.equal(f.moves.at(-1).z,12);
+});
+test('center prioritizes a local event once, then rotates between moving vessels',()=>{
+ const f=centerFixture(),a={key:'bat:1',rank:3},b={key:'bat:2',rank:2},e={key:'water:1',rank:7,event:true};
+ const state={key:a.key,startedAt:100000,seen:new Set()};
+ assert.equal(f.choose([e,a,b],state,100100),e);
+ state.key=e.key;state.startedAt=100100;state.seen.add(e.key);
+ assert.equal(f.choose([e,a,b],state,110000),e);
+ assert.equal(f.choose([e,a,b],state,125101),a);
+ state.key=a.key;state.startedAt=130000;
+ assert.equal(f.choose([a,b],state,175001),b);
+});
+test('center candidate selection rejects outside, stale and missing positions',()=>{
+ const source=src.slice(src.indexOf('function centerFocusCandidates('),src.indexOf('function chooseCenterFocus('));
+ const get=new Function('vessels','policeResolved','waterMapRows','thunderStrikes','lastSuccessfulAisAt','now',
+ 'const CENTER_RADIUS_NM=1.2,lastAisRefreshError="",waterMapCheckedAt=now,thunderLoadedAt=now,document={body:{dataset:{liveSource:"direct"}}};const cityFocusDistanceNm=(a,b)=>Math.hypot(a,b),mapTrafficLayerEnabled=()=>true,movingHarborVessel=v=>v,routineLocalFerry=()=>false,smartPlaneIdentity=p=>"fly:"+p.hex,thunderAge=()=>0;'+source+';return centerFocusCandidates;');
+ const now=1000000;
+ const getCandidates=get([{key:'inside',lat:0.5,lon:0.5},{key:'outside',lat:1.3,lon:0},{key:'missing',lat:null,lon:0}],[],[],[],now,now);
+ assert.deepEqual(getCandidates([{hex:'outside',lat:0,lon:2,alt:1000,gs:100}],now).map(c=>c.key),['bat:inside']);
+ const stale=get([{key:'old',lat:0,lon:0}],[],[],[],now-91000,now);
+ assert.deepEqual(stale([],now),[]);
 });
