@@ -2335,8 +2335,63 @@ const MAP_FOCUS_PROFILES=Object.freeze({
  events:{label:'Lokale hendelser',center:[63.1103,7.7279],radius:5,overviewMax:13,detailMax:15,steps:3,weights:{thunder:5,police:4,water:4,power:3}},
  overview:{label:'Oversikt',center:[63.1103,7.7279],radius:8,overviewMax:13,detailMax:13,steps:0,weights:{},static:true}
 });
-function profileStatusText(id){
+// Personal profiles store only validated data, never executable map logic.
+const PERSONAL_PROFILE_KEY='ksu-personal-focus-profiles-v1';
+const PERSONAL_CATEGORIES=[
+ ['rescue','Redningshelikopter'],['ambulance','Luftambulanse'],['response','Andre beredskapsfly'],
+ ['ksuFlight','Fly til/fra Kvernberget'],['helicopter','Andre helikoptre'],['aircraft','Øvrige fly'],
+ ['coastal','Hurtigruten / Havila'],['hurtigbat','Hurtigbåter'],['sundbat','Sundbåten og lokalferger'],['vessel','Øvrige fartøy'],
+ ['bus','Busser'],['roadClosed','Veistengning'],['roadWork','Veiarbeid'],['roadNotice','Øvrige veimeldinger'],
+ ['police','Politimeldinger'],['water','Vann og avløp'],['power','Strøm · Mellom'],['thunder','Lyn og farevarsler'],['restaurant','Spisesteder']
+];
+function normalizePersonalProfile(raw){
+ if(!raw||typeof raw!=='object'||typeof raw.id!=='string'||!/^mine-[a-z0-9-]{1,64}$/.test(raw.id))return null;
+ const label=typeof raw.label==='string'?raw.label.trim().slice(0,40):'';
+ if(!label)return null;
+ const area=Object.hasOwn(MAP_FOCUS_PROFILES,raw.area)?raw.area:'overview';
+ const weights={};
+ for(const [key] of PERSONAL_CATEGORIES){const n=Number(raw.weights?.[key]);weights[key]=Number.isInteger(n)&&n>=0&&n<=5?n:0;}
+ const levels={};
+ for(let i=1;i<=5;i++){
+  const value=raw.levels?.[i],hold=Number(value?.hold),zoom=Number(value?.zoom);
+  levels[i]={hold:Number.isInteger(hold)&&hold>=10&&hold<=90?hold:45,zoom:Number.isInteger(zoom)&&zoom>=1&&zoom<=4?zoom:3};
+ }
+ return {id:raw.id,label,area,weights,levels};
+}
+function normalizePersonalProfiles(raw){
+ if(!Array.isArray(raw))return [];
+ const result=[],ids=new Set(),names=new Set();
+ for(const item of raw){
+  const p=normalizePersonalProfile(item),name=p?.label.toLocaleLowerCase('nb');
+  if(!p||ids.has(p.id)||names.has(name))continue;
+  result.push(p);ids.add(p.id);names.add(name);if(result.length>=8)break;
+ }
+ return result;
+}
+let personalFocusProfiles=[];
+try{personalFocusProfiles=normalizePersonalProfiles(JSON.parse(localStorage.getItem(PERSONAL_PROFILE_KEY)));}catch(_){}
+function profileTemplate(id){
  const p=MAP_FOCUS_PROFILES[id];
+ if(!p)return {area:'overview',weights:{response:5,rescue:5,ambulance:5,ksuFlight:4,helicopter:3,aircraft:1,coastal:3,hurtigbat:3,sundbat:2,vessel:2,bus:2,roadClosed:4,roadWork:2,roadNotice:1,police:4,water:4,power:3,thunder:5,restaurant:0}};
+ return {area:id,weights:{...p.weights,rescue:p.weights.response||0,ambulance:p.weights.response||0,restaurant:id==='restaurants'?3:0}};
+}
+function getFocusProfile(id){
+ if(Object.hasOwn(MAP_FOCUS_PROFILES,id))return MAP_FOCUS_PROFILES[id];
+ const personal=personalFocusProfiles.find(p=>p.id===id);
+ if(!personal)return null;
+ return {...MAP_FOCUS_PROFILES[personal.area],label:personal.label,weights:personal.weights,levels:personal.levels,static:false,layer:null,detailMax:17,personal:true};
+}
+function persistPersonalProfiles(next){
+ const normalized=normalizePersonalProfiles(next);
+ if(normalized.length!==next.length)return false;
+ try{localStorage.setItem(PERSONAL_PROFILE_KEY,JSON.stringify(normalized));}catch(_){return false;}
+ personalFocusProfiles=normalized;return true;
+}
+function profileHoldMs(profile,row){
+ return profile?.personal?1000*(profile.levels[row.level]?.hold||45):(row.event?25000:45000);
+}
+function profileStatusText(id){
+ const p=getFocusProfile(id);
  if(!p)return 'Kartoversikt';
  if(p.layer&&!mapTrafficLayerEnabled(p.layer))return p.label+' · kartlag av';
  return p.label+' · '+(profileFocusState.label||'oversikt');
@@ -2354,34 +2409,34 @@ function rankProfileCandidates(profile,rows,distance){
  }
  return result.sort((a,b)=>b.level-a.level||a.d-b.d||a.key.localeCompare(b.key));
 }
-function chooseProfileFocus(choices,state,now){
+function chooseProfileFocus(choices,state,now,profile=null){
  const current=choices.find(c=>c.key===state.key);
  const elapsed=now-state.startedAt;
- const available=choices.filter(c=>!c.event||!state.seen.has(c.key)||(c===current&&elapsed<25000));
+ const available=choices.filter(c=>!c.event||!state.seen.has(c.key)||(c===current&&elapsed<profileHoldMs(profile,c)));
  const best=available[0]||null;
  if(!current||!available.includes(current)){
   if(state.key==='normal'&&state.startedAt>0&&elapsed<10000&&!(best?.level>=5))return null;
   return best;
  }
  if(best&&best.level>current.level&&best.level>=5)return best;
- if(elapsed<(current.event?25000:45000))return current;
+ if(elapsed<profileHoldMs(profile,current))return current;
  return available.find(c=>c.key!==current.key&&c.level>=current.level-1)||null;
 }
 function collectProfileCandidates(profile,list,now){
  if(profile.static)return [];
  const rows=[];
  function add(category,key,label,lat,lon,event=false){if(profile.weights[category])rows.push({category,key,label,lat,lon,event});}
- if(profile.weights.aircraft&&mapTrafficLayerEnabled('aircraft')&&document.body.dataset.liveSource==='direct'){
+ if(['aircraft','response','rescue','ambulance','ksuFlight','helicopter'].some(k=>profile.weights[k])&&mapTrafficLayerEnabled('aircraft')&&document.body.dataset.liveSource==='direct'){
   for(const p of list||[]){
    if(!p||p.signalLost||p.lat==null||p.lon==null||p.alt==null||p.alt===''||p.gs==null||p.gs==='')continue;
    const speed=Number(p.gs),alt=Number(p.alt),ground=String(p.alt).toLowerCase()==='ground';
    if(!Number.isFinite(speed)||speed<3||(!ground&&(!Number.isFinite(alt)||alt>10000)))continue;
    const role=specialFlightCategory(p),info=ksuFlightInfo(p);
-   const category=isPriorityResponseRole(role)?'response':(confirmedKsuArrival(p)||info?.direction==='Avgang KSU')&&info?.status!=='Innstilt'?'ksuFlight':isHelicopter(p)?'helicopter':'aircraft';
+   const category=isPriorityResponseRole(role)?(profile.personal&&['rescue','ambulance'].includes(role?.id)?role.id:'response'):(confirmedKsuArrival(p)||info?.direction==='Avgang KSU')&&info?.status!=='Innstilt'?'ksuFlight':isHelicopter(p)?'helicopter':'aircraft';
    add(category,smartPlaneIdentity(p),'Følger '+(p.flight||p.reg||'luftfartøy'),p.lat,p.lon);
   }
  }
- if(profile.weights.vessel&&mapTrafficLayerEnabled('vessels')&&lastSuccessfulAisAt>0&&now-lastSuccessfulAisAt<=90000&&!lastAisRefreshError){
+ if(['vessel','sundbat','hurtigbat','coastal'].some(k=>profile.weights[k])&&mapTrafficLayerEnabled('vessels')&&lastSuccessfulAisAt>0&&now-lastSuccessfulAisAt<=90000&&!lastAisRefreshError){
   for(const v of vessels){
    const key=vesselKey(v),speed=v.speed==null||v.speed===''?NaN:Number(v.speed);
    const fresh=vesselPositionStatus(v.msgtime,now).state;
@@ -2393,7 +2448,7 @@ function collectProfileCandidates(profile,list,now){
  if(profile.weights.bus&&mapTrafficLayerEnabled('buses')){
   for(const v of window.KsuCenterMovingBuses?.(now)||[])add('bus','bus:'+v.vehicle_id,'Følger buss '+(v.route||''),v.lat,v.lon);
  }
- if(profile.weights.roadNotice&&mapTrafficLayerEnabled('traffic')){
+ if(['roadNotice','roadWork','roadClosed'].some(k=>profile.weights[k])&&mapTrafficLayerEnabled('traffic')){
   for(const e of currentTrafficNotices){
    const id=roadEventId(e),start=Date.parse(e.start||''),end=Date.parse(e.end||'');
    if(!id||end<=now||start>now)continue;
@@ -2431,14 +2486,17 @@ function collectProfileCandidates(profile,list,now){
    add('power','power:'+p.key,'Viser planlagt strømstans',p.point[0],p.point[1],true);
   }
  }
+ if(profile.weights.restaurant&&mapTrafficLayerEnabled('smilefjes')){
+  for(const p of window.KsuRestaurantFocusRows?.()||[])add('restaurant','restaurant:'+p.id,'Viser '+p.name,p.lat,p.lon,true);
+ }
  return rankProfileCandidates(profile,rows,(a,b,c,d)=>nm(dist(a,b,c,d)));
 }
 function fitProfileMap(list,now,force=false){
- const id=explicitMapMode.slice(8),profile=MAP_FOCUS_PROFILES[id];
+ const id=explicitMapMode.slice(8),profile=getFocusProfile(id);
  if(!profile||cameraPopupOpen||manualGestureActive||autoMapTransition)return;
  const state=profileFocusState,size=map.getSize(),sizeKey=size.x+'x'+size.y;
  const resized=state.size!==sizeKey;
- const target=chooseProfileFocus(collectProfileCandidates(profile,list,now),state,now);
+ const target=chooseProfileFocus(collectProfileCandidates(profile,list,now),state,now,profile);
  const key=target?.key||'normal',changed=state.key!==key;
  const frame=centerFocusFrame(target,profile);
  if(!frame)return;
@@ -2529,7 +2587,7 @@ function centerFocusFrame(target,profile=null){
  const nw=map.project(bounds.getNorthWest(),overviewZoom),se=map.project(bounds.getSouthEast(),overviewZoom);
  const origin={x:(nw.x+se.x)/2,y:(nw.y+se.y)/2};
  if(!target)return {center:map.unproject(L.point(origin.x,origin.y),overviewZoom),zoom:overviewZoom};
- const zoom=Math.min(profile?.detailMax??16,overviewZoom+(profile?Math.max(1,profile.steps-(target.event?1:0)):(target.event?1:2)));
+ const zoom=Math.min(profile?.detailMax??16,overviewZoom+(profile?.personal?(profile.levels[target.level]?.zoom||3):profile?Math.max(1,profile.steps-(target.event?1:0)):(target.event?1:2)));
  const scale=map.getZoomScale(zoom,overviewZoom);
  const projected=map.project([target.lat,target.lon],zoom);
  // Clamp the entire viewport, including its edges, inside the original overview.
@@ -2681,7 +2739,7 @@ function fitMap(list,s){
 // while an automatic flyToBounds transition is already in progress.
 // Explicit map controls use the same two-minute pause as a map gesture.
 function localMapControlAction(action){
- const custom=typeof action==='string'&&action.startsWith('profile:')&&Object.hasOwn(MAP_FOCUS_PROFILES,action.slice(8));
+ const custom=typeof action==='string'&&action.startsWith('profile:')&&Boolean(getFocusProfile(action.slice(8)));
  if(cameraPopupOpen||manualGestureActive||(!custom&&!['center','resume','manual'].includes(action)))return false;
  if(autoMapTransition){map.stop();autoMapTransition=false;}
  map.closePopup();
