@@ -5892,7 +5892,7 @@ const MAP_PANEL_LAYERS=[
 ];
 function normalizeMapPanelState(value){
  const v=value&&typeof value==='object'?value:{};
- return {open:v.open!==false,modes:v.modes!==false,layers:v.layers===true};
+ return {open:v.open!==false,modes:v.modes!==false,layers:v.layers===true,profiles:v.profiles===true};
 }
 function mapPanelSetLayer(input,checked){
  if(!input||input.disabled||input.checked===checked)return false;
@@ -5903,7 +5903,7 @@ function mapPanelSetLayer(input,checked){
 (function(){
  const control=L.control({position:'topleft'});
  const buttons={},mirrors={};
- let prefs=normalizeMapPanelState(null),root,body,modeToggle,layerToggle,modeList,layerList,master;
+ let prefs=normalizeMapPanelState(null),root,body,modeToggle,layerToggle,modeList,layerList,master,profileToggle,profileList;
  try{prefs=normalizeMapPanelState(JSON.parse(localStorage.getItem(MAP_PANEL_KEY)));}catch(_){}
  function save(){try{localStorage.setItem(MAP_PANEL_KEY,JSON.stringify(prefs));}catch(_){}}
  function toggle(key){prefs={...prefs,[key]:!prefs[key]};save();paint();}
@@ -5911,13 +5911,17 @@ function mapPanelSetLayer(input,checked){
   if(!root)return;
   const blocked=cameraPopupOpen||manualGestureActive;
   const mode=explicitMapMode==='auto'&&Date.now()<manualMapUntil?'paused':explicitMapMode;
-  const modeLabel=mode==='center'?'Sentrum':mode==='manual'?'Manuell':mode==='paused'?'Auto (pause)':'Auto';
+  const profile=mode.startsWith('profile:')?MAP_FOCUS_PROFILES[mode.slice(8)]:null;
+  const modeLabel=profile?.label||(mode==='center'?'Sentrum':mode==='manual'?'Manuell':mode==='paused'?'Auto (pause)':'Auto');
   master.textContent=prefs.open?'Kart −':'Kart · '+modeLabel+' +';
   master.setAttribute('aria-expanded',String(prefs.open));
   body.hidden=!prefs.open;
   modeToggle.textContent='Kartmodus '+(prefs.modes?'−':'+');
   modeToggle.setAttribute('aria-expanded',String(prefs.modes));
   modeList.hidden=!prefs.modes;
+  profileToggle.textContent=(profile?profile.label:'Fokusprofiler')+' '+(prefs.profiles?'−':'+');
+  profileToggle.setAttribute('aria-expanded',String(prefs.profiles));
+  profileList.hidden=!prefs.profiles;
   let count=0,total=0;
   for(const [key,mirror] of Object.entries(mirrors)){
    const input=document.getElementById('map-layer-'+key);
@@ -5934,7 +5938,11 @@ function mapPanelSetLayer(input,checked){
    button.setAttribute('aria-pressed',String(active));
    button.dataset.state=active?key:mode==='paused'&&key==='auto'?'paused':'inactive';
    if(key==='center')button.title=explicitMapMode==='center'?(centerFocusState.label||'Oversikt – ingen fersk lokal bevegelse valgt'):'Automatisk zoom innenfor Kristiansund sentrum';
-   button.textContent=key==='center'?'⌖ Sentrum':key==='auto'?(mode==='paused'?'▷ Auto (pause)':'▷ Auto'):'✋︎ Manuell';
+   if(key.startsWith('profile:')){
+    const p=MAP_FOCUS_PROFILES[key.slice(8)];
+    button.textContent=p.label;
+    button.title=active?profileStatusText(key.slice(8)):p.label;
+   }else button.textContent=key==='center'?'⌖ Sentrum':key==='auto'?(mode==='paused'?'▷ Auto (pause)':'▷ Auto'):'✋︎ Manuell';
   }
   root.style.maxHeight=Math.max(90,map.getSize().y-105)+'px';
  }
@@ -5956,6 +5964,13 @@ function mapPanelSetLayer(input,checked){
    const button=L.DomUtil.create('button','live-map-'+key,modeList);
    buttons[key]=button;button.type='button';button.title=title;
    button.addEventListener('click',()=>{localMapControlAction(action);paint();});
+  }
+  profileToggle=disclosure(modeList,'Fokusprofiler','profiles','ksu-map-panel-profiles');
+  profileList=L.DomUtil.create('div','map-panel-profiles',modeList);profileList.id='ksu-map-panel-profiles';
+  for(const [id,p] of Object.entries(MAP_FOCUS_PROFILES)){
+   const key='profile:'+id,button=L.DomUtil.create('button','live-map-profile',profileList);
+   button.type='button';button.title=p.label;buttons[key]=button;
+   button.addEventListener('click',()=>{localMapControlAction(key);paint();});
   }
   layerToggle=disclosure(body,'Kartlag','layers','ksu-map-panel-layers');
   layerList=L.DomUtil.create('div','map-panel-layers',body);layerList.id='ksu-map-panel-layers';
