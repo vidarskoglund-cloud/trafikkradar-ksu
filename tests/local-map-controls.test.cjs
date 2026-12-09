@@ -146,8 +146,8 @@ test('persistent vessel names are restricted to focus at all zooms, and camera m
  test('map controls stack on the left and retain touch target height',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  assert.match(src,/L\.control\(\{position:'topleft'\}\)/);
- assert.match(html,/\.live-map-controls\{flex-direction:column!important;align-items:stretch;width:max-content\}/);
- assert.match(html,/@media\(pointer:coarse\)\{\.live-map-controls button\{min-height:40px\}\}/);
+ assert.match(html,/\.live-map-controls\{[^}]*flex-direction:column!important;align-items:stretch;width:max-content/);
+ assert.match(html,/@media\(pointer:coarse\)\{\.live-map-controls button\{min-height:40px\}/);
 });
 
 test('manual interaction leaves dynamic center mode; Auto resumes normally',()=>{
@@ -280,4 +280,66 @@ test('bus arrow rotates by shortest arc, outside icon footprint; route stays upr
  row.heading=0;paintBusDirection(row);
  assert.equal(arrow.style.transform,'translate(-50%,-50%) rotate(0deg) translateY(-19.5px)');
  row.heading=null;paintBusDirection(row);assert.equal(attrs.has('hidden'),true);
+});
+
+test('expandable control panel preserves independent group preferences and delegates layer changes',()=>{
+ const begin=src.indexOf('const MAP_PANEL_KEY='),end=src.indexOf('(function(){',begin);
+ assert.ok(begin>=0&&end>begin);
+ const {normalizeMapPanelState,mapPanelSetLayer,MAP_PANEL_LAYERS}=new Function(src.slice(begin,end)+';return {normalizeMapPanelState,mapPanelSetLayer,MAP_PANEL_LAYERS};')();
+ assert.deepEqual(normalizeMapPanelState(null),{open:true,modes:true,layers:false});
+ assert.deepEqual(normalizeMapPanelState({open:false,modes:false,layers:true,unknown:1}),{open:false,modes:false,layers:true});
+ assert.deepEqual(normalizeMapPanelState({open:'false',modes:0,layers:'true'}),{open:true,modes:true,layers:false});
+ const events=[],input={checked:true,disabled:false,dispatchEvent:e=>events.push([e.type,e.bubbles,input.checked])};
+ assert.equal(mapPanelSetLayer(input,false),true);
+ assert.equal(mapPanelSetLayer(input,false),false);
+ assert.equal(input.checked,false);
+ input.disabled=true;
+ assert.equal(mapPanelSetLayer(input,true),false);
+ assert.equal(mapPanelSetLayer(null,true),false);
+ assert.deepEqual(events,[['change',true,false]]);
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const ids=[...html.matchAll(/<input type="checkbox" id="map-layer-([^"]+)"/g)].map(m=>m[1]).sort();
+ assert.deepEqual(MAP_PANEL_LAYERS.map(x=>x[0]).sort(),ids);
+});
+test('map panel scrolling and touch controls do not initiate manual map gestures',()=>{
+ const a=src.indexOf("gestureSurface.addEventListener('touchstart'"),b=src.indexOf("map.on('dragend'",a);
+ assert.ok(a>=0&&b>a);
+ const gestures=src.slice(a,b);
+ assert.equal((gestures.match(/event\.target\.closest\?\.\('\.live-map-controls'\)/g)||[]).length,3);
+ assert.match(src,/L\.DomEvent\.disableClickPropagation\(root\);L\.DomEvent\.disableScrollPropagation\(root\)/);
+});
+test('panel can collapse independently and stays synchronized with original layer checkboxes',()=>{
+ const a=src.indexOf('const MAP_PANEL_KEY=');
+ const nodes=new Map(),timers=[],actions=[],saved=new Map(),inputs={};
+ class Element{
+  constructor(tag,cls=''){this.tag=tag;this.cls=cls;this.children=[];this.attrs={};this.listeners={};this.dataset={};this.style={};this.classList={add:x=>{this.cls+=' '+x;}};}
+  set id(v){nodes.set(v,this);}
+  append(x){this.children.push(x);}
+  setAttribute(k,v){this.attrs[k]=v;}
+  addEventListener(k,v){(this.listeners[k]??=[]).push(v);}
+  dispatchEvent(e){for(const fn of this.listeners[e.type]||[])fn(e);}
+  click(){this.dispatchEvent({type:'click'});}
+ }
+ const L={control:()=>({addTo(){this.root=this.onAdd();return this;}}),DomUtil:{create:(t,c,p)=>{const n=new Element(t,c);p?.append(n);return n;}},DomEvent:{disableClickPropagation(){},disableScrollPropagation(){}}};
+ const document={getElementById:id=>nodes.get(id),createTextNode:s=>s};
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ for(const m of html.matchAll(/<input type="checkbox" id="map-layer-([^"]+)"([^>]*)>/g)){
+  const n=new Element('input');n.id='map-layer-'+m[1];n.checked=/\bchecked\b/.test(m[2]);n.disabled=false;inputs[m[1]]=n;
+ }
+ const map={getSize:()=>({x:500,y:360}),on(){}};
+ const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
+ const setup=new Function('L','document','map','localStorage','setInterval','localMapControlAction',
+ "let cameraPopupOpen=false,manualGestureActive=false,explicitMapMode='auto',manualMapUntil=0,centerFocusState={};"+src.slice(a));
+ setup(L,document,map,localStorage,f=>timers.push(f),v=>actions.push(v));
+ const body=nodes.get('ksu-map-panel-body'),modes=nodes.get('ksu-map-panel-modes'),layers=nodes.get('ksu-map-panel-layers');
+ assert.equal(body.hidden,false);assert.equal(modes.hidden,false);assert.equal(layers.hidden,true);
+ body.children[2].click();assert.equal(layers.hidden,false);
+ const bus=layers.children[2].children[0];
+ assert.equal(bus.checked,true);
+ bus.checked=false;bus.dispatchEvent({type:'change'});assert.equal(inputs.buses.checked,false);
+ inputs.buses.checked=true;inputs.buses.dispatchEvent({type:'change'});assert.equal(bus.checked,true);
+ inputs.buses.disabled=true;timers[0]();assert.equal(bus.disabled,true);
+ body.children[0].click();assert.equal(modes.hidden,true);assert.equal(layers.hidden,false);
+ assert.deepEqual(JSON.parse(saved.get('ksu-map-control-panel-v1')),{open:true,modes:false,layers:true});
+ modes.children[0].click();assert.deepEqual(actions,['center']);
 });
