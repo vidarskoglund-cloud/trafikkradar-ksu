@@ -286,9 +286,9 @@ test('expandable control panel preserves independent group preferences and deleg
  const begin=src.indexOf('const MAP_PANEL_KEY='),end=src.indexOf('(function(){',begin);
  assert.ok(begin>=0&&end>begin);
  const {normalizeMapPanelState,mapPanelSetLayer,MAP_PANEL_LAYERS}=new Function(src.slice(begin,end)+';return {normalizeMapPanelState,mapPanelSetLayer,MAP_PANEL_LAYERS};')();
- assert.deepEqual(normalizeMapPanelState(null),{open:true,modes:true,layers:false,profiles:false});
- assert.deepEqual(normalizeMapPanelState({open:false,modes:false,layers:true,unknown:1}),{open:false,modes:false,layers:true,profiles:false});
- assert.deepEqual(normalizeMapPanelState({open:'false',modes:0,layers:'true'}),{open:true,modes:true,layers:false,profiles:false});
+ assert.deepEqual(normalizeMapPanelState(null),{open:true,modes:true,layers:false,profiles:false,favorites:false});
+ assert.deepEqual(normalizeMapPanelState({open:false,modes:false,layers:true,unknown:1}),{open:false,modes:false,layers:true,profiles:false,favorites:false});
+ assert.deepEqual(normalizeMapPanelState({open:'false',modes:0,layers:'true'}),{open:true,modes:true,layers:false,profiles:false,favorites:false});
  const events=[],input={checked:true,disabled:false,dispatchEvent:e=>events.push([e.type,e.bubbles,input.checked])};
  assert.equal(mapPanelSetLayer(input,false),true);
  assert.equal(mapPanelSetLayer(input,false),false);
@@ -329,6 +329,7 @@ test('panel can collapse independently and stays synchronized with original laye
  }
  const map={getSize:()=>({x:500,y:360}),on(){}};
  const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
+ saved.set('ksu-map-favorites-v1',JSON.stringify(['profile:airport','layer:buses','center']));
  const setup=new Function('L','document','map','localStorage','setInterval','localMapControlAction',
  "let cameraPopupOpen=false,manualGestureActive=false,explicitMapMode='auto',manualMapUntil=0,centerFocusState={};"+src.slice(src.indexOf('const MAP_FOCUS_PROFILES='),src.indexOf('function profileStatusText('))+src.slice(a));
  setup(L,document,map,localStorage,f=>timers.push(f),v=>actions.push(v));
@@ -341,8 +342,14 @@ test('panel can collapse independently and stays synchronized with original laye
  inputs.buses.checked=true;inputs.buses.dispatchEvent({type:'change'});assert.equal(bus.checked,true);
  inputs.buses.disabled=true;timers[0]();assert.equal(bus.disabled,true);
  body.children[0].click();assert.equal(modes.hidden,true);assert.equal(layers.hidden,false);
- assert.deepEqual(JSON.parse(saved.get('ksu-map-control-panel-v1')),{open:true,modes:false,layers:true,profiles:false});
+ assert.deepEqual(JSON.parse(saved.get('ksu-map-control-panel-v1')),{open:true,modes:false,layers:true,profiles:false,favorites:false});
  modes.children[0].click();assert.deepEqual(actions,['center']);
+ const favorites=nodes.get('ksu-map-panel-favorites'),quick=nodes.get('ksu-map-favorite-buttons');
+ assert.equal(favorites.hidden,true);body.children[4].children[0].click();assert.equal(favorites.hidden,false);
+ assert.equal(quick.children.length,3);quick.children[0].click();assert.deepEqual(actions,['center','profile:airport']);
+ inputs.buses.disabled=false;timers[0]();assert.equal(quick.children[1].attrs['aria-pressed'],'true');
+ quick.children[1].click();assert.equal(inputs.buses.checked,false);assert.equal(quick.children[1].attrs['aria-pressed'],'false');
+ inputs.buses.checked=true;inputs.buses.dispatchEvent({type:'change'});assert.equal(quick.children[1].attrs['aria-pressed'],'true');
 });
 
 test('standard profiles share a geographic and weighted candidate policy',()=>{
@@ -432,4 +439,32 @@ test('personal editor draft does not save until requested; copy, activate and de
  assert.equal(JSON.parse(saved.get(key)).length,2);
  el('delete').onclick();assert.equal(JSON.parse(saved.get(key)).length,1);
  assert.equal(paints,3);
+});
+
+test('favorite shortcuts validate keys, preserve order, remove duplicates and cap at six',()=>{
+ const a=src.indexOf('const MAP_PANEL_KEY='),b=src.indexOf('(function(){',a);
+ const p=src.indexOf('const MAP_FOCUS_PROFILES='),q=src.indexOf('function profileStatusText(',p);
+ const api=new Function('localStorage',src.slice(p,q)+src.slice(a,b)+';return {mapFavoriteOptions,normalizeMapFavorites,moveMapFavorite,persistPersonalProfiles};')({getItem:()=>null,setItem(){}});
+ assert.equal(api.mapFavoriteOptions().length,21);
+ assert.deepEqual(api.normalizeMapFavorites(['center','profile:airport','center','bad','layer:buses','profile:mine-1']),['center','profile:airport','layer:buses']);
+ assert.deepEqual(api.moveMapFavorite(['center','profile:airport','layer:buses'],'layer:buses',-1),['center','layer:buses','profile:airport']);
+ assert.deepEqual(api.moveMapFavorite(['center'],'center',-1),['center']);
+ assert.equal(api.normalizeMapFavorites(api.mapFavoriteOptions().map(o=>o.key)).length,6);
+ assert.equal(api.persistPersonalProfiles([{id:'mine-1',label:'Min havn',area:'harbour',weights:{vessel:4}}]),true);
+ assert.deepEqual(api.normalizeMapFavorites(['profile:mine-1']),['profile:mine-1']);
+ api.persistPersonalProfiles([]);assert.deepEqual(api.normalizeMapFavorites(['profile:mine-1']),[]);
+});
+test('favorite editor only commits the ordered draft when saved',()=>{
+ const a=src.indexOf('const MAP_PANEL_KEY='),b=src.indexOf('(function(){',a);
+ const nodes=new Map(),commits=[];
+ function element(tag){return {tag,value:'',children:[],setAttribute(){},replaceChildren(...items){this.children=items;if(this.tag==='select')this.value=items[0]?.value||'';},get options(){return this.children},append(...items){this.children.push(...items)},addEventListener(k,f){this[k]=f},focus(){},showModal(){this.open=true},close(){this.open=false}};}
+ const doc={createElement:element,getElementById:id=>{if(!nodes.has(id))nodes.set(id,element(id.endsWith('-choice')?'select':'div'));return nodes.get(id)}};
+ const open=new Function('document','MAP_FOCUS_PROFILES','personalFocusProfiles',src.slice(a,b)+';return openMapFavoritesEditor;')(doc,{airport:{label:'Kvernberget'}},[]);
+ const el=id=>doc.getElementById('map-favorites-'+id);
+ open(['center','profile:airport'],draft=>{commits.push(draft.slice());return true;});
+ el('list').children[1].children[1].click();
+ el('choice').value='layer:buses';el('add').onclick();
+ assert.deepEqual(commits,[]);
+ el('save').onclick();assert.deepEqual(commits,[['profile:airport','center','layer:buses']]);
+ assert.equal(el('dialog').open,false);
 });

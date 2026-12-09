@@ -2007,6 +2007,18 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 @media(pointer:coarse){.live-map-controls button{min-height:40px}.live-map-controls .map-panel-layer{min-height:38px}}
 .live-map-controls .map-panel-edit-profiles{background:#e4edf2;color:#153e59;font-weight:700;border-top:1px solid #c8dce8}
 .live-map-controls .map-panel-personal-list:not(:empty){border-top:2px solid #c8dce8}
+.live-map-controls .map-panel-body{display:flex;flex-direction:column}
+.live-map-controls .map-panel-favorites{order:-1;border-bottom:1px solid #c9d5dc}
+.live-map-controls .map-panel-favorite-list button{white-space:normal;border-bottom:1px solid #e0e8ed;overflow-wrap:anywhere}
+.live-map-controls .map-favorite-button[data-state="active"]{background:#176344;color:#fff}
+.live-map-controls .map-favorite-button[data-state="paused"]{background:#e3edf0;color:#36505e}
+.favorite-editor-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,38px);gap:5px;align-items:center;padding:6px 0;border-bottom:1px solid #29445b;font-size:13px}
+.favorite-editor-row span{overflow-wrap:anywhere}
+.favorite-editor-row button{min-height:38px;padding:3px}
+.favorite-add-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin:14px 0}
+.favorite-add-row label{display:grid;gap:5px;font-size:12px}
+.favorite-add-row button,#map-favorites-clear{min-height:38px}
+#map-favorites-status{min-height:1.3em;color:#f5b983}
 .personal-profile-dialog{width:min(650px,calc(100% - 16px))}
 .personal-profile-dialog p{color:#a9bfd1;font-size:12px;line-height:1.5}
 .personal-profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -2636,6 +2648,17 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
 <div id="photo-id-results" aria-live="polite"></div>
 <small>Første versjon sammenligner bare bilder tatt omtrent samtidig med ferske AIS/ADS-B-posisjoner. Historiske spor og identifikasjon av eldre bilder er ikke etablert. Treffer er forslag, ikke bekreftelser.</small>
 </div></details></section></details></div><div class="map-settings-footer"><span>Endringer lagres automatisk på denne enheten.</span><form method="dialog"><button class="map-settings-done" type="submit">Ferdig</button></form></div></dialog>
+<dialog id="map-favorites-dialog" class="map-settings-dialog personal-profile-dialog" aria-labelledby="map-favorites-title">
+ <div class="map-settings-header"><div><h2 id="map-favorites-title">Tilpass favoritter</h2><p>Velg hurtigknapper og rekkefølge.</p></div><form method="dialog"><button type="submit" class="map-settings-close" aria-label="Lukk favoritter">×</button></form></div>
+ <div class="map-settings-body">
+  <p id="map-favorites-count" aria-live="polite"></p>
+  <div id="map-favorites-list"></div>
+  <div class="favorite-add-row"><label>Ny hurtigknapp<select id="map-favorites-choice"></select></label><button id="map-favorites-add" type="button">Legg til</button></div>
+  <button id="map-favorites-clear" type="button">Fjern alle</button>
+  <p id="map-favorites-status" role="status" aria-live="polite"></p>
+ </div>
+ <div class="map-settings-footer personal-profile-footer"><small>Favorittene lagres på denne enheten.</small><div class="personal-profile-tools"><form method="dialog"><button type="submit">Avbryt</button></form><button id="map-favorites-save" type="button" class="map-settings-done">Lagre</button></div></div>
+</dialog>
 <dialog id="personal-profile-dialog" class="map-settings-dialog personal-profile-dialog" aria-labelledby="personal-profile-title">
  <div class="map-settings-header"><div><h2 id="personal-profile-title">Mine fokusprofiler</h2><p>Tilpass hva kartet følger. Kartlagene velges separat.</p></div><form method="dialog"><button type="submit" class="map-settings-close" aria-label="Lukk profilredigering">×</button></form></div>
  <div class="map-settings-body">
@@ -2708,7 +2731,7 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261209-personalprofiles1"></script>
+<script src="app.js?v=20261209-favorites1"></script>
 <script src="map/smilefjes-layer.js?v=7"></script>
 <script>if(window.KsuSmilefjes && typeof map!=="undefined"){try{const controller=window.KsuSmilefjes.create(L,map,document.getElementById("map-layer-smilefjes"),document.getElementById("smilefjes-layer-status"));window.KsuRestaurantFocusRows=()=>controller.getFocusRows();}catch(e){document.getElementById("smilefjes-layer-status").textContent="Spisesteder: kartlaget kunne ikke startes.";}}</script>
 <script src="offshore-map.js?v=3"></script>
