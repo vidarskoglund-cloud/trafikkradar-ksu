@@ -2659,6 +2659,18 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
  </div>
  <div class="map-settings-footer personal-profile-footer"><small>Favorittene lagres på denne enheten.</small><div class="personal-profile-tools"><form method="dialog"><button type="submit">Avbryt</button></form><button id="map-favorites-save" type="button" class="map-settings-done">Lagre</button></div></div>
 </dialog>
+<dialog id="personal-area-dialog" class="map-settings-dialog personal-profile-dialog" aria-labelledby="personal-area-title">
+ <div class="map-settings-header"><div><h2 id="personal-area-title">Egne kartområder</h2><p>Lagre kartutsnittet som et navngitt område.</p></div><form method="dialog"><button type="submit" class="map-settings-close" aria-label="Lukk egne områder">×</button></form></div>
+ <div class="map-settings-body">
+  <p>Flytt og zoom kartet til ønsket område før du åpner dette vinduet. Kartet går til Manuell, slik at utsnittet ikke flyttes automatisk.</p>
+  <div class="personal-profile-fields"><label>Område<select id="personal-area-choice"></select></label><label>Navn<input id="personal-area-name" maxlength="40" autocomplete="off" placeholder="F.eks. Vågen"></label></div>
+  <h3>Kartutsnitt</h3><p id="personal-area-bounds"></p>
+  <div class="personal-profile-tools"><button type="button" id="personal-area-show">Vis på kart</button><button type="button" id="personal-area-delete">Slett område</button></div>
+  <p>Velg det lagrede området under Mine profiler. Bare mål innenfor området deltar i automatisk fokus. Kartutsnittet tilpasses skjermstørrelsen.</p>
+  <p id="personal-area-status" role="status" aria-live="polite"></p>
+ </div>
+ <div class="map-settings-footer personal-profile-footer"><small>Lagres på denne enheten.</small><div class="personal-profile-tools"><button type="button" id="personal-area-save" class="map-settings-done">Lagre område</button><form method="dialog"><button type="submit">Lukk</button></form></div></div>
+</dialog>
 <dialog id="personal-profile-dialog" class="map-settings-dialog personal-profile-dialog" aria-labelledby="personal-profile-title">
  <div class="map-settings-header"><div><h2 id="personal-profile-title">Mine fokusprofiler</h2><p>Tilpass hva kartet følger. Kartlagene velges separat.</p></div><form method="dialog"><button type="submit" class="map-settings-close" aria-label="Lukk profilredigering">×</button></form></div>
  <div class="map-settings-body">
@@ -2731,7 +2743,7 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261209-favorites1"></script>
+<script src="app.js?v=20261209-customareas1"></script>
 <script src="map/smilefjes-layer.js?v=7"></script>
 <script>if(window.KsuSmilefjes && typeof map!=="undefined"){try{const controller=window.KsuSmilefjes.create(L,map,document.getElementById("map-layer-smilefjes"),document.getElementById("smilefjes-layer-status"));window.KsuRestaurantFocusRows=()=>controller.getFocusRows();}catch(e){document.getElementById("smilefjes-layer-status").textContent="Spisesteder: kartlaget kunne ikke startes.";}}</script>
 <script src="offshore-map.js?v=3"></script>
