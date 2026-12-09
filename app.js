@@ -2336,6 +2336,40 @@ const MAP_FOCUS_PROFILES=Object.freeze({
  overview:{label:'Oversikt',center:[63.1103,7.7279],radius:8,overviewMax:13,detailMax:13,steps:0,weights:{},static:true}
 });
 // Personal profiles store only validated data, never executable map logic.
+const PERSONAL_AREA_KEY='ksu-personal-focus-areas-v1';
+const PERSONAL_AREA_MAX=12;
+function normalizePersonalArea(raw){
+ if(!raw||typeof raw.id!=='string'||!/^area-[a-z0-9-]{1,64}$/.test(raw.id))return null;
+ const label=typeof raw.label==='string'?raw.label.trim().slice(0,40):'';
+ if(!label||!Array.isArray(raw.bounds)||raw.bounds.length!==4||!raw.bounds.every(Number.isFinite))return null;
+ const [south,west,north,east]=raw.bounds.map(n=>Math.round(n*1e6)/1e6);
+ if(south<57.5||north>72||west<3.5||east>32.5||north-south<0.0001||east-west<0.0001||north-south>2||east-west>4)return null;
+ return {id:raw.id,label,bounds:[south,west,north,east]};
+}
+function normalizePersonalAreas(raw){
+ if(!Array.isArray(raw))return [];
+ const result=[],ids=new Set(),names=new Set();
+ for(const item of raw){
+  const a=normalizePersonalArea(item),name=a?.label.toLocaleLowerCase('nb');
+  if(!a||ids.has(a.id)||names.has(name))continue;
+  result.push(a);ids.add(a.id);names.add(name);
+  if(result.length>=PERSONAL_AREA_MAX)break;
+ }
+ return result;
+}
+let personalFocusAreas=[];
+try{personalFocusAreas=normalizePersonalAreas(JSON.parse(localStorage.getItem(PERSONAL_AREA_KEY)));}catch(_){}
+function persistPersonalAreas(next){
+ const normalized=normalizePersonalAreas(next);
+ if(normalized.length!==next.length)return false;
+ try{localStorage.setItem(PERSONAL_AREA_KEY,JSON.stringify(normalized));}catch(_){return false;}
+ personalFocusAreas=normalized;return true;
+}
+function getPersonalArea(id){return personalFocusAreas.find(a=>a.id===id)||null;}
+function canDeletePersonalArea(id){return !personalFocusProfiles.some(p=>p.area===id);}
+function areaContains(bounds,lat,lon){
+ return lat>=bounds[0]&&lat<=bounds[2]&&lon>=bounds[1]&&lon<=bounds[3];
+}
 const PERSONAL_PROFILE_KEY='ksu-personal-focus-profiles-v1';
 const PERSONAL_CATEGORIES=[
  ['rescue','Redningshelikopter'],['ambulance','Luftambulanse'],['response','Andre beredskapsfly'],
@@ -2348,7 +2382,7 @@ function normalizePersonalProfile(raw){
  if(!raw||typeof raw!=='object'||typeof raw.id!=='string'||!/^mine-[a-z0-9-]{1,64}$/.test(raw.id))return null;
  const label=typeof raw.label==='string'?raw.label.trim().slice(0,40):'';
  if(!label)return null;
- const area=Object.hasOwn(MAP_FOCUS_PROFILES,raw.area)?raw.area:'overview';
+ const area=Object.hasOwn(MAP_FOCUS_PROFILES,raw.area)||getPersonalArea(raw.area)?raw.area:'overview';
  const weights={};
  for(const [key] of PERSONAL_CATEGORIES){const n=Number(raw.weights?.[key]);weights[key]=Number.isInteger(n)&&n>=0&&n<=5?n:0;}
  const levels={};
@@ -2379,7 +2413,9 @@ function getFocusProfile(id){
  if(Object.hasOwn(MAP_FOCUS_PROFILES,id))return MAP_FOCUS_PROFILES[id];
  const personal=personalFocusProfiles.find(p=>p.id===id);
  if(!personal)return null;
- return {...MAP_FOCUS_PROFILES[personal.area],label:personal.label,weights:personal.weights,levels:personal.levels,static:false,layer:null,detailMax:17,personal:true};
+ const custom=getPersonalArea(personal.area),base=MAP_FOCUS_PROFILES[personal.area]||MAP_FOCUS_PROFILES.overview;
+ const center=custom?[(custom.bounds[0]+custom.bounds[2])/2,(custom.bounds[1]+custom.bounds[3])/2]:base.center;
+ return {...base,center,...(custom?{bounds:custom.bounds,overviewMax:17}:{}),label:personal.label,weights:personal.weights,levels:personal.levels,static:false,layer:null,detailMax:17,personal:true};
 }
 function persistPersonalProfiles(next){
  const normalized=normalizePersonalProfiles(next);
@@ -2404,7 +2440,7 @@ function rankProfileCandidates(profile,rows,distance){
   const lat=Number(row.lat),lon=Number(row.lon);
   if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
   const d=distance(lat,lon,profile.center[0],profile.center[1]);
-  if(!Number.isFinite(d)||d>profile.radius)continue;
+  if(!Number.isFinite(d)||(profile.bounds?!areaContains(profile.bounds,lat,lon):d>profile.radius))continue;
   result.push({...row,lat,lon,d,level});
  }
  return result.sort((a,b)=>b.level-a.level||a.d-b.d||a.key.localeCompare(b.key));
@@ -2580,7 +2616,7 @@ function chooseCenterFocus(choices,state,now){
 function centerFocusFrame(target,profile=null){
  const size=map.getSize();
  if(size.x<=40||size.y<=40)return null;
- const bounds=areaBounds(...(profile?.center||kristiansundPoint()),profile?.radius??CENTER_RADIUS_NM);
+ const bounds=profile?.bounds?L.latLngBounds([[profile.bounds[0],profile.bounds[1]],[profile.bounds[2],profile.bounds[3]]]):areaBounds(...(profile?.center||kristiansundPoint()),profile?.radius??CENTER_RADIUS_NM);
  const overviewZoom=Math.min(profile?.overviewMax??14,map.getBoundsZoom(bounds,false,L.point(40,40)));
  if(!Number.isFinite(overviewZoom))return null;
  // Leaflet fitBounds uses the midpoint of projected corners (not latitude midpoint).
@@ -2590,6 +2626,13 @@ function centerFocusFrame(target,profile=null){
  const zoom=Math.min(profile?.detailMax??16,overviewZoom+(profile?.personal?(profile.levels[target.level]?.zoom||3):profile?Math.max(1,profile.steps-(target.event?1:0)):(target.event?1:2)));
  const scale=map.getZoomScale(zoom,overviewZoom);
  const projected=map.project([target.lat,target.lon],zoom);
+ if(profile?.bounds){
+  // Keep the detailed view inside the saved rectangle wherever its dimensions
+  // permit. If the screen is wider/taller than the rectangle, center that axis.
+  const a=map.project(bounds.getNorthWest(),zoom),b=map.project(bounds.getSouthEast(),zoom);
+  const clamp=(v,lo,hi,half)=>hi-lo<2*half?(lo+hi)/2:Math.max(lo+half,Math.min(hi-half,v));
+  return {center:map.unproject(L.point(clamp(projected.x,a.x,b.x,size.x/2),clamp(projected.y,a.y,b.y,size.y/2)),zoom),zoom};
+ }
  // Clamp the entire viewport, including its edges, inside the original overview.
  const dx=Math.max(0,size.x*(scale-1)/2),dy=Math.max(0,size.y*(scale-1)/2);
  const x=Math.max(origin.x*scale-dx,Math.min(origin.x*scale+dx,projected.x));
@@ -5942,6 +5985,55 @@ window.KsuTrafficHealth=()=>{
 // Compact, expandable map controls. The settings checkboxes remain the single
 // source of truth for layer visibility, persistence and existing focus behavior.
 // The editor works on a draft; the map and storage change only when saved.
+function openPersonalAreaEditor(onChange){
+ const dialog=document.getElementById('personal-area-dialog');
+ if(!dialog||dialog.open||!localMapControlAction('manual'))return;
+ const el=id=>document.getElementById('personal-area-'+id);
+ const choice=el('choice'),name=el('name'),description=el('bounds'),status=el('status');
+ const bounds=map.getBounds();
+ const captured=[bounds.getSouth(),bounds.getWest(),bounds.getNorth(),bounds.getEast()];
+ let editingId='';
+ const option=(value,label)=>{const e=document.createElement('option');e.value=value;e.textContent=label;return e;};
+ const note=message=>{status.textContent=message;};
+ function load(id){
+  const a=getPersonalArea(id);editingId=a?.id||'';
+  choice.replaceChildren(option('','Nytt område fra kartutsnitt'),...personalFocusAreas.map(p=>option(p.id,p.label)));
+  choice.value=editingId;name.value=a?.label||'';
+  const b=a?.bounds||captured;
+  const valid=normalizePersonalArea({id:'area-draft',label:'Utkast',bounds:b});
+  description.textContent=valid?b[0].toFixed(4)+'° N, '+b[1].toFixed(4)+'° Ø – '+b[2].toFixed(4)+'° N, '+b[3].toFixed(4)+'° Ø':'Kartutsnittet er for stort, for lite eller utenfor tillatt kartområde. Lukk vinduet og juster kartet.';
+  el('save').disabled=!valid;
+  el('delete').disabled=!editingId||!canDeletePersonalArea(editingId);
+  el('show').disabled=!a;
+  note(a&&!canDeletePersonalArea(a.id)?'Området er i bruk av en profil. Bytt profilens område før sletting.':'');
+ }
+ choice.onchange=()=>load(choice.value);
+ el('save').onclick=()=>{
+  if(!editingId&&personalFocusAreas.length>=PERSONAL_AREA_MAX){note('Du kan lagre opptil '+PERSONAL_AREA_MAX+' egne områder.');return;}
+  let id=editingId;
+  if(!id){let i=1;while(getPersonalArea('area-'+i))i++;id='area-'+i;}
+  const draft=normalizePersonalArea({id,label:name.value,bounds:getPersonalArea(editingId)?.bounds||captured});
+  if(!draft){note('Skriv et navn og velg et gyldig kartutsnitt.');return;}
+  if(personalFocusAreas.some(a=>a.id!==id&&a.label.toLocaleLowerCase('nb')===draft.label.toLocaleLowerCase('nb'))){note('Velg et unikt områdenavn.');return;}
+  const next=editingId?personalFocusAreas.map(a=>a.id===id?draft:a):[...personalFocusAreas,draft];
+  if(!persistPersonalAreas(next)){note('Kunne ikke lagre lokalt. Ingen endringer er gjort.');return;}
+  onChange();load(id);note('Området er lagret og kan velges under Mine profiler.');
+ };
+ el('show').onclick=()=>{
+  const a=getPersonalArea(editingId);
+  if(!a||!localMapControlAction('manual'))return;
+  dialog.close();
+  map.fitBounds([[a.bounds[0],a.bounds[1]],[a.bounds[2],a.bounds[3]]],{animate:false,maxZoom:17});
+  onChange();
+ };
+ el('delete').onclick=()=>{
+  const a=getPersonalArea(editingId);
+  if(!a||!canDeletePersonalArea(a.id)||!window.confirm('Slette området «'+a.label+'»?'))return;
+  if(!persistPersonalAreas(personalFocusAreas.filter(p=>p.id!==a.id))){note('Kunne ikke lagre endringen.');return;}
+  onChange();load('');note('Området er slettet.');
+ };
+ load('');dialog.showModal();
+}
 function openPersonalProfileEditor(onChange){
  const dialog=document.getElementById('personal-profile-dialog');
  if(!dialog||dialog.open)return;
@@ -5983,7 +6075,7 @@ function openPersonalProfileEditor(onChange){
   onChange();loadDraft(draft);note('Profil lagret på denne enheten.');
   if(use)dialog.close();
  }
- area.replaceChildren(...Object.entries(MAP_FOCUS_PROFILES).map(([id,p])=>option(id,p.label+' · '+p.radius+' NM')));
+ area.replaceChildren(...Object.entries(MAP_FOCUS_PROFILES).map(([id,p])=>option(id,p.label+' · '+p.radius+' NM')),...personalFocusAreas.map(a=>option(a.id,'Eget område · '+a.label)));
  template.replaceChildren(option('balanced','Balansert standard'),...Object.entries(MAP_FOCUS_PROFILES).map(([id,p])=>option(id,p.label)));
  weights.replaceChildren();
  const names=['Kun kartlag','Lav','Normal','Middels','Høy','Høyest'];
@@ -6106,7 +6198,7 @@ function mapPanelSetLayer(input,checked){
 (function(){
  const control=L.control({position:'topleft'});
  const buttons={},mirrors={},favoriteButtons={};
- let prefs=normalizeMapPanelState(null),root,body,modeToggle,layerToggle,modeList,layerList,master,profileToggle,profileList,personalList,personalEdit,personalSignature=null;
+ let prefs=normalizeMapPanelState(null),root,body,modeToggle,layerToggle,modeList,layerList,master,profileToggle,profileList,personalList,personalEdit,personalSignature=null,areaEdit;
  let favorites=[],favoriteSignature=null,favoriteToggle,favoriteList,favoriteEdit,favoriteBody;
  try{favorites=normalizeMapFavorites(JSON.parse(localStorage.getItem(MAP_FAVORITES_KEY)));}catch(_){}
  try{prefs=normalizeMapPanelState(JSON.parse(localStorage.getItem(MAP_PANEL_KEY)));}catch(_){}
@@ -6151,7 +6243,7 @@ function mapPanelSetLayer(input,checked){
   if(!root)return;
   syncPersonalButtons();syncFavoriteButtons();
   const blocked=cameraPopupOpen||manualGestureActive;
-  personalEdit.disabled=blocked;
+  personalEdit.disabled=blocked;areaEdit.disabled=blocked;
   const mode=explicitMapMode==='auto'&&Date.now()<manualMapUntil?'paused':explicitMapMode;
   const profile=mode.startsWith('profile:')?getFocusProfile(mode.slice(8)):null;
   const modeLabel=profile?.label||(mode==='center'?'Sentrum':mode==='manual'?'Manuell':mode==='paused'?'Auto (pause)':'Auto');
@@ -6230,6 +6322,9 @@ function mapPanelSetLayer(input,checked){
   personalEdit=L.DomUtil.create('button','map-panel-edit-profiles',profileList);personalEdit.type='button';personalEdit.textContent='Mine profiler …';
   personalEdit.setAttribute('aria-haspopup','dialog');personalEdit.setAttribute('aria-controls','personal-profile-dialog');
   personalEdit.addEventListener('click',()=>openPersonalProfileEditor(paint));
+  areaEdit=L.DomUtil.create('button','map-panel-edit-profiles',profileList);areaEdit.type='button';areaEdit.textContent='Egne områder …';
+  areaEdit.setAttribute('aria-haspopup','dialog');areaEdit.setAttribute('aria-controls','personal-area-dialog');
+  areaEdit.addEventListener('click',()=>openPersonalAreaEditor(paint));
   layerToggle=disclosure(body,'Kartlag','layers','ksu-map-panel-layers');
   layerList=L.DomUtil.create('div','map-panel-layers',body);layerList.id='ksu-map-panel-layers';
   for(const [key,label] of MAP_PANEL_LAYERS){
