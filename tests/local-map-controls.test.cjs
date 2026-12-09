@@ -315,6 +315,7 @@ test('panel can collapse independently and stays synchronized with original laye
   constructor(tag,cls=''){this.tag=tag;this.cls=cls;this.children=[];this.attrs={};this.listeners={};this.dataset={};this.style={};this.classList={add:x=>{this.cls+=' '+x;}};}
   set id(v){nodes.set(v,this);}
   append(x){this.children.push(x);}
+  replaceChildren(...children){this.children=children;}
   setAttribute(k,v){this.attrs[k]=v;}
   addEventListener(k,v){(this.listeners[k]??=[]).push(v);}
   dispatchEvent(e){for(const fn of this.listeners[e.type]||[])fn(e);}
@@ -359,7 +360,8 @@ test('standard profiles share a geographic and weighted candidate policy',()=>{
 });
 test('profiles hold routine focus, cycle, and do not repeat already viewed events',()=>{
  const start=src.indexOf('function chooseProfileFocus('),end=src.indexOf('function collectProfileCandidates(',start);
- const choose=new Function(src.slice(start,end)+';return chooseProfileFocus;')();
+ const helper=src.slice(src.indexOf('function profileHoldMs('),src.indexOf('function profileStatusText('));
+ const choose=new Function(helper+src.slice(start,end)+';return chooseProfileFocus;')();
  const a={key:'bus:1',level:3},b={key:'bus:2',level:3},event={key:'power:1',level:3,event:true};
  let state={key:a.key,startedAt:1000,seen:new Set()};
  assert.equal(choose([a,b],state,20000),a);
@@ -371,4 +373,63 @@ test('profiles hold routine focus, cycle, and do not repeat already viewed event
  state={key:event.key,startedAt:1000,seen:new Set([event.key])};
  assert.equal(choose([event],state,20000),event);
  assert.equal(choose([event],state,26000),null);
+});
+
+function personalProfileFixture(storage){
+ const a=src.indexOf('const MAP_FOCUS_PROFILES='),b=src.indexOf('function profileStatusText(',a);
+ return new Function('localStorage',src.slice(a,b)+';return {normalizePersonalProfile,normalizePersonalProfiles,profileTemplate,getFocusProfile,persistPersonalProfiles,profileHoldMs,items:()=>personalFocusProfiles};')(storage);
+}
+test('personal profiles validate local data and do not mutate the standard profiles',()=>{
+ const storage=new Map(),api=personalProfileFixture({getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
+ const raw={id:'mine-1',label:'  Min havn  ',area:'harbour',weights:{vessel:5,bus:2,aircraft:9,unknown:5},levels:{5:{hold:60,zoom:4},2:{hold:1000,zoom:0}}};
+ const p=api.normalizePersonalProfile(raw);
+ assert.equal(p.label,'Min havn');assert.equal(p.weights.vessel,5);assert.equal(p.weights.bus,2);assert.equal(p.weights.aircraft,0);assert.equal(p.weights.unknown,undefined);
+ assert.deepEqual(p.levels[5],{hold:60,zoom:4});assert.deepEqual(p.levels[2],{hold:45,zoom:3});
+ assert.equal(api.persistPersonalProfiles([p]),true);
+ assert.equal(api.getFocusProfile('mine-1').weights.vessel,5);
+ assert.equal(api.getFocusProfile('harbour').weights.vessel,2);
+ assert.equal(api.getFocusProfile('mine-1').radius,2.5);
+ assert.equal(api.getFocusProfile('mine-1').personal,true);
+ assert.equal(api.profileHoldMs(api.getFocusProfile('mine-1'),{level:5,event:true}),60000);
+ assert.equal(api.profileHoldMs(api.getFocusProfile('harbour'),{level:4,event:true}),25000);
+ const reopened=personalProfileFixture({getItem:k=>storage.get(k),setItem(){}});
+ assert.deepEqual(reopened.items(),[p]);
+ assert.equal(api.persistPersonalProfiles([p,{...p,id:'mine-2',label:'MIN HAVN'}]),false);
+ assert.equal(api.normalizePersonalProfiles([{...p,id:'__proto__'},p,p]).length,1);
+ assert.equal(api.normalizePersonalProfiles(Array.from({length:12},(_,i)=>({...p,id:'mine-'+i,label:'Profil '+i}))).length,8);
+ const blocked=personalProfileFixture({getItem:()=>null,setItem:()=>{throw Error('storage disabled')}});
+ assert.equal(blocked.persistPersonalProfiles([p]),false);assert.deepEqual(blocked.items(),[]);
+ assert.equal(api.profileTemplate('airport').weights.rescue,5);
+ assert.equal(api.profileTemplate('restaurants').weights.restaurant,3);
+});
+test('custom focus collector respects individual categories even if general traffic is disabled',()=>{
+ const a=src.indexOf('function collectProfileCandidates('),b=src.indexOf('function fitProfileMap(',a);
+ const now=1000000;
+ const fixture=new Function('document','window','vessels','lastSuccessfulAisAt','lastAisRefreshError','currentTrafficNotices','policeResolved','waterMapRows','thunderStrikes','thunderWarnings','now','enabled',
+ 'const mapTrafficLayerEnabled=k=>enabled.includes(k),specialFlightCategory=p=>p.role,isPriorityResponseRole=r=>Boolean(r),ksuFlightInfo=()=>null,confirmedKsuArrival=()=>false,isHelicopter=()=>false,smartPlaneIdentity=p=>p.key,vesselKey=v=>v.key,vesselPositionStatus=()=>({state:"fresh"}),movingHarborVessel=()=>null,isSundbatenAngvik=()=>false,routineLocalFerry=()=>false,roadEventId=e=>e.id,trafficKind=e=>e.kind,nm=x=>x,dist=(a,b,c,d)=>Math.hypot(a-c,b-d),rankProfileCandidates=(p,r)=>r;'+src.slice(a,b)+';return collectProfileCandidates;');
+ const run=enabled=>fixture({body:{dataset:{liveSource:'direct'}}},{KsuRestaurantFocusRows:()=>[{id:'r',name:'Spisested',lat:63.11,lon:7.73}]},[{key:'hurtig',speed:12,category:'hurtigbat',lat:63.11,lon:7.73}],now,'',[{id:'closed',kind:'closed',lat:63.11,lon:7.73}],[],[],[],[],now,enabled);
+ const profile={personal:true,weights:{rescue:5,hurtigbat:4,roadClosed:3,restaurant:1}};
+ const list=[{key:'rescue',role:{id:'rescue'},lat:63.11,lon:7.73,alt:2000,gs:60}];
+ assert.deepEqual(run(['aircraft','vessels','traffic','smilefjes'])(profile,list,now).map(x=>x.category),['rescue','hurtigbat','roadClosed','restaurant']);
+ assert.deepEqual(run(['vessels'])(profile,list,now).map(x=>x.category),['hurtigbat']);
+});
+test('personal editor draft does not save until requested; copy, activate and delete',()=>{
+ const a=src.indexOf('const MAP_FOCUS_PROFILES='),b=src.indexOf('function profileStatusText(',a);
+ const c=src.indexOf('function openPersonalProfileEditor('),d=src.indexOf('const MAP_PANEL_KEY=',c);
+ const nodes=new Map(),saved=new Map(),actions=[];
+ function element(){return {value:'',children:[],setAttribute(){},replaceChildren(...nodes){this.children=nodes},append(...nodes){this.children.push(...nodes)},showModal(){this.open=true},close(){this.open=false}}}
+ const document={createElement:element,getElementById:id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)}};
+ const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
+ const open=new Function('document','window','localStorage','actions',src.slice(a,b)+';let explicitMapMode="auto",cameraPopupOpen=false,manualGestureActive=false;function localMapControlAction(a){explicitMapMode=a;actions.push(a);return true;}'+src.slice(c,d)+';return openPersonalProfileEditor;')(document,{confirm:()=>true},localStorage,actions);
+ const el=k=>document.getElementById('personal-profile-'+k);
+ let paints=0;open(()=>paints++);
+ assert.equal(saved.size,0);assert.equal(el('dialog').open,true);
+ el('name').value='Min trafikk';el('use').onclick();
+ const key='ksu-personal-focus-profiles-v1';
+ assert.equal(JSON.parse(saved.get(key))[0].label,'Min trafikk');
+ assert.deepEqual(actions,['profile:mine-1']);assert.equal(el('dialog').open,false);
+ open(()=>paints++);el('copy').onclick();el('name').value='Min kopi';el('save').onclick();
+ assert.equal(JSON.parse(saved.get(key)).length,2);
+ el('delete').onclick();assert.equal(JSON.parse(saved.get(key)).length,1);
+ assert.equal(paints,3);
 });

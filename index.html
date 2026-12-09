@@ -2005,6 +2005,20 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .live-map-controls .map-panel-layer-input{appearance:auto;accent-color:#176344;width:14px!important;height:14px!important;min-height:0!important;flex:0 0 14px;margin:0;padding:0}
 .live-map-controls .map-panel-layer:has(input:disabled){opacity:.55;cursor:default}
 @media(pointer:coarse){.live-map-controls button{min-height:40px}.live-map-controls .map-panel-layer{min-height:38px}}
+.live-map-controls .map-panel-edit-profiles{background:#e4edf2;color:#153e59;font-weight:700;border-top:1px solid #c8dce8}
+.live-map-controls .map-panel-personal-list:not(:empty){border-top:2px solid #c8dce8}
+.personal-profile-dialog{width:min(650px,calc(100% - 16px))}
+.personal-profile-dialog p{color:#a9bfd1;font-size:12px;line-height:1.5}
+.personal-profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.personal-profile-fields label{display:grid;gap:5px;font-size:12px}
+.personal-profile-dialog input,.personal-profile-dialog select{width:100%;box-sizing:border-box;min-height:38px;background:#172c40;color:#edf5fb;border:1px solid #42637c;border-radius:6px;padding:6px 8px;font:inherit}
+.personal-profile-tools{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}
+.personal-profile-tools button{min-height:36px;padding:6px 10px}
+.personal-profile-weights label,.personal-profile-levels>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,42%);align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #29445b;font-size:13px}
+.personal-profile-levels>div{grid-template-columns:1fr 1fr 1fr}
+.personal-profile-advanced{margin-top:14px}
+#personal-profile-status{min-height:1.4em;color:#8be0b2}
+@media(max-width:450px){.personal-profile-fields{grid-template-columns:1fr}.personal-profile-footer{flex-wrap:wrap}.personal-profile-weights label{font-size:12px}}
 /* Local event navigation and readable, consistent map popups. */
 .live-event-title-line{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .live-event-title-line .live-event-title{min-width:0;flex:1}
@@ -2622,6 +2636,24 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
 <div id="photo-id-results" aria-live="polite"></div>
 <small>Første versjon sammenligner bare bilder tatt omtrent samtidig med ferske AIS/ADS-B-posisjoner. Historiske spor og identifikasjon av eldre bilder er ikke etablert. Treffer er forslag, ikke bekreftelser.</small>
 </div></details></section></details></div><div class="map-settings-footer"><span>Endringer lagres automatisk på denne enheten.</span><form method="dialog"><button class="map-settings-done" type="submit">Ferdig</button></form></div></dialog>
+<dialog id="personal-profile-dialog" class="map-settings-dialog personal-profile-dialog" aria-labelledby="personal-profile-title">
+ <div class="map-settings-header"><div><h2 id="personal-profile-title">Mine fokusprofiler</h2><p>Tilpass hva kartet følger. Kartlagene velges separat.</p></div><form method="dialog"><button type="submit" class="map-settings-close" aria-label="Lukk profilredigering">×</button></form></div>
+ <div class="map-settings-body">
+  <div class="personal-profile-fields">
+   <label>Profil<select id="personal-profile-choice"></select></label>
+   <label>Navn<input id="personal-profile-name" maxlength="40" autocomplete="off"></label>
+   <label>Kartområde<select id="personal-profile-area"></select></label>
+   <label>Start fra mal<select id="personal-profile-template"></select></label>
+  </div>
+  <div class="personal-profile-tools"><button type="button" id="personal-profile-apply-template">Bruk mal</button><button type="button" id="personal-profile-copy">Kopier profil</button><button type="button" id="personal-profile-delete">Slett profil</button></div>
+  <h3>Hva skal kartet prioritere?</h3>
+  <p>0 betyr kun kartlag. 5 kan overta fokus med en gang. Skjulte kartlag følges ikke.</p>
+  <div id="personal-profile-weights" class="personal-profile-weights"></div>
+  <details class="settings-advanced personal-profile-advanced"><summary>Avansert – varighet og zoom per nivå</summary><p>Velg hvor lenge hvert nivå følges, og hvor mange zoomtrinn kartet går inn fra oversikten. Kartet holder seg innenfor valgt område.</p><div id="personal-profile-levels" class="personal-profile-levels"></div></details>
+  <p id="personal-profile-status" role="status" aria-live="polite"></p>
+ </div>
+ <div class="map-settings-footer personal-profile-footer"><small>Lagres lokalt på denne enheten.</small><div class="personal-profile-tools"><button type="button" id="personal-profile-save">Lagre</button><button type="button" id="personal-profile-use" class="map-settings-done">Lagre og bruk</button><form method="dialog"><button type="submit">Lukk</button></form></div></div>
+</dialog>
 <footer aria-label="Datakilder og nyttige lenker">
   <div class="live-footer">
   <details class="live-footer-sources"><summary>Datakilder og kreditering</summary>
@@ -2676,9 +2708,9 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261209-focusprofiles1"></script>
-<script src="map/smilefjes-layer.js?v=6"></script>
-<script>if(window.KsuSmilefjes && typeof map!=="undefined"){try{window.KsuSmilefjes.create(L,map,document.getElementById("map-layer-smilefjes"),document.getElementById("smilefjes-layer-status"));}catch(e){document.getElementById("smilefjes-layer-status").textContent="Spisesteder: kartlaget kunne ikke startes.";}}</script>
+<script src="app.js?v=20261209-personalprofiles1"></script>
+<script src="map/smilefjes-layer.js?v=7"></script>
+<script>if(window.KsuSmilefjes && typeof map!=="undefined"){try{const controller=window.KsuSmilefjes.create(L,map,document.getElementById("map-layer-smilefjes"),document.getElementById("smilefjes-layer-status"));window.KsuRestaurantFocusRows=()=>controller.getFocusRows();}catch(e){document.getElementById("smilefjes-layer-status").textContent="Spisesteder: kartlaget kunne ikke startes.";}}</script>
 <script src="offshore-map.js?v=3"></script>
 <script src="photo-identify.js?v=2"></script>
 <script src="police-status-v6.js?v=11"></script>
