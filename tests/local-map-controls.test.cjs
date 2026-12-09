@@ -164,7 +164,7 @@ function centerFixture(){
  'let centerFocusState={key:"normal",label:"",startedAt:0,lastMoveAt:0,seen:new Set(),size:"800x600"};',
  'let candidates=[],now=100000; const project=(p,z)=>{const a=Array.isArray(p)?p:[p.lat,p.lng];return {x:a[1]*2**z,y:-a[0]*2**z}};',
  'const map={getSize:()=>size,getBoundsZoom:()=>12,project,unproject:(p,z)=>({lat:-p.y/2**z,lng:p.x/2**z}),getZoomScale:(a,b)=>2**(a-b),getCenter:()=>center,distance:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*111000,getZoom:()=>zoom,getBounds:()=>({pad:()=>({contains:()=>false})}),once:()=>{},setView:(c,z,o)=>{center=c;zoom=z;moves.push({c,z,o});autoMapTransition=false}};',
- 'const L={point:(x,y)=>({x,y}),latLngBounds:([[s,w],[n,e]])=>({getNorthWest:()=>[n,w],getSouthEast:()=>[s,e]})},kristiansundPoint=()=>[0,0],areaBounds=()=>({getNorthWest:()=>[0.06,-0.06],getSouthEast:()=>[-0.06,0.06]}),window={matchMedia:()=>({matches:true})},updateMapFocusStatus=()=>{};',
+ 'const L={point:(x,y)=>({x,y})},kristiansundPoint=()=>[0,0],areaBounds=()=>({getNorthWest:()=>[0.06,-0.06],getSouthEast:()=>[-0.06,0.06]}),window={matchMedia:()=>({matches:true})},updateMapFocusStatus=()=>{};',
  'const centerFocusCandidates=()=>candidates;',
  src.slice(src.indexOf('function chooseCenterFocus('),src.indexOf('function fitMap(list,s){')),
  'return {frame:centerFocusFrame,choose:chooseCenterFocus,fit:fitCenterMap,moves,state:centerFocusState,project,setCandidates:c=>{candidates=c},setSize:s=>{size=s},size:()=>size};'
@@ -286,9 +286,9 @@ test('expandable control panel preserves independent group preferences and deleg
  const begin=src.indexOf('const MAP_PANEL_KEY='),end=src.indexOf('(function(){',begin);
  assert.ok(begin>=0&&end>begin);
  const {normalizeMapPanelState,mapPanelSetLayer,MAP_PANEL_LAYERS}=new Function(src.slice(begin,end)+';return {normalizeMapPanelState,mapPanelSetLayer,MAP_PANEL_LAYERS};')();
- assert.deepEqual(normalizeMapPanelState(null),{open:true,modes:true,layers:false,profiles:false,favorites:false});
- assert.deepEqual(normalizeMapPanelState({open:false,modes:false,layers:true,unknown:1}),{open:false,modes:false,layers:true,profiles:false,favorites:false});
- assert.deepEqual(normalizeMapPanelState({open:'false',modes:0,layers:'true'}),{open:true,modes:true,layers:false,profiles:false,favorites:false});
+ assert.deepEqual(normalizeMapPanelState(null),{open:true,modes:true,layers:false,profiles:false});
+ assert.deepEqual(normalizeMapPanelState({open:false,modes:false,layers:true,unknown:1}),{open:false,modes:false,layers:true,profiles:false});
+ assert.deepEqual(normalizeMapPanelState({open:'false',modes:0,layers:'true'}),{open:true,modes:true,layers:false,profiles:false});
  const events=[],input={checked:true,disabled:false,dispatchEvent:e=>events.push([e.type,e.bubbles,input.checked])};
  assert.equal(mapPanelSetLayer(input,false),true);
  assert.equal(mapPanelSetLayer(input,false),false);
@@ -315,7 +315,6 @@ test('panel can collapse independently and stays synchronized with original laye
   constructor(tag,cls=''){this.tag=tag;this.cls=cls;this.children=[];this.attrs={};this.listeners={};this.dataset={};this.style={};this.classList={add:x=>{this.cls+=' '+x;}};}
   set id(v){nodes.set(v,this);}
   append(x){this.children.push(x);}
-  replaceChildren(...children){this.children=children;}
   setAttribute(k,v){this.attrs[k]=v;}
   addEventListener(k,v){(this.listeners[k]??=[]).push(v);}
   dispatchEvent(e){for(const fn of this.listeners[e.type]||[])fn(e);}
@@ -329,7 +328,6 @@ test('panel can collapse independently and stays synchronized with original laye
  }
  const map={getSize:()=>({x:500,y:360}),on(){}};
  const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
- saved.set('ksu-map-favorites-v1',JSON.stringify(['profile:airport','layer:buses','center']));
  const setup=new Function('L','document','map','localStorage','setInterval','localMapControlAction',
  "let cameraPopupOpen=false,manualGestureActive=false,explicitMapMode='auto',manualMapUntil=0,centerFocusState={};"+src.slice(src.indexOf('const MAP_FOCUS_PROFILES='),src.indexOf('function profileStatusText('))+src.slice(a));
  setup(L,document,map,localStorage,f=>timers.push(f),v=>actions.push(v));
@@ -342,14 +340,8 @@ test('panel can collapse independently and stays synchronized with original laye
  inputs.buses.checked=true;inputs.buses.dispatchEvent({type:'change'});assert.equal(bus.checked,true);
  inputs.buses.disabled=true;timers[0]();assert.equal(bus.disabled,true);
  body.children[0].click();assert.equal(modes.hidden,true);assert.equal(layers.hidden,false);
- assert.deepEqual(JSON.parse(saved.get('ksu-map-control-panel-v1')),{open:true,modes:false,layers:true,profiles:false,favorites:false});
+ assert.deepEqual(JSON.parse(saved.get('ksu-map-control-panel-v1')),{open:true,modes:false,layers:true,profiles:false});
  modes.children[0].click();assert.deepEqual(actions,['center']);
- const favorites=nodes.get('ksu-map-panel-favorites'),quick=nodes.get('ksu-map-favorite-buttons');
- assert.equal(favorites.hidden,true);body.children[4].children[0].click();assert.equal(favorites.hidden,false);
- assert.equal(quick.children.length,3);quick.children[0].click();assert.deepEqual(actions,['center','profile:airport']);
- inputs.buses.disabled=false;timers[0]();assert.equal(quick.children[1].attrs['aria-pressed'],'true');
- quick.children[1].click();assert.equal(inputs.buses.checked,false);assert.equal(quick.children[1].attrs['aria-pressed'],'false');
- inputs.buses.checked=true;inputs.buses.dispatchEvent({type:'change'});assert.equal(quick.children[1].attrs['aria-pressed'],'true');
 });
 
 test('standard profiles share a geographic and weighted candidate policy',()=>{
@@ -367,8 +359,7 @@ test('standard profiles share a geographic and weighted candidate policy',()=>{
 });
 test('profiles hold routine focus, cycle, and do not repeat already viewed events',()=>{
  const start=src.indexOf('function chooseProfileFocus('),end=src.indexOf('function collectProfileCandidates(',start);
- const helper=src.slice(src.indexOf('function profileHoldMs('),src.indexOf('function profileStatusText('));
- const choose=new Function(helper+src.slice(start,end)+';return chooseProfileFocus;')();
+ const choose=new Function(src.slice(start,end)+';return chooseProfileFocus;')();
  const a={key:'bus:1',level:3},b={key:'bus:2',level:3},event={key:'power:1',level:3,event:true};
  let state={key:a.key,startedAt:1000,seen:new Set()};
  assert.equal(choose([a,b],state,20000),a);
@@ -382,150 +373,10 @@ test('profiles hold routine focus, cycle, and do not repeat already viewed event
  assert.equal(choose([event],state,26000),null);
 });
 
-function personalProfileFixture(storage){
- const a=src.indexOf('const MAP_FOCUS_PROFILES='),b=src.indexOf('function profileStatusText(',a);
- return new Function('localStorage',src.slice(a,b)+';return {normalizePersonalProfile,normalizePersonalProfiles,profileTemplate,getFocusProfile,persistPersonalProfiles,profileHoldMs,normalizePersonalArea,normalizePersonalAreas,persistPersonalAreas,getPersonalArea,canDeletePersonalArea,items:()=>personalFocusProfiles};')(storage);
-}
-test('personal profiles validate local data and do not mutate the standard profiles',()=>{
- const storage=new Map(),api=personalProfileFixture({getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
- const raw={id:'mine-1',label:'  Min havn  ',area:'harbour',weights:{vessel:5,bus:2,aircraft:9,unknown:5},levels:{5:{hold:60,zoom:4},2:{hold:1000,zoom:0}}};
- const p=api.normalizePersonalProfile(raw);
- assert.equal(p.label,'Min havn');assert.equal(p.weights.vessel,5);assert.equal(p.weights.bus,2);assert.equal(p.weights.aircraft,0);assert.equal(p.weights.unknown,undefined);
- assert.deepEqual(p.levels[5],{hold:60,zoom:4});assert.deepEqual(p.levels[2],{hold:45,zoom:3});
- assert.equal(api.persistPersonalProfiles([p]),true);
- assert.equal(api.getFocusProfile('mine-1').weights.vessel,5);
- assert.equal(api.getFocusProfile('harbour').weights.vessel,2);
- assert.equal(api.getFocusProfile('mine-1').radius,2.5);
- assert.equal(api.getFocusProfile('mine-1').personal,true);
- assert.equal(api.profileHoldMs(api.getFocusProfile('mine-1'),{level:5,event:true}),60000);
- assert.equal(api.profileHoldMs(api.getFocusProfile('harbour'),{level:4,event:true}),25000);
- const reopened=personalProfileFixture({getItem:k=>storage.get(k),setItem(){}});
- assert.deepEqual(reopened.items(),[p]);
- assert.equal(api.persistPersonalProfiles([p,{...p,id:'mine-2',label:'MIN HAVN'}]),false);
- assert.equal(api.normalizePersonalProfiles([{...p,id:'__proto__'},p,p]).length,1);
- assert.equal(api.normalizePersonalProfiles(Array.from({length:12},(_,i)=>({...p,id:'mine-'+i,label:'Profil '+i}))).length,8);
- const blocked=personalProfileFixture({getItem:()=>null,setItem:()=>{throw Error('storage disabled')}});
- assert.equal(blocked.persistPersonalProfiles([p]),false);assert.deepEqual(blocked.items(),[]);
- assert.equal(api.profileTemplate('airport').weights.rescue,5);
- assert.equal(api.profileTemplate('restaurants').weights.restaurant,3);
-});
-test('custom focus collector respects individual categories even if general traffic is disabled',()=>{
- const a=src.indexOf('function collectProfileCandidates('),b=src.indexOf('function fitProfileMap(',a);
- const now=1000000;
- const fixture=new Function('document','window','vessels','lastSuccessfulAisAt','lastAisRefreshError','currentTrafficNotices','policeResolved','waterMapRows','thunderStrikes','thunderWarnings','now','enabled',
- 'const mapTrafficLayerEnabled=k=>enabled.includes(k),specialFlightCategory=p=>p.role,isPriorityResponseRole=r=>Boolean(r),ksuFlightInfo=()=>null,confirmedKsuArrival=()=>false,isHelicopter=()=>false,smartPlaneIdentity=p=>p.key,vesselKey=v=>v.key,vesselPositionStatus=()=>({state:"fresh"}),movingHarborVessel=()=>null,isSundbatenAngvik=()=>false,routineLocalFerry=()=>false,roadEventId=e=>e.id,trafficKind=e=>e.kind,nm=x=>x,dist=(a,b,c,d)=>Math.hypot(a-c,b-d),rankProfileCandidates=(p,r)=>r;'+src.slice(a,b)+';return collectProfileCandidates;');
- const run=enabled=>fixture({body:{dataset:{liveSource:'direct'}}},{KsuRestaurantFocusRows:()=>[{id:'r',name:'Spisested',lat:63.11,lon:7.73}]},[{key:'hurtig',speed:12,category:'hurtigbat',lat:63.11,lon:7.73}],now,'',[{id:'closed',kind:'closed',lat:63.11,lon:7.73}],[],[],[],[],now,enabled);
- const profile={personal:true,weights:{rescue:5,hurtigbat:4,roadClosed:3,restaurant:1}};
- const list=[{key:'rescue',role:{id:'rescue'},lat:63.11,lon:7.73,alt:2000,gs:60}];
- assert.deepEqual(run(['aircraft','vessels','traffic','smilefjes'])(profile,list,now).map(x=>x.category),['rescue','hurtigbat','roadClosed','restaurant']);
- assert.deepEqual(run(['vessels'])(profile,list,now).map(x=>x.category),['hurtigbat']);
-});
-test('personal editor draft does not save until requested; copy, activate and delete',()=>{
- const a=src.indexOf('const MAP_FOCUS_PROFILES='),b=src.indexOf('function profileStatusText(',a);
- const c=src.indexOf('function openPersonalProfileEditor('),d=src.indexOf('const MAP_PANEL_KEY=',c);
- const nodes=new Map(),saved=new Map(),actions=[];
- function element(){return {value:'',children:[],setAttribute(){},replaceChildren(...nodes){this.children=nodes},append(...nodes){this.children.push(...nodes)},showModal(){this.open=true},close(){this.open=false}}}
- const document={createElement:element,getElementById:id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)}};
- const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
- const open=new Function('document','window','localStorage','actions',src.slice(a,b)+';let explicitMapMode="auto",cameraPopupOpen=false,manualGestureActive=false;function localMapControlAction(a){explicitMapMode=a;actions.push(a);return true;}'+src.slice(c,d)+';return openPersonalProfileEditor;')(document,{confirm:()=>true},localStorage,actions);
- const el=k=>document.getElementById('personal-profile-'+k);
- let paints=0;open(()=>paints++);
- assert.equal(saved.size,0);assert.equal(el('dialog').open,true);
- el('name').value='Min trafikk';el('use').onclick();
- const key='ksu-personal-focus-profiles-v1';
- assert.equal(JSON.parse(saved.get(key))[0].label,'Min trafikk');
- assert.deepEqual(actions,['profile:mine-1']);assert.equal(el('dialog').open,false);
- open(()=>paints++);el('copy').onclick();el('name').value='Min kopi';el('save').onclick();
- assert.equal(JSON.parse(saved.get(key)).length,2);
- el('delete').onclick();assert.equal(JSON.parse(saved.get(key)).length,1);
- assert.equal(paints,3);
-});
-
-test('favorite shortcuts validate keys, preserve order, remove duplicates and cap at six',()=>{
- const a=src.indexOf('const MAP_PANEL_KEY='),b=src.indexOf('(function(){',a);
- const p=src.indexOf('const MAP_FOCUS_PROFILES='),q=src.indexOf('function profileStatusText(',p);
- const api=new Function('localStorage',src.slice(p,q)+src.slice(a,b)+';return {mapFavoriteOptions,normalizeMapFavorites,moveMapFavorite,persistPersonalProfiles};')({getItem:()=>null,setItem(){}});
- assert.equal(api.mapFavoriteOptions().length,21);
- assert.deepEqual(api.normalizeMapFavorites(['center','profile:airport','center','bad','layer:buses','profile:mine-1']),['center','profile:airport','layer:buses']);
- assert.deepEqual(api.moveMapFavorite(['center','profile:airport','layer:buses'],'layer:buses',-1),['center','layer:buses','profile:airport']);
- assert.deepEqual(api.moveMapFavorite(['center'],'center',-1),['center']);
- assert.equal(api.normalizeMapFavorites(api.mapFavoriteOptions().map(o=>o.key)).length,6);
- assert.equal(api.persistPersonalProfiles([{id:'mine-1',label:'Min havn',area:'harbour',weights:{vessel:4}}]),true);
- assert.deepEqual(api.normalizeMapFavorites(['profile:mine-1']),['profile:mine-1']);
- api.persistPersonalProfiles([]);assert.deepEqual(api.normalizeMapFavorites(['profile:mine-1']),[]);
-});
-test('favorite editor only commits the ordered draft when saved',()=>{
- const a=src.indexOf('const MAP_PANEL_KEY='),b=src.indexOf('(function(){',a);
- const nodes=new Map(),commits=[];
- function element(tag){return {tag,value:'',children:[],setAttribute(){},replaceChildren(...items){this.children=items;if(this.tag==='select')this.value=items[0]?.value||'';},get options(){return this.children},append(...items){this.children.push(...items)},addEventListener(k,f){this[k]=f},focus(){},showModal(){this.open=true},close(){this.open=false}};}
- const doc={createElement:element,getElementById:id=>{if(!nodes.has(id))nodes.set(id,element(id.endsWith('-choice')?'select':'div'));return nodes.get(id)}};
- const open=new Function('document','MAP_FOCUS_PROFILES','personalFocusProfiles',src.slice(a,b)+';return openMapFavoritesEditor;')(doc,{airport:{label:'Kvernberget'}},[]);
- const el=id=>doc.getElementById('map-favorites-'+id);
- open(['center','profile:airport'],draft=>{commits.push(draft.slice());return true;});
- el('list').children[1].children[1].click();
- el('choice').value='layer:buses';el('add').onclick();
- assert.deepEqual(commits,[]);
- el('save').onclick();assert.deepEqual(commits,[['profile:airport','center','layer:buses']]);
- assert.equal(el('dialog').open,false);
-});
-
-test('custom areas persist as validated rectangles and can be linked to personal profiles',()=>{
- const storage=new Map(),api=personalProfileFixture({getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
- const a={id:'area-1',label:'  Vågen ',bounds:[63.10,7.72,63.13,7.76]};
- assert.deepEqual(api.normalizePersonalArea(a),{...a,label:'Vågen'});
- for(const bounds of [[63.13,7.72,63.10,7.76],[63.1,7.76,63.13,7.72],[0,0,1,1],[63,7,66,8],[63,7,63.1,12],[63,7,63,8],[63,'7',63.1,8]])assert.equal(api.normalizePersonalArea({...a,bounds}),null);
- assert.equal(api.persistPersonalAreas([a]),true);
- assert.equal(api.persistPersonalProfiles([{id:'mine-1',label:'Min Vågen',area:'area-1',weights:{vessel:5}}]),true);
- assert.equal(api.canDeletePersonalArea('area-1'),false);
- assert.deepEqual(api.getFocusProfile('mine-1').bounds,a.bounds);
- assert.equal(api.getFocusProfile('mine-1').overviewMax,17);
- const reopened=personalProfileFixture({getItem:k=>storage.get(k)||null,setItem(){}});
- assert.deepEqual(reopened.getFocusProfile('mine-1').bounds,a.bounds);
- assert.equal(reopened.items()[0].area,'area-1');
- api.persistPersonalProfiles([]);assert.equal(api.canDeletePersonalArea('area-1'),true);
- assert.equal(api.normalizePersonalAreas([a,{...a,id:'area-2'}]).length,1);
- assert.equal(api.normalizePersonalAreas(Array.from({length:15},(_,i)=>({...a,id:'area-'+i,label:'Område '+i}))).length,12);
- const blocked=personalProfileFixture({getItem:()=>null,setItem:()=>{throw Error('blocked')}});
- assert.equal(blocked.persistPersonalAreas([a]),false);assert.equal(blocked.getPersonalArea('area-1'),null);
-});
-test('custom candidate ranking excludes targets outside the saved rectangle even if nearby',()=>{
- const a=src.indexOf('const MAP_FOCUS_PROFILES='),b=src.indexOf('function collectProfileCandidates(',a);
- const rank=new Function('localStorage',src.slice(a,b)+';return rankProfileCandidates;')({getItem:()=>null});
- const profile={center:[63.115,7.74],radius:8,bounds:[63.10,7.72,63.13,7.76],weights:{vessel:5}};
- const rows=[{key:'inside',category:'vessel',lat:63.11,lon:7.75},{key:'edge',category:'vessel',lat:63.13,lon:7.76},{key:'outside',category:'vessel',lat:63.11,lon:7.77}];
- assert.deepEqual(rank(profile,rows,()=>1).map(r=>r.key),['edge','inside']);
-});
-test('custom detailed frames stay inside saved rectangle when possible and center narrow axes',()=>{
- const f=centerFixture(),profile={center:[0,0],bounds:[-0.06,-0.1,0.06,0.1],overviewMax:17,detailMax:17,steps:3,personal:true,levels:{5:{zoom:3}}};
- for(const size of [{x:800,y:600},{x:390,y:760},{x:1920,y:500}]){
-  f.setSize(size);
-  for(const lat of [-0.06,0,0.06])for(const lon of [-0.1,0,0.1]){
-   const frame=f.frame({lat,lon,level:5},profile),p=f.project(frame.center,frame.zoom);
-   const left=-0.1*2**frame.zoom,right=0.1*2**frame.zoom,top=-0.06*2**frame.zoom,bottom=0.06*2**frame.zoom;
-   assert.ok(p.x-size.x/2>=left-1e-8&&p.x+size.x/2<=right+1e-8);
-   assert.ok(p.y-size.y/2>=top-1e-8&&p.y+size.y/2<=bottom+1e-8);
-  }
- }
- f.setSize({x:1920,y:500});
- const narrow={...profile,bounds:[-0.06,-0.0005,0.06,0.0005]};
- assert.equal(f.frame({lat:0,lon:0.0005,level:5},narrow).center.lng,0);
-});
-test('area editor captures map in manual mode, saves only explicitly, and prevents referenced area deletion',()=>{
- const a=src.indexOf('const MAP_FOCUS_PROFILES='),b=src.indexOf('function profileStatusText(',a);
- const c=src.indexOf('function openPersonalAreaEditor('),d=src.indexOf('function openPersonalProfileEditor(',c);
- const nodes=new Map(),saved=new Map(),actions=[];
- function element(){return {value:'',children:[],replaceChildren(...items){this.children=items},showModal(){this.open=true},close(){this.open=false}}}
- const doc={createElement:element,getElementById:id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)}};
- const storage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
- const map={getBounds:()=>({getSouth:()=>63.1,getWest:()=>7.72,getNorth:()=>63.13,getEast:()=>7.76}),fitBounds:(b)=>actions.push(b)};
- const api=new Function('document','localStorage','map','window','actions',src.slice(a,b)+';function localMapControlAction(a){actions.push(a);return true;}'+src.slice(c,d)+';return {openPersonalAreaEditor,persistPersonalProfiles};')(doc,storage,map,{confirm:()=>true},actions);
- const el=id=>doc.getElementById('personal-area-'+id);
- api.openPersonalAreaEditor(()=>{});
- assert.deepEqual(actions,['manual']);assert.equal(saved.size,0);
- el('name').value='Vågen';el('save').onclick();
- const key='ksu-personal-focus-areas-v1';assert.equal(JSON.parse(saved.get(key))[0].label,'Vågen');
- api.persistPersonalProfiles([{id:'mine-1',label:'Vågen trafikk',area:'area-1',weights:{vessel:5}}]);
- el('choice').value='area-1';el('choice').onchange();
- assert.equal(el('delete').disabled,true);el('delete').onclick();assert.equal(JSON.parse(saved.get(key)).length,1);
- el('show').onclick();assert.equal(el('dialog').open,false);assert.deepEqual(actions.at(-1),[[63.1,7.72],[63.13,7.76]]);
+test('only built-in focus profiles and independent layer controls remain',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ assert.doesNotMatch(src,/personalFocusProfiles|personalFocusAreas|MAP_FAVORITES_KEY|openPersonalProfileEditor|openPersonalAreaEditor|openMapFavoritesEditor/);
+ assert.doesNotMatch(html,/id="(?:personal-profile-dialog|personal-area-dialog|map-favorites-dialog)"/);
+ assert.match(src,/const MAP_FOCUS_PROFILES=Object\.freeze/);
+ assert.match(src,/mapPanelSetLayer/);
 });
