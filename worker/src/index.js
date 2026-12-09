@@ -2139,7 +2139,7 @@ export default {
       // Share the same short-lived AIS response between visitors in one Cloudflare colo.
       // A cached response avoids re-parsing the nationwide GeoJSON on every page refresh.
       const aisCache = caches.default;
-      const aisCacheKey = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/vessels?cache=v2");
+      const aisCacheKey = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/vessels?cache=v3");
       try {
         const cached = await aisCache.match(aisCacheKey);
         if (cached) return cached;
@@ -2170,7 +2170,10 @@ export default {
           }
         }
         if (!data) throw lastAisError || new Error("AIS upstream unavailable");
-        const rows = Array.isArray(data?.features) ? data.features : (Array.isArray(data) ? data : []);
+        const rows = Array.isArray(data?.features) ? data.features : (Array.isArray(data) ? data : null);
+        if (!rows) throw new Error("AIS upstream returned invalid dataset");
+        // A nationwide feed with no records is not evidence of empty local waters.
+        if (rows.length === 0) throw new Error("AIS upstream returned empty nationwide dataset");
         const vessels = [];
         let parsedCount = 0, within25 = 0, withSpeed25 = 0, slowHarbourCount=0;
         // Single traversal: normalize once and calculate distance once.
@@ -2217,6 +2220,8 @@ export default {
             }
           }
         }
+        // Guard observations and cache from an upstream schema/coordinate failure.
+        if (parsedCount === 0) throw new Error("AIS upstream returned no parseable coordinates");
         vessels.sort((a, b) => a.distanceNm - b.distanceNm);
         // Shared AIS trails and harbour stays use the same upstream fetch.
         // Both are independent of which browser is open.
