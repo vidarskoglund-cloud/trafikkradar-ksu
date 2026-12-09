@@ -44,7 +44,8 @@ test('source list distinguishes partial results and unavailable data without inf
  assert.match(html,/ikke garanti for full dekning/);
 });
 test('traffic status differentiates available, stale and render errors',()=>{
- const a=app.indexOf('window.KsuTrafficHealth=()=>'),b=app.indexOf('// Compact controls beside Leaflet',a);
+ const a=app.indexOf('window.KsuTrafficHealth=()=>'),b=app.indexOf('// Compact, expandable map controls.',a);
+ assert.ok(a>=0&&b>a);
  const win={};
  const doc={body:{dataset:{liveSource:'direct'}}};
  const now=Date.now();
