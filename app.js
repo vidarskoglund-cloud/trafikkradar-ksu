@@ -189,6 +189,7 @@ Promise.all([import('./map/power-main-pilot.mjs'),import('./map/power-polling.mj
  const input=document.getElementById('map-layer-power');
  if(input&&POWER_PILOT_ENABLED){try{input.checked=localStorage.getItem('ksu-map-layer-power')!=='off';}catch{input.checked=true;}input.addEventListener('change',()=>{try{localStorage.setItem('ksu-map-layer-power',input.checked?'on':'off');}catch{}});}
  const controller=attachPowerLayer({L,map,input,enabled:POWER_PILOT_ENABLED});
+ window.KsuPowerFocusRows=()=>controller.getFocusRows();
  startPowerPolling({enabled:POWER_PILOT_ENABLED,controller:{setFeed(feed){const model=controller.setFeed(feed);powerSourceHealth=model.state;}},load:async()=>{
    const r=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/power-outages',{signal:AbortSignal.timeout(20000),cache:'no-store'});
    if(!r.ok)throw Error('Power feed unavailable');
@@ -1789,6 +1790,7 @@ function idleCandidates(list){
 }
 let idleViewStartedAt=null, idleViewPhase=-1, manualMapUntil=0;
 let explicitMapMode='auto';
+let profileFocusState={key:'normal',label:'',startedAt:0,lastMoveAt:0,size:'',seen:new Set()};
 const CENTER_RADIUS_NM=1.2,CENTER_MOVE_MS=10000,CENTER_EVENT_MS=25000,CENTER_ROTATE_MS=45000,CENTER_OVERVIEW_MS=10000;
 let centerFocusState={key:'normal',label:'',startedAt:0,lastMoveAt:0,seen:new Set(),size:''};
 function idleViewPlan(elapsedMs){
@@ -1819,7 +1821,7 @@ function focusIdleCandidate(list,advance=false){
   }
   return true;
 }
-map.on('dragstart',()=>{if(explicitMapMode==='center')explicitMapMode='manual';manualMapUntil=cameraPopupOpen||explicitMapMode!=='auto'?Number.POSITIVE_INFINITY:Date.now()+120000;idleViewStartedAt=null;idleViewPhase=-1;updateMapFocusStatus();});
+map.on('dragstart',()=>{if(explicitMapMode==='center'||explicitMapMode.startsWith('profile:'))explicitMapMode='manual';manualMapUntil=cameraPopupOpen||explicitMapMode!=='auto'?Number.POSITIVE_INFINITY:Date.now()+120000;idleViewStartedAt=null;idleViewPhase=-1;updateMapFocusStatus();});
 function confirmedKsuArrival(p){
   const info=ksuFlightInfo(p);
   // An explicit departure or cancellation takes precedence over an older route.
@@ -2063,6 +2065,7 @@ const SMART_MAP_MOVE_COOLDOWN_MS=12000;
    remembered in the information panel. Counts are shown in the stats row. */
 function mapFocusStatusText(now=Date.now()){
   if(explicitMapMode==='center'&&!cameraPopupOpen)return centerFocusState.label?'Sentrum · '+centerFocusState.label:'Sentrum · oversikt';
+  if(explicitMapMode.startsWith('profile:')&&!cameraPopupOpen)return profileStatusText(explicitMapMode.slice(8));
   if(now<manualMapUntil)return 'Kartvisning valgt manuelt';
   const key=String(smartMapTarget?.key||'');
   if(key.startsWith('thunder:'))return 'Viser lyn og torden ved Kristiansund';
@@ -2277,7 +2280,7 @@ function idleAircraftGlimpse(list,now){
 // Pan only when hidden/near the covered edge; leave ordinary map focus intact.
 let immersiveVisibilityPending=false;
 function ensureImmersiveTargetVisible(){
- if(cameraPopupOpen||explicitMapMode==='center')return;
+ if(cameraPopupOpen||explicitMapMode==='center'||explicitMapMode.startsWith('profile:'))return;
  if(!document.body.classList.contains('radar-immersive'))return;
  const panel=document.querySelector('.nearest-panel');
  const mapElement=map.getContainer();
@@ -2313,7 +2316,7 @@ function ensureImmersiveTargetVisible(){
   map.panBy([dx,dy],{animate:false});
 }
 function queueImmersiveTargetVisibility(){
- if(explicitMapMode==='center')return; if(immersiveVisibilityPending)return;
+ if(explicitMapMode==='center'||explicitMapMode.startsWith('profile:'))return; if(immersiveVisibilityPending)return;
  immersiveVisibilityPending=true;
  requestAnimationFrame(()=>{
   immersiveVisibilityPending=false;
@@ -2321,6 +2324,141 @@ function queueImmersiveTargetVisibility(){
  });
 }
 window.KsuEnsureSelectedVisible=queueImmersiveTargetVisibility;
+// Standard thematic profiles share a candidate/rank/hold policy. They never change
+// the existing Auto or Sentrum ranking or the user's visible map layers.
+const MAP_FOCUS_PROFILES=Object.freeze({
+ airport:{label:'Kvernberget',center:[63.1118,7.8245],radius:5,overviewMax:13,detailMax:17,steps:4,weights:{response:5,ksuFlight:4,helicopter:3,aircraft:2}},
+ harbour:{label:'Havna',center:[63.1115,7.7600],radius:2.5,overviewMax:14,detailMax:16,steps:2,weights:{hurtigbat:4,coastal:4,sundbat:3,vessel:2}},
+ bus:{label:'Buss',center:[63.1103,7.7279],radius:3,overviewMax:14,detailMax:16,steps:3,weights:{bus:3}},
+ restaurants:{label:'Spisesteder',center:[63.1103,7.7279],radius:1.2,overviewMax:15,detailMax:16,steps:0,weights:{},static:true,layer:'smilefjes'},
+ roads:{label:'Veitrafikk',center:[63.1103,7.7279],radius:5,overviewMax:13,detailMax:15,steps:3,weights:{roadClosed:4,roadWork:3,roadNotice:2}},
+ events:{label:'Lokale hendelser',center:[63.1103,7.7279],radius:5,overviewMax:13,detailMax:15,steps:3,weights:{thunder:5,police:4,water:4,power:3}},
+ overview:{label:'Oversikt',center:[63.1103,7.7279],radius:8,overviewMax:13,detailMax:13,steps:0,weights:{},static:true}
+});
+function profileStatusText(id){
+ const p=MAP_FOCUS_PROFILES[id];
+ if(!p)return 'Kartoversikt';
+ if(p.layer&&!mapTrafficLayerEnabled(p.layer))return p.label+' · kartlag av';
+ return p.label+' · '+(profileFocusState.label||'oversikt');
+}
+function rankProfileCandidates(profile,rows,distance){
+ const result=[];
+ for(const row of rows){
+  const level=profile.weights[row.category]||0;
+  if(!level||row.lat==null||row.lon==null||row.lat===''||row.lon==='')continue;
+  const lat=Number(row.lat),lon=Number(row.lon);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+  const d=distance(lat,lon,profile.center[0],profile.center[1]);
+  if(!Number.isFinite(d)||d>profile.radius)continue;
+  result.push({...row,lat,lon,d,level});
+ }
+ return result.sort((a,b)=>b.level-a.level||a.d-b.d||a.key.localeCompare(b.key));
+}
+function chooseProfileFocus(choices,state,now){
+ const current=choices.find(c=>c.key===state.key);
+ const elapsed=now-state.startedAt;
+ const available=choices.filter(c=>!c.event||!state.seen.has(c.key)||(c===current&&elapsed<25000));
+ const best=available[0]||null;
+ if(!current||!available.includes(current)){
+  if(state.key==='normal'&&state.startedAt>0&&elapsed<10000&&!(best?.level>=5))return null;
+  return best;
+ }
+ if(best&&best.level>current.level&&best.level>=5)return best;
+ if(elapsed<(current.event?25000:45000))return current;
+ return available.find(c=>c.key!==current.key&&c.level>=current.level-1)||null;
+}
+function collectProfileCandidates(profile,list,now){
+ if(profile.static)return [];
+ const rows=[];
+ function add(category,key,label,lat,lon,event=false){if(profile.weights[category])rows.push({category,key,label,lat,lon,event});}
+ if(profile.weights.aircraft&&mapTrafficLayerEnabled('aircraft')&&document.body.dataset.liveSource==='direct'){
+  for(const p of list||[]){
+   if(!p||p.signalLost||p.lat==null||p.lon==null||p.alt==null||p.alt===''||p.gs==null||p.gs==='')continue;
+   const speed=Number(p.gs),alt=Number(p.alt),ground=String(p.alt).toLowerCase()==='ground';
+   if(!Number.isFinite(speed)||speed<3||(!ground&&(!Number.isFinite(alt)||alt>10000)))continue;
+   const role=specialFlightCategory(p),info=ksuFlightInfo(p);
+   const category=isPriorityResponseRole(role)?'response':(confirmedKsuArrival(p)||info?.direction==='Avgang KSU')&&info?.status!=='Innstilt'?'ksuFlight':isHelicopter(p)?'helicopter':'aircraft';
+   add(category,smartPlaneIdentity(p),'Følger '+(p.flight||p.reg||'luftfartøy'),p.lat,p.lon);
+  }
+ }
+ if(profile.weights.vessel&&mapTrafficLayerEnabled('vessels')&&lastSuccessfulAisAt>0&&now-lastSuccessfulAisAt<=90000&&!lastAisRefreshError){
+  for(const v of vessels){
+   const key=vesselKey(v),speed=v.speed==null||v.speed===''?NaN:Number(v.speed);
+   const fresh=vesselPositionStatus(v.msgtime,now).state;
+   if(!key||!((fresh==='fresh'&&speed>=1)||(fresh==='unknown'&&movingHarborVessel(v))))continue;
+   const category=isSundbatenAngvik(v)||routineLocalFerry(v)?'sundbat':['hurtigbat','mulig_hurtigbat'].includes(v.category)?'hurtigbat':v.category==='hurtigrute'?'coastal':'vessel';
+   add(category,'bat:'+key,'Følger '+(v.name||'fartøy'),v.lat,v.lon);
+  }
+ }
+ if(profile.weights.bus&&mapTrafficLayerEnabled('buses')){
+  for(const v of window.KsuCenterMovingBuses?.(now)||[])add('bus','bus:'+v.vehicle_id,'Følger buss '+(v.route||''),v.lat,v.lon);
+ }
+ if(profile.weights.roadNotice&&mapTrafficLayerEnabled('traffic')){
+  for(const e of currentTrafficNotices){
+   const id=roadEventId(e),start=Date.parse(e.start||''),end=Date.parse(e.end||'');
+   if(!id||end<=now||start>now)continue;
+   const kind=trafficKind(e);
+   add(kind==='closed'?'roadClosed':kind==='work'?'roadWork':'roadNotice','road:'+id,'Viser trafikkmelding',e.lat,e.lon,true);
+  }
+ }
+ if(profile.weights.police&&mapTrafficLayerEnabled('police')){
+  for(const {item,area} of policeResolved){
+   const age=now-Date.parse(item.updated_at);
+   if(item.active&&age>=0&&age<30*60000)add('police','police:'+item.id,'Viser politimelding',area.lat,area.lon,true);
+  }
+ }
+ if(profile.weights.water&&mapTrafficLayerEnabled('water')&&now-waterMapCheckedAt<=600000){
+  for(const {n,area} of waterMapRows)add('water','water:'+n.id,'Viser vannmelding',area.lat,area.lon,true);
+ }
+ if(profile.weights.thunder&&mapTrafficLayerEnabled('thunder')&&now-thunderLoadedAt<=15*60000){
+  for(const r of thunderStrikes){
+   const age=thunderAge(r,now);
+   if(age>=-1&&age<=15)add('thunder','lightning:'+r.id,'Viser lynaktivitet',r.lat,r.lon,true);
+  }
+  for(const f of thunderWarnings){
+   const p=f.properties||{};
+   if(!(Date.parse(p.start)<=now&&Date.parse(p.end)>now))continue;
+   try{
+    const b=L.geoJSON(f).getBounds();if(!b.isValid())continue;
+    const [lat,lon]=profile.center;
+    add('thunder','warning:'+String(f.id||p.id||p.start),'Viser farevarsel',Math.max(b.getSouth(),Math.min(lat,b.getNorth())),Math.max(b.getWest(),Math.min(lon,b.getEast())),true);
+   }catch(_){}
+  }
+ }
+ if(profile.weights.power&&mapTrafficLayerEnabled('power')){
+  for(const p of window.KsuPowerFocusRows?.()||[]){
+   if(Date.parse(p.to)<=now)continue;
+   add('power','power:'+p.key,'Viser planlagt strømstans',p.point[0],p.point[1],true);
+  }
+ }
+ return rankProfileCandidates(profile,rows,(a,b,c,d)=>nm(dist(a,b,c,d)));
+}
+function fitProfileMap(list,now,force=false){
+ const id=explicitMapMode.slice(8),profile=MAP_FOCUS_PROFILES[id];
+ if(!profile||cameraPopupOpen||manualGestureActive||autoMapTransition)return;
+ const state=profileFocusState,size=map.getSize(),sizeKey=size.x+'x'+size.y;
+ const resized=state.size!==sizeKey;
+ const target=chooseProfileFocus(collectProfileCandidates(profile,list,now),state,now);
+ const key=target?.key||'normal',changed=state.key!==key;
+ const frame=centerFocusFrame(target,profile);
+ if(!frame)return;
+ if(!force&&!resized&&!changed&&now-state.lastMoveAt<10000)return;
+ if(!force&&!resized&&!changed&&map.getZoom()===frame.zoom&&
+    (target?map.getBounds().pad(-0.2).contains([target.lat,target.lon]):map.distance(map.getCenter(),frame.center)<5))return;
+ if(changed){state.key=key;state.label=target?.label||'';state.startedAt=now;if(target?.event)state.seen.add(key);}
+ state.lastMoveAt=now;state.size=sizeKey;
+ const a=map.project(map.getCenter(),frame.zoom),b=map.project(frame.center,frame.zoom);
+ if(map.getZoom()!==frame.zoom||Math.hypot(a.x-b.x,a.y-b.y)>=2){
+  // Keep all transitions within the chosen profile footprint. Same-scale
+  // pans can animate; zoom transitions never fly outside the profile area.
+  const animate=!force&&!resized&&map.getZoom()===frame.zoom&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  autoMapTransition=true;
+  map.once('moveend',()=>{autoMapTransition=false;});
+  map.setView(frame.center,frame.zoom,{animate,pan:{animate,duration:1.2},zoom:{animate}});
+  if(!animate)autoMapTransition=false;
+ }
+ updateMapFocusStatus(now);
+}
 // Sentrum has its own bounded camera policy. Its largest permitted viewport
 // is the existing 1.2 NM overview at the current screen size, not the Auto area.
 function centerFocusCandidates(list,now){
@@ -2381,17 +2519,17 @@ function chooseCenterFocus(choices,state,now){
  if(current.event||now-state.startedAt<CENTER_ROTATE_MS)return current;
  return available.find(c=>c.key!==current.key&&c.rank>=current.rank-1)||null;
 }
-function centerFocusFrame(target){
+function centerFocusFrame(target,profile=null){
  const size=map.getSize();
  if(size.x<=40||size.y<=40)return null;
- const bounds=areaBounds(...kristiansundPoint(),CENTER_RADIUS_NM);
- const overviewZoom=Math.min(14,map.getBoundsZoom(bounds,false,L.point(40,40)));
+ const bounds=areaBounds(...(profile?.center||kristiansundPoint()),profile?.radius??CENTER_RADIUS_NM);
+ const overviewZoom=Math.min(profile?.overviewMax??14,map.getBoundsZoom(bounds,false,L.point(40,40)));
  if(!Number.isFinite(overviewZoom))return null;
  // Leaflet fitBounds uses the midpoint of projected corners (not latitude midpoint).
  const nw=map.project(bounds.getNorthWest(),overviewZoom),se=map.project(bounds.getSouthEast(),overviewZoom);
  const origin={x:(nw.x+se.x)/2,y:(nw.y+se.y)/2};
  if(!target)return {center:map.unproject(L.point(origin.x,origin.y),overviewZoom),zoom:overviewZoom};
- const zoom=Math.min(16,overviewZoom+(target.event?1:2));
+ const zoom=Math.min(profile?.detailMax??16,overviewZoom+(profile?Math.max(1,profile.steps-(target.event?1:0)):(target.event?1:2)));
  const scale=map.getZoomScale(zoom,overviewZoom);
  const projected=map.project([target.lat,target.lon],zoom);
  // Clamp the entire viewport, including its edges, inside the original overview.
@@ -2435,6 +2573,7 @@ function fitMap(list,s){
   if(cameraPopupOpen)return;
   const now=Date.now();
   if(explicitMapMode==='center'){fitCenterMap(list,now);return;}
+  if(explicitMapMode.startsWith('profile:')){fitProfileMap(list,now);return;}
   if(manualGestureActive||now<manualMapUntil)return;
   if(focusPoliceNotice()){renderProximityAlert(list);return;}
   // Route-wide overviews no longer interrupt the local automatic view.
@@ -2542,7 +2681,8 @@ function fitMap(list,s){
 // while an automatic flyToBounds transition is already in progress.
 // Explicit map controls use the same two-minute pause as a map gesture.
 function localMapControlAction(action){
- if(cameraPopupOpen||manualGestureActive||!['center','resume','manual'].includes(action))return false;
+ const custom=typeof action==='string'&&action.startsWith('profile:')&&Object.hasOwn(MAP_FOCUS_PROFILES,action.slice(8));
+ if(cameraPopupOpen||manualGestureActive||(!custom&&!['center','resume','manual'].includes(action)))return false;
  if(autoMapTransition){map.stop();autoMapTransition=false;}
  map.closePopup();
  if(action==='center'){
@@ -2558,6 +2698,11 @@ function localMapControlAction(action){
   autoMapTransition=true;
   map.fitBounds(areaBounds(lat,lon,CENTER_RADIUS_NM),{padding:[20,20],maxZoom:14,animate:false});
   autoMapTransition=false;
+ }else if(custom){
+  explicitMapMode=action;manualMapUntil=Infinity;manualBannerTarget=null;overflightIntroUntil=0;
+  idleViewStartedAt=null;idleViewPhase=-1;smartMapTarget={key:'normal',rank:0};
+  profileFocusState={key:'normal',label:'',startedAt:0,lastMoveAt:0,size:'',seen:new Set()};
+  fitProfileMap(planes,Date.now(),true);
  }else if(action==='manual'){
   explicitMapMode='manual';
   holdManualMapControl();
@@ -2573,7 +2718,7 @@ function localMapControlAction(action){
  return true;
 }
 function holdManualMapControl(keepCenter=false){
- if(explicitMapMode==='center'&&keepCenter!==true)explicitMapMode='manual';
+ if((explicitMapMode==='center'||explicitMapMode.startsWith('profile:'))&&keepCenter!==true)explicitMapMode='manual';
  manualBannerTarget=null;
  const until=Date.now()+SMART_MAP_MANUAL_MS;
  manualMapUntil=cameraPopupOpen||explicitMapMode!=='auto'?Number.POSITIVE_INFINITY:until;
@@ -2588,7 +2733,7 @@ map.on('zoomstart',()=>{
 const gestureSurface=map.getContainer();
 let touchOrigin=null,lastTouchHoldAt=0,manualGestureActive=false;
 function beginManualGesture(){
- if(explicitMapMode==='center')explicitMapMode='manual';
+ if(explicitMapMode==='center'||explicitMapMode.startsWith('profile:'))explicitMapMode='manual';
  manualGestureActive=true;
  holdManualMapControl();
  if(autoMapTransition){map.stop();autoMapTransition=false;}
@@ -2613,13 +2758,13 @@ gestureSurface.addEventListener('touchmove',event=>{
 gestureSurface.addEventListener('touchend',event=>{if(!event.touches.length)finishManualGesture();},{passive:true,capture:true});
 gestureSurface.addEventListener('touchcancel',finishManualGesture,{passive:true,capture:true});
 gestureSurface.addEventListener('click',event=>{
- if(event.target.closest?.('.leaflet-control-zoom-in,.leaflet-control-zoom-out')){if(explicitMapMode==='center')explicitMapMode='manual';holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}}
+ if(event.target.closest?.('.leaflet-control-zoom-in,.leaflet-control-zoom-out')){if(explicitMapMode==='center'||explicitMapMode.startsWith('profile:'))explicitMapMode='manual';holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}}
 },true);
-gestureSurface.addEventListener('wheel',event=>{if(event.target.closest?.('.live-map-controls'))return;if(explicitMapMode==='center')explicitMapMode='manual';holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}},{passive:true,capture:true});
+gestureSurface.addEventListener('wheel',event=>{if(event.target.closest?.('.live-map-controls'))return;if(explicitMapMode==='center'||explicitMapMode.startsWith('profile:'))explicitMapMode='manual';holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}},{passive:true,capture:true});
 map.on('dragend',holdManualMapControl);
 map.on('zoomend',()=>{if(manualGestureActive)holdManualMapControl();});
 // Keep local activity responsive even if an aircraft or AIS fetch fails.
-setInterval(()=>{if(explicitMapMode==='center')fitCenterMap(planes,Date.now());},5000);
+setInterval(()=>{if(explicitMapMode==='center')fitCenterMap(planes,Date.now());else if(explicitMapMode.startsWith('profile:'))fitProfileMap(planes,Date.now());},5000);
 function airportLabel(a){
   if(!a)return'';
   const code=a.iata||a.icao||a.code||'';
