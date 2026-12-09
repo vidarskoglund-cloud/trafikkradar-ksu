@@ -28,7 +28,8 @@ test('simulated upstream through real route, poller and map controller; stale ar
  const existing={},layers=new Set([existing]),drawn=[];
  const map={hasLayer:l=>layers.has(l),removeLayer:l=>layers.delete(l)};
  const layer={addTo(){layers.add(this);return this},clearLayers(){drawn.length=0}};
- const L={layerGroup:()=>layer,polygon:(p,o)=>({bindPopup(c){this.popup=c;return this},addTo(l){assert.equal(l,layer);drawn.push({p,o,popup:this.popup.textContent})}})};
+ const shape=(p,o)=>({bindPopup(c){this.popup=c;return this},addTo(l){assert.equal(l,layer);drawn.push({p,o,popup:this.popup.textContent})}});
+ const L={layerGroup:()=>layer,polygon:shape,marker:shape,divIcon:o=>o};
  const input={checked:true,addEventListener(){},removeEventListener(){}};
  const old=globalThis.document;globalThis.document={createElement:()=>({textContent:''})};
  let poll;
@@ -38,7 +39,7 @@ test('simulated upstream through real route, poller and map controller; stale ar
    const r=await route(request,new URL(request.url),sharedRead,cors,env);
    if(!r.ok)throw Error('source failed');return r.json();
   }});
-  await flush();assert.equal(calls,1);assert.equal(drawn.length,1);assert.equal(drawn[0].o.color,'#f59e0b');assert.match(drawn[0].popup,/Fiktiv test/);
+  await flush();assert.equal(calls,1);assert.equal(drawn.length,2);assert.equal(drawn[0].o.color,'#f59e0b');assert.match(drawn[0].popup,/Fiktiv test/);
   await refresh();assert.equal(calls,1);
   now+=300000;mode='unknown';await refresh();assert.equal(controller.getState(),'limited');
   now+=300000;mode='error';await refresh();assert.equal(controller.getState(),'unavailable');assert.equal(drawn.length,0);
