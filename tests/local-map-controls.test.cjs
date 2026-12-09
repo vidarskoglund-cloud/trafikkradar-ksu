@@ -164,7 +164,7 @@ function centerFixture(){
  'let centerFocusState={key:"normal",label:"",startedAt:0,lastMoveAt:0,seen:new Set(),size:"800x600"};',
  'let candidates=[],now=100000; const project=(p,z)=>{const a=Array.isArray(p)?p:[p.lat,p.lng];return {x:a[1]*2**z,y:-a[0]*2**z}};',
  'const map={getSize:()=>size,getBoundsZoom:()=>12,project,unproject:(p,z)=>({lat:-p.y/2**z,lng:p.x/2**z}),getZoomScale:(a,b)=>2**(a-b),getCenter:()=>center,distance:(a,b)=>Math.hypot(a.lat-b.lat,a.lng-b.lng)*111000,getZoom:()=>zoom,getBounds:()=>({pad:()=>({contains:()=>false})}),once:()=>{},setView:(c,z,o)=>{center=c;zoom=z;moves.push({c,z,o});autoMapTransition=false}};',
- 'const L={point:(x,y)=>({x,y})},kristiansundPoint=()=>[0,0],areaBounds=()=>({getNorthWest:()=>[0.06,-0.06],getSouthEast:()=>[-0.06,0.06]}),window={matchMedia:()=>({matches:true})},updateMapFocusStatus=()=>{};',
+ 'const L={point:(x,y)=>({x,y}),latLngBounds:([[s,w],[n,e]])=>({getNorthWest:()=>[n,w],getSouthEast:()=>[s,e]})},kristiansundPoint=()=>[0,0],areaBounds=()=>({getNorthWest:()=>[0.06,-0.06],getSouthEast:()=>[-0.06,0.06]}),window={matchMedia:()=>({matches:true})},updateMapFocusStatus=()=>{};',
  'const centerFocusCandidates=()=>candidates;',
  src.slice(src.indexOf('function chooseCenterFocus('),src.indexOf('function fitMap(list,s){')),
  'return {frame:centerFocusFrame,choose:chooseCenterFocus,fit:fitCenterMap,moves,state:centerFocusState,project,setCandidates:c=>{candidates=c},setSize:s=>{size=s},size:()=>size};'
@@ -384,7 +384,7 @@ test('profiles hold routine focus, cycle, and do not repeat already viewed event
 
 function personalProfileFixture(storage){
  const a=src.indexOf('const MAP_FOCUS_PROFILES='),b=src.indexOf('function profileStatusText(',a);
- return new Function('localStorage',src.slice(a,b)+';return {normalizePersonalProfile,normalizePersonalProfiles,profileTemplate,getFocusProfile,persistPersonalProfiles,profileHoldMs,items:()=>personalFocusProfiles};')(storage);
+ return new Function('localStorage',src.slice(a,b)+';return {normalizePersonalProfile,normalizePersonalProfiles,profileTemplate,getFocusProfile,persistPersonalProfiles,profileHoldMs,normalizePersonalArea,normalizePersonalAreas,persistPersonalAreas,getPersonalArea,canDeletePersonalArea,items:()=>personalFocusProfiles};')(storage);
 }
 test('personal profiles validate local data and do not mutate the standard profiles',()=>{
  const storage=new Map(),api=personalProfileFixture({getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
@@ -467,4 +467,65 @@ test('favorite editor only commits the ordered draft when saved',()=>{
  assert.deepEqual(commits,[]);
  el('save').onclick();assert.deepEqual(commits,[['profile:airport','center','layer:buses']]);
  assert.equal(el('dialog').open,false);
+});
+
+test('custom areas persist as validated rectangles and can be linked to personal profiles',()=>{
+ const storage=new Map(),api=personalProfileFixture({getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)});
+ const a={id:'area-1',label:'  Vågen ',bounds:[63.10,7.72,63.13,7.76]};
+ assert.deepEqual(api.normalizePersonalArea(a),{...a,label:'Vågen'});
+ for(const bounds of [[63.13,7.72,63.10,7.76],[63.1,7.76,63.13,7.72],[0,0,1,1],[63,7,66,8],[63,7,63.1,12],[63,7,63,8],[63,'7',63.1,8]])assert.equal(api.normalizePersonalArea({...a,bounds}),null);
+ assert.equal(api.persistPersonalAreas([a]),true);
+ assert.equal(api.persistPersonalProfiles([{id:'mine-1',label:'Min Vågen',area:'area-1',weights:{vessel:5}}]),true);
+ assert.equal(api.canDeletePersonalArea('area-1'),false);
+ assert.deepEqual(api.getFocusProfile('mine-1').bounds,a.bounds);
+ assert.equal(api.getFocusProfile('mine-1').overviewMax,17);
+ const reopened=personalProfileFixture({getItem:k=>storage.get(k)||null,setItem(){}});
+ assert.deepEqual(reopened.getFocusProfile('mine-1').bounds,a.bounds);
+ assert.equal(reopened.items()[0].area,'area-1');
+ api.persistPersonalProfiles([]);assert.equal(api.canDeletePersonalArea('area-1'),true);
+ assert.equal(api.normalizePersonalAreas([a,{...a,id:'area-2'}]).length,1);
+ assert.equal(api.normalizePersonalAreas(Array.from({length:15},(_,i)=>({...a,id:'area-'+i,label:'Område '+i}))).length,12);
+ const blocked=personalProfileFixture({getItem:()=>null,setItem:()=>{throw Error('blocked')}});
+ assert.equal(blocked.persistPersonalAreas([a]),false);assert.equal(blocked.getPersonalArea('area-1'),null);
+});
+test('custom candidate ranking excludes targets outside the saved rectangle even if nearby',()=>{
+ const a=src.indexOf('const MAP_FOCUS_PROFILES='),b=src.indexOf('function collectProfileCandidates(',a);
+ const rank=new Function('localStorage',src.slice(a,b)+';return rankProfileCandidates;')({getItem:()=>null});
+ const profile={center:[63.115,7.74],radius:8,bounds:[63.10,7.72,63.13,7.76],weights:{vessel:5}};
+ const rows=[{key:'inside',category:'vessel',lat:63.11,lon:7.75},{key:'edge',category:'vessel',lat:63.13,lon:7.76},{key:'outside',category:'vessel',lat:63.11,lon:7.77}];
+ assert.deepEqual(rank(profile,rows,()=>1).map(r=>r.key),['edge','inside']);
+});
+test('custom detailed frames stay inside saved rectangle when possible and center narrow axes',()=>{
+ const f=centerFixture(),profile={center:[0,0],bounds:[-0.06,-0.1,0.06,0.1],overviewMax:17,detailMax:17,steps:3,personal:true,levels:{5:{zoom:3}}};
+ for(const size of [{x:800,y:600},{x:390,y:760},{x:1920,y:500}]){
+  f.setSize(size);
+  for(const lat of [-0.06,0,0.06])for(const lon of [-0.1,0,0.1]){
+   const frame=f.frame({lat,lon,level:5},profile),p=f.project(frame.center,frame.zoom);
+   const left=-0.1*2**frame.zoom,right=0.1*2**frame.zoom,top=-0.06*2**frame.zoom,bottom=0.06*2**frame.zoom;
+   assert.ok(p.x-size.x/2>=left-1e-8&&p.x+size.x/2<=right+1e-8);
+   assert.ok(p.y-size.y/2>=top-1e-8&&p.y+size.y/2<=bottom+1e-8);
+  }
+ }
+ f.setSize({x:1920,y:500});
+ const narrow={...profile,bounds:[-0.06,-0.0005,0.06,0.0005]};
+ assert.equal(f.frame({lat:0,lon:0.0005,level:5},narrow).center.lng,0);
+});
+test('area editor captures map in manual mode, saves only explicitly, and prevents referenced area deletion',()=>{
+ const a=src.indexOf('const MAP_FOCUS_PROFILES='),b=src.indexOf('function profileStatusText(',a);
+ const c=src.indexOf('function openPersonalAreaEditor('),d=src.indexOf('function openPersonalProfileEditor(',c);
+ const nodes=new Map(),saved=new Map(),actions=[];
+ function element(){return {value:'',children:[],replaceChildren(...items){this.children=items},showModal(){this.open=true},close(){this.open=false}}}
+ const doc={createElement:element,getElementById:id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)}};
+ const storage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
+ const map={getBounds:()=>({getSouth:()=>63.1,getWest:()=>7.72,getNorth:()=>63.13,getEast:()=>7.76}),fitBounds:(b)=>actions.push(b)};
+ const api=new Function('document','localStorage','map','window','actions',src.slice(a,b)+';function localMapControlAction(a){actions.push(a);return true;}'+src.slice(c,d)+';return {openPersonalAreaEditor,persistPersonalProfiles};')(doc,storage,map,{confirm:()=>true},actions);
+ const el=id=>doc.getElementById('personal-area-'+id);
+ api.openPersonalAreaEditor(()=>{});
+ assert.deepEqual(actions,['manual']);assert.equal(saved.size,0);
+ el('name').value='Vågen';el('save').onclick();
+ const key='ksu-personal-focus-areas-v1';assert.equal(JSON.parse(saved.get(key))[0].label,'Vågen');
+ api.persistPersonalProfiles([{id:'mine-1',label:'Vågen trafikk',area:'area-1',weights:{vessel:5}}]);
+ el('choice').value='area-1';el('choice').onchange();
+ assert.equal(el('delete').disabled,true);el('delete').onclick();assert.equal(JSON.parse(saved.get(key)).length,1);
+ el('show').onclick();assert.equal(el('dialog').open,false);assert.deepEqual(actions.at(-1),[[63.1,7.72],[63.13,7.76]]);
 });
