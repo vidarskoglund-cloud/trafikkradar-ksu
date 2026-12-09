@@ -136,7 +136,7 @@
     if(typeof map.on==='function')map.on('zoomend',onZoom);
     const timer=setInterval(()=>{if(input.checked && !pending && Date.now()-lastAttempt >= (lastError?30000:300000))refresh();},30000);
     if(typeof timer.unref==='function')timer.unref();
-    return {layer,refresh,getFocusRows:()=>input.checked&&data&&!lastError?data.places.map(({id,name,lat,lon})=>({id,name,lat,lon})):[],dispose:()=>{clearInterval(timer);if(typeof map.off==='function')map.off('zoomend',onZoom);}};
+    return {layer,refresh,dispose:()=>{clearInterval(timer);if(typeof map.off==='function')map.off('zoomend',onZoom);}};
   }
   const api={parse,groupPlaces,grades,create,verifiedViolations,clusterPlaces,restaurantUrl};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.KsuSmilefjes=api;
