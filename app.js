@@ -3807,6 +3807,7 @@ function routineLocalFerry(v){
  return mmsi==='257087420'||imo==='9855393'||name==='TUSTNA';
 }
 function movingHarborVessel(v){
+  if(lastAisRefreshError||!lastSuccessfulAisAt||Date.now()-lastSuccessfulAisAt>90000)return null;
   if(routineLocalFerry(v)&&Number(v.speed)<2)return null;
   const key=vesselKey(v),row=vesselMotionHistory.get(key);
   const lat=Number(v.lat),lon=Number(v.lon),speed=Number(v.speed);
@@ -4283,10 +4284,17 @@ function renderVessels(){
 map.on('zoomend',renderVessels);
 let lastSuccessfulAisAt=0;
 let lastAisRefreshError='';
+function validateAisSnapshot(j){
+ if(!j?.ok||!Array.isArray(j.vessels))throw new Error('AIS returnerte ugyldig datasett');
+ const diagnostic=j.diagnostic;
+ // Compatible with older Worker versions; a verified empty local list is valid.
+ if(diagnostic?.upstream_rows===0||diagnostic?.parsed_coordinates===0)throw new Error('AIS-kilden returnerte ingen brukbare posisjoner');
+ return j.vessels;
+}
 function aisOverview(now=Date.now()){
  const age=lastSuccessfulAisAt>0?now-lastSuccessfulAisAt:Infinity;
  const available=age<90000&&!lastAisRefreshError;
- if(available)return {state:'available',count:vessels.length,message:'AIS fra Kystverket · data mottatt'};
+ if(available)return {state:'available',count:vessels.length,message:vessels.length?'AIS fra Kystverket · data mottatt':'AIS fra Kystverket · ingen fartøy i visningsområdet'};
  if(age<=600000&&vessels.length)return {state:'limited',count:vessels.length,message:'AIS forsinket · siste posisjoner ('+Math.max(1,Math.ceil(age/60000))+' min gamle)'};
  if(!lastSuccessfulAisAt&&!lastAisRefreshError)return {state:'pending',count:null,message:'Kontrollerer AIS fra Kystverket…'};
  return {state:'unavailable',count:null,message:'AIS-data er ikke tilgjengelige akkurat nå'};
@@ -4313,8 +4321,7 @@ async function loadVessels(){
     }finally{clearTimeout(timer);}
     if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();
-    if(!j?.ok||!Array.isArray(j.vessels))throw new Error('AIS returnerte ugyldig datasett');
-    vessels=j.vessels;
+    vessels=validateAisSnapshot(j);
     lastSuccessfulAisAt=Date.now();
     lastAisRefreshError='';
     updateVesselMotionHistory(vessels);
@@ -4330,6 +4337,7 @@ async function loadVessels(){
   }catch(e){
     console.warn('AIS fra Kystverket mislyktes:',e);
     lastAisRefreshError=String(e?.message||e);
+    harbourMovementEvent=null;
     const age=Date.now()-lastSuccessfulAisAt;
     const recent=lastSuccessfulAisAt>0&&age<=10*60*1000&&vessels.length>0;
     // An interrupted fetch is not evidence that vessels have disappeared.
@@ -4337,6 +4345,7 @@ async function loadVessels(){
     settleVesselMotion();
     if(recent){
       syncAisOverview();
+      fitMap(planes,settings());
       return;
     }
     // Too old: clear positions instead of silently presenting stale tracking.
