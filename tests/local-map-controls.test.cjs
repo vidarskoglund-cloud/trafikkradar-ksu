@@ -286,9 +286,9 @@ test('expandable control panel preserves independent group preferences and deleg
  const begin=src.indexOf('const MAP_PANEL_KEY='),end=src.indexOf('(function(){',begin);
  assert.ok(begin>=0&&end>begin);
  const {normalizeMapPanelState,mapPanelSetLayer,MAP_PANEL_LAYERS}=new Function(src.slice(begin,end)+';return {normalizeMapPanelState,mapPanelSetLayer,MAP_PANEL_LAYERS};')();
- assert.deepEqual(normalizeMapPanelState(null),{open:true,modes:true,layers:false});
- assert.deepEqual(normalizeMapPanelState({open:false,modes:false,layers:true,unknown:1}),{open:false,modes:false,layers:true});
- assert.deepEqual(normalizeMapPanelState({open:'false',modes:0,layers:'true'}),{open:true,modes:true,layers:false});
+ assert.deepEqual(normalizeMapPanelState(null),{open:true,modes:true,layers:false,profiles:false});
+ assert.deepEqual(normalizeMapPanelState({open:false,modes:false,layers:true,unknown:1}),{open:false,modes:false,layers:true,profiles:false});
+ assert.deepEqual(normalizeMapPanelState({open:'false',modes:0,layers:'true'}),{open:true,modes:true,layers:false,profiles:false});
  const events=[],input={checked:true,disabled:false,dispatchEvent:e=>events.push([e.type,e.bubbles,input.checked])};
  assert.equal(mapPanelSetLayer(input,false),true);
  assert.equal(mapPanelSetLayer(input,false),false);
@@ -329,7 +329,7 @@ test('panel can collapse independently and stays synchronized with original laye
  const map={getSize:()=>({x:500,y:360}),on(){}};
  const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
  const setup=new Function('L','document','map','localStorage','setInterval','localMapControlAction',
- "let cameraPopupOpen=false,manualGestureActive=false,explicitMapMode='auto',manualMapUntil=0,centerFocusState={};"+src.slice(a));
+ "let cameraPopupOpen=false,manualGestureActive=false,explicitMapMode='auto',manualMapUntil=0,centerFocusState={};"+src.slice(src.indexOf('const MAP_FOCUS_PROFILES='),src.indexOf('function profileStatusText('))+src.slice(a));
  setup(L,document,map,localStorage,f=>timers.push(f),v=>actions.push(v));
  const body=nodes.get('ksu-map-panel-body'),modes=nodes.get('ksu-map-panel-modes'),layers=nodes.get('ksu-map-panel-layers');
  assert.equal(body.hidden,false);assert.equal(modes.hidden,false);assert.equal(layers.hidden,true);
@@ -340,6 +340,35 @@ test('panel can collapse independently and stays synchronized with original laye
  inputs.buses.checked=true;inputs.buses.dispatchEvent({type:'change'});assert.equal(bus.checked,true);
  inputs.buses.disabled=true;timers[0]();assert.equal(bus.disabled,true);
  body.children[0].click();assert.equal(modes.hidden,true);assert.equal(layers.hidden,false);
- assert.deepEqual(JSON.parse(saved.get('ksu-map-control-panel-v1')),{open:true,modes:false,layers:true});
+ assert.deepEqual(JSON.parse(saved.get('ksu-map-control-panel-v1')),{open:true,modes:false,layers:true,profiles:false});
  modes.children[0].click();assert.deepEqual(actions,['center']);
+});
+
+test('standard profiles share a geographic and weighted candidate policy',()=>{
+ const start=src.indexOf('const MAP_FOCUS_PROFILES='),end=src.indexOf('function collectProfileCandidates(',start);
+ const {MAP_FOCUS_PROFILES,rankProfileCandidates,chooseProfileFocus}=new Function(src.slice(start,end)+';return {MAP_FOCUS_PROFILES,rankProfileCandidates,chooseProfileFocus};')();
+ const p=MAP_FOCUS_PROFILES.airport;
+ const rows=[{key:'fly:regular',category:'ksuFlight',lat:63.1118,lon:7.8245},{key:'fly:sar',category:'response',lat:63.12,lon:7.8245},{key:'fly:far',category:'response',lat:64,lon:7.8245},{key:'bus:1',category:'bus',lat:63.1118,lon:7.8245},{key:'bad',category:'response',lat:null,lon:0}];
+ const choices=rankProfileCandidates(p,rows,(a,b,c,d)=>Math.hypot(a-c,b-d)*60);
+ assert.deepEqual(choices.map(c=>c.key),['fly:sar','fly:regular']);
+ const state={key:'fly:regular',startedAt:1000,seen:new Set()};
+ assert.equal(chooseProfileFocus(choices,state,2000).key,'fly:sar');
+ assert.deepEqual(rankProfileCandidates(MAP_FOCUS_PROFILES.restaurants,rows,()=>0),[]);
+ assert.equal(MAP_FOCUS_PROFILES.overview.static,true);
+ assert.equal(Object.keys(MAP_FOCUS_PROFILES).length,7);
+});
+test('profiles hold routine focus, cycle, and do not repeat already viewed events',()=>{
+ const start=src.indexOf('function chooseProfileFocus('),end=src.indexOf('function collectProfileCandidates(',start);
+ const choose=new Function(src.slice(start,end)+';return chooseProfileFocus;')();
+ const a={key:'bus:1',level:3},b={key:'bus:2',level:3},event={key:'power:1',level:3,event:true};
+ let state={key:a.key,startedAt:1000,seen:new Set()};
+ assert.equal(choose([a,b],state,20000),a);
+ assert.equal(choose([a,b],state,46000),b);
+ assert.equal(choose([a],state,46000),null);
+ state={key:'normal',startedAt:46000,seen:new Set()};
+ assert.equal(choose([a],state,50000),null);
+ assert.equal(choose([a],state,56000),a);
+ state={key:event.key,startedAt:1000,seen:new Set([event.key])};
+ assert.equal(choose([event],state,20000),event);
+ assert.equal(choose([event],state,26000),null);
 });

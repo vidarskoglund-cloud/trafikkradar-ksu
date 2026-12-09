@@ -1991,6 +1991,9 @@ body.display-on details,body.display-on footer{display:none}.fa-usage{grid-templ
 .live-map-controls [hidden]{display:none!important}
 .live-map-controls button{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:32px;padding:5px 8px;background:#fff;color:#172b3b;border:0;font:650 11px/1.25 system-ui,sans-serif;cursor:pointer;white-space:nowrap;text-align:left}
 .live-map-controls .map-panel-disclosure{background:#edf3f6;border-bottom:1px solid #c9d5dc}
+.live-map-controls .map-panel-disclosure,.live-map-controls .map-panel-master{overflow:hidden;text-overflow:ellipsis}
+.live-map-controls .map-panel-profiles{background:#f5f8fa;border-left:3px solid #c8dce8}
+.live-map-controls .map-panel-profiles button{padding-left:12px;white-space:normal}
 .live-map-controls .map-panel-master{background:#193a51;color:#fff;position:sticky;top:0;z-index:2}
 .live-map-controls .map-panel-modes button+button{border-top:1px solid #d0d9de}
 .live-map-controls .map-panel-modes button[aria-pressed="true"]{background:#153e59;color:#fff}
@@ -2673,7 +2676,7 @@ body.radar-immersive #local-news-section,body.display-on #local-news-section{dis
 <script src="map/focus-motion-decision.js?v=1"></script>
 <script src="aircraft/auto-route-eligibility.js?v=1"></script>
 <script src="offshore-coverage.js?v=1"></script>
-<script src="app.js?v=20261209-mappanel1"></script>
+<script src="app.js?v=20261209-focusprofiles1"></script>
 <script src="map/smilefjes-layer.js?v=6"></script>
 <script>if(window.KsuSmilefjes && typeof map!=="undefined"){try{window.KsuSmilefjes.create(L,map,document.getElementById("map-layer-smilefjes"),document.getElementById("smilefjes-layer-status"));}catch(e){document.getElementById("smilefjes-layer-status").textContent="Spisesteder: kartlaget kunne ikke startes.";}}</script>
 <script src="offshore-map.js?v=3"></script>
