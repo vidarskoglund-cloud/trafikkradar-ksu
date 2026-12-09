@@ -2626,6 +2626,13 @@ function centerFocusFrame(target,profile=null){
  const zoom=Math.min(profile?.detailMax??16,overviewZoom+(profile?.personal?(profile.levels[target.level]?.zoom||3):profile?Math.max(1,profile.steps-(target.event?1:0)):(target.event?1:2)));
  const scale=map.getZoomScale(zoom,overviewZoom);
  const projected=map.project([target.lat,target.lon],zoom);
+ if(profile?.bounds){
+  // Keep the detailed view inside the saved rectangle wherever its dimensions
+  // permit. If the screen is wider/taller than the rectangle, center that axis.
+  const a=map.project(bounds.getNorthWest(),zoom),b=map.project(bounds.getSouthEast(),zoom);
+  const clamp=(v,lo,hi,half)=>hi-lo<2*half?(lo+hi)/2:Math.max(lo+half,Math.min(hi-half,v));
+  return {center:map.unproject(L.point(clamp(projected.x,a.x,b.x,size.x/2),clamp(projected.y,a.y,b.y,size.y/2)),zoom),zoom};
+ }
  // Clamp the entire viewport, including its edges, inside the original overview.
  const dx=Math.max(0,size.x*(scale-1)/2),dy=Math.max(0,size.y*(scale-1)/2);
  const x=Math.max(origin.x*scale-dx,Math.min(origin.x*scale+dx,projected.x));
