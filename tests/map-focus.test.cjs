@@ -94,7 +94,7 @@ test('idle view does not select aircraft with stale signal or implausible distan
 });
 test('manual map gestures retain the two-minute pause including explicit controls',()=>{
  assert.match(source,/SMART_MAP_MANUAL_MS=120000/);
- assert.match(source,/map\.on\('dragstart',\(\)=>\{if\(explicitMapMode==='center'\)explicitMapMode='manual';manualMapUntil=cameraPopupOpen\|\|explicitMapMode!=='auto'\?Number\.POSITIVE_INFINITY:Date\.now\(\)\+120000/);
+ assert.match(source,/map\.on\('dragstart',\(\)=>\{if\(explicitMapMode==='center'\|\|explicitMapMode\.startsWith\('profile:'\)\)explicitMapMode='manual';manualMapUntil=cameraPopupOpen\|\|explicitMapMode!=='auto'\?Number\.POSITIVE_INFINITY:Date\.now\(\)\+120000/);
  assert.match(source,/if\(now<manualMapUntil\)return/);
  assert.match(source,/if\(!autoMapTransition\)holdManualMapControl\(\)/);
  assert.match(source,/const until=Date\.now\(\)\+SMART_MAP_MANUAL_MS/);
