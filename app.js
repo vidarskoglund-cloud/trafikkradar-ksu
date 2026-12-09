@@ -2335,99 +2335,8 @@ const MAP_FOCUS_PROFILES=Object.freeze({
  events:{label:'Lokale hendelser',center:[63.1103,7.7279],radius:5,overviewMax:13,detailMax:15,steps:3,weights:{thunder:5,police:4,water:4,power:3}},
  overview:{label:'Oversikt',center:[63.1103,7.7279],radius:8,overviewMax:13,detailMax:13,steps:0,weights:{},static:true}
 });
-// Personal profiles store only validated data, never executable map logic.
-const PERSONAL_AREA_KEY='ksu-personal-focus-areas-v1';
-const PERSONAL_AREA_MAX=12;
-function normalizePersonalArea(raw){
- if(!raw||typeof raw.id!=='string'||!/^area-[a-z0-9-]{1,64}$/.test(raw.id))return null;
- const label=typeof raw.label==='string'?raw.label.trim().slice(0,40):'';
- if(!label||!Array.isArray(raw.bounds)||raw.bounds.length!==4||!raw.bounds.every(Number.isFinite))return null;
- const [south,west,north,east]=raw.bounds.map(n=>Math.round(n*1e6)/1e6);
- if(south<57.5||north>72||west<3.5||east>32.5||north-south<0.0001||east-west<0.0001||north-south>2||east-west>4)return null;
- return {id:raw.id,label,bounds:[south,west,north,east]};
-}
-function normalizePersonalAreas(raw){
- if(!Array.isArray(raw))return [];
- const result=[],ids=new Set(),names=new Set();
- for(const item of raw){
-  const a=normalizePersonalArea(item),name=a?.label.toLocaleLowerCase('nb');
-  if(!a||ids.has(a.id)||names.has(name))continue;
-  result.push(a);ids.add(a.id);names.add(name);
-  if(result.length>=PERSONAL_AREA_MAX)break;
- }
- return result;
-}
-let personalFocusAreas=[];
-try{personalFocusAreas=normalizePersonalAreas(JSON.parse(localStorage.getItem(PERSONAL_AREA_KEY)));}catch(_){}
-function persistPersonalAreas(next){
- const normalized=normalizePersonalAreas(next);
- if(normalized.length!==next.length)return false;
- try{localStorage.setItem(PERSONAL_AREA_KEY,JSON.stringify(normalized));}catch(_){return false;}
- personalFocusAreas=normalized;return true;
-}
-function getPersonalArea(id){return personalFocusAreas.find(a=>a.id===id)||null;}
-function canDeletePersonalArea(id){return !personalFocusProfiles.some(p=>p.area===id);}
-function areaContains(bounds,lat,lon){
- return lat>=bounds[0]&&lat<=bounds[2]&&lon>=bounds[1]&&lon<=bounds[3];
-}
-const PERSONAL_PROFILE_KEY='ksu-personal-focus-profiles-v1';
-const PERSONAL_CATEGORIES=[
- ['rescue','Redningshelikopter'],['ambulance','Luftambulanse'],['response','Andre beredskapsfly'],
- ['ksuFlight','Fly til/fra Kvernberget'],['helicopter','Andre helikoptre'],['aircraft','Øvrige fly'],
- ['coastal','Hurtigruten / Havila'],['hurtigbat','Hurtigbåter'],['sundbat','Sundbåten og lokalferger'],['vessel','Øvrige fartøy'],
- ['bus','Busser'],['roadClosed','Veistengning'],['roadWork','Veiarbeid'],['roadNotice','Øvrige veimeldinger'],
- ['police','Politimeldinger'],['water','Vann og avløp'],['power','Strøm · Mellom'],['thunder','Lyn og farevarsler'],['restaurant','Spisesteder']
-];
-function normalizePersonalProfile(raw){
- if(!raw||typeof raw!=='object'||typeof raw.id!=='string'||!/^mine-[a-z0-9-]{1,64}$/.test(raw.id))return null;
- const label=typeof raw.label==='string'?raw.label.trim().slice(0,40):'';
- if(!label)return null;
- const area=Object.hasOwn(MAP_FOCUS_PROFILES,raw.area)||getPersonalArea(raw.area)?raw.area:'overview';
- const weights={};
- for(const [key] of PERSONAL_CATEGORIES){const n=Number(raw.weights?.[key]);weights[key]=Number.isInteger(n)&&n>=0&&n<=5?n:0;}
- const levels={};
- for(let i=1;i<=5;i++){
-  const value=raw.levels?.[i],hold=Number(value?.hold),zoom=Number(value?.zoom);
-  levels[i]={hold:Number.isInteger(hold)&&hold>=10&&hold<=90?hold:45,zoom:Number.isInteger(zoom)&&zoom>=1&&zoom<=4?zoom:3};
- }
- return {id:raw.id,label,area,weights,levels};
-}
-function normalizePersonalProfiles(raw){
- if(!Array.isArray(raw))return [];
- const result=[],ids=new Set(),names=new Set();
- for(const item of raw){
-  const p=normalizePersonalProfile(item),name=p?.label.toLocaleLowerCase('nb');
-  if(!p||ids.has(p.id)||names.has(name))continue;
-  result.push(p);ids.add(p.id);names.add(name);if(result.length>=8)break;
- }
- return result;
-}
-let personalFocusProfiles=[];
-try{personalFocusProfiles=normalizePersonalProfiles(JSON.parse(localStorage.getItem(PERSONAL_PROFILE_KEY)));}catch(_){}
-function profileTemplate(id){
- const p=MAP_FOCUS_PROFILES[id];
- if(!p)return {area:'overview',weights:{response:5,rescue:5,ambulance:5,ksuFlight:4,helicopter:3,aircraft:1,coastal:3,hurtigbat:3,sundbat:2,vessel:2,bus:2,roadClosed:4,roadWork:2,roadNotice:1,police:4,water:4,power:3,thunder:5,restaurant:0}};
- return {area:id,weights:{...p.weights,rescue:p.weights.response||0,ambulance:p.weights.response||0,restaurant:id==='restaurants'?3:0}};
-}
-function getFocusProfile(id){
- if(Object.hasOwn(MAP_FOCUS_PROFILES,id))return MAP_FOCUS_PROFILES[id];
- const personal=personalFocusProfiles.find(p=>p.id===id);
- if(!personal)return null;
- const custom=getPersonalArea(personal.area),base=MAP_FOCUS_PROFILES[personal.area]||MAP_FOCUS_PROFILES.overview;
- const center=custom?[(custom.bounds[0]+custom.bounds[2])/2,(custom.bounds[1]+custom.bounds[3])/2]:base.center;
- return {...base,center,...(custom?{bounds:custom.bounds,overviewMax:17}:{}),label:personal.label,weights:personal.weights,levels:personal.levels,static:false,layer:null,detailMax:17,personal:true};
-}
-function persistPersonalProfiles(next){
- const normalized=normalizePersonalProfiles(next);
- if(normalized.length!==next.length)return false;
- try{localStorage.setItem(PERSONAL_PROFILE_KEY,JSON.stringify(normalized));}catch(_){return false;}
- personalFocusProfiles=normalized;return true;
-}
-function profileHoldMs(profile,row){
- return profile?.personal?1000*(profile.levels[row.level]?.hold||45):(row.event?25000:45000);
-}
 function profileStatusText(id){
- const p=getFocusProfile(id);
+ const p=MAP_FOCUS_PROFILES[id];
  if(!p)return 'Kartoversikt';
  if(p.layer&&!mapTrafficLayerEnabled(p.layer))return p.label+' · kartlag av';
  return p.label+' · '+(profileFocusState.label||'oversikt');
@@ -2440,35 +2349,35 @@ function rankProfileCandidates(profile,rows,distance){
   const lat=Number(row.lat),lon=Number(row.lon);
   if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
   const d=distance(lat,lon,profile.center[0],profile.center[1]);
-  if(!Number.isFinite(d)||(profile.bounds?!areaContains(profile.bounds,lat,lon):d>profile.radius))continue;
+  if(!Number.isFinite(d)||d>profile.radius)continue;
   result.push({...row,lat,lon,d,level});
  }
  return result.sort((a,b)=>b.level-a.level||a.d-b.d||a.key.localeCompare(b.key));
 }
-function chooseProfileFocus(choices,state,now,profile=null){
+function chooseProfileFocus(choices,state,now){
  const current=choices.find(c=>c.key===state.key);
  const elapsed=now-state.startedAt;
- const available=choices.filter(c=>!c.event||!state.seen.has(c.key)||(c===current&&elapsed<profileHoldMs(profile,c)));
+ const available=choices.filter(c=>!c.event||!state.seen.has(c.key)||(c===current&&elapsed<25000));
  const best=available[0]||null;
  if(!current||!available.includes(current)){
   if(state.key==='normal'&&state.startedAt>0&&elapsed<10000&&!(best?.level>=5))return null;
   return best;
  }
  if(best&&best.level>current.level&&best.level>=5)return best;
- if(elapsed<profileHoldMs(profile,current))return current;
+ if(elapsed<(current.event?25000:45000))return current;
  return available.find(c=>c.key!==current.key&&c.level>=current.level-1)||null;
 }
 function collectProfileCandidates(profile,list,now){
  if(profile.static)return [];
  const rows=[];
  function add(category,key,label,lat,lon,event=false){if(profile.weights[category])rows.push({category,key,label,lat,lon,event});}
- if(['aircraft','response','rescue','ambulance','ksuFlight','helicopter'].some(k=>profile.weights[k])&&mapTrafficLayerEnabled('aircraft')&&document.body.dataset.liveSource==='direct'){
+ if(['aircraft','response','ksuFlight','helicopter'].some(k=>profile.weights[k])&&mapTrafficLayerEnabled('aircraft')&&document.body.dataset.liveSource==='direct'){
   for(const p of list||[]){
    if(!p||p.signalLost||p.lat==null||p.lon==null||p.alt==null||p.alt===''||p.gs==null||p.gs==='')continue;
    const speed=Number(p.gs),alt=Number(p.alt),ground=String(p.alt).toLowerCase()==='ground';
    if(!Number.isFinite(speed)||speed<3||(!ground&&(!Number.isFinite(alt)||alt>10000)))continue;
    const role=specialFlightCategory(p),info=ksuFlightInfo(p);
-   const category=isPriorityResponseRole(role)?(profile.personal&&['rescue','ambulance'].includes(role?.id)?role.id:'response'):(confirmedKsuArrival(p)||info?.direction==='Avgang KSU')&&info?.status!=='Innstilt'?'ksuFlight':isHelicopter(p)?'helicopter':'aircraft';
+   const category=isPriorityResponseRole(role)?'response':(confirmedKsuArrival(p)||info?.direction==='Avgang KSU')&&info?.status!=='Innstilt'?'ksuFlight':isHelicopter(p)?'helicopter':'aircraft';
    add(category,smartPlaneIdentity(p),'Følger '+(p.flight||p.reg||'luftfartøy'),p.lat,p.lon);
   }
  }
@@ -2522,17 +2431,14 @@ function collectProfileCandidates(profile,list,now){
    add('power','power:'+p.key,'Viser planlagt strømstans',p.point[0],p.point[1],true);
   }
  }
- if(profile.weights.restaurant&&mapTrafficLayerEnabled('smilefjes')){
-  for(const p of window.KsuRestaurantFocusRows?.()||[])add('restaurant','restaurant:'+p.id,'Viser '+p.name,p.lat,p.lon,true);
- }
  return rankProfileCandidates(profile,rows,(a,b,c,d)=>nm(dist(a,b,c,d)));
 }
 function fitProfileMap(list,now,force=false){
- const id=explicitMapMode.slice(8),profile=getFocusProfile(id);
+ const id=explicitMapMode.slice(8),profile=MAP_FOCUS_PROFILES[id];
  if(!profile||cameraPopupOpen||manualGestureActive||autoMapTransition)return;
  const state=profileFocusState,size=map.getSize(),sizeKey=size.x+'x'+size.y;
  const resized=state.size!==sizeKey;
- const target=chooseProfileFocus(collectProfileCandidates(profile,list,now),state,now,profile);
+ const target=chooseProfileFocus(collectProfileCandidates(profile,list,now),state,now);
  const key=target?.key||'normal',changed=state.key!==key;
  const frame=centerFocusFrame(target,profile);
  if(!frame)return;
@@ -2616,23 +2522,16 @@ function chooseCenterFocus(choices,state,now){
 function centerFocusFrame(target,profile=null){
  const size=map.getSize();
  if(size.x<=40||size.y<=40)return null;
- const bounds=profile?.bounds?L.latLngBounds([[profile.bounds[0],profile.bounds[1]],[profile.bounds[2],profile.bounds[3]]]):areaBounds(...(profile?.center||kristiansundPoint()),profile?.radius??CENTER_RADIUS_NM);
+ const bounds=areaBounds(...(profile?.center||kristiansundPoint()),profile?.radius??CENTER_RADIUS_NM);
  const overviewZoom=Math.min(profile?.overviewMax??14,map.getBoundsZoom(bounds,false,L.point(40,40)));
  if(!Number.isFinite(overviewZoom))return null;
  // Leaflet fitBounds uses the midpoint of projected corners (not latitude midpoint).
  const nw=map.project(bounds.getNorthWest(),overviewZoom),se=map.project(bounds.getSouthEast(),overviewZoom);
  const origin={x:(nw.x+se.x)/2,y:(nw.y+se.y)/2};
  if(!target)return {center:map.unproject(L.point(origin.x,origin.y),overviewZoom),zoom:overviewZoom};
- const zoom=Math.min(profile?.detailMax??16,overviewZoom+(profile?.personal?(profile.levels[target.level]?.zoom||3):profile?Math.max(1,profile.steps-(target.event?1:0)):(target.event?1:2)));
+ const zoom=Math.min(profile?.detailMax??16,overviewZoom+(profile?Math.max(1,profile.steps-(target.event?1:0)):(target.event?1:2)));
  const scale=map.getZoomScale(zoom,overviewZoom);
  const projected=map.project([target.lat,target.lon],zoom);
- if(profile?.bounds){
-  // Keep the detailed view inside the saved rectangle wherever its dimensions
-  // permit. If the screen is wider/taller than the rectangle, center that axis.
-  const a=map.project(bounds.getNorthWest(),zoom),b=map.project(bounds.getSouthEast(),zoom);
-  const clamp=(v,lo,hi,half)=>hi-lo<2*half?(lo+hi)/2:Math.max(lo+half,Math.min(hi-half,v));
-  return {center:map.unproject(L.point(clamp(projected.x,a.x,b.x,size.x/2),clamp(projected.y,a.y,b.y,size.y/2)),zoom),zoom};
- }
  // Clamp the entire viewport, including its edges, inside the original overview.
  const dx=Math.max(0,size.x*(scale-1)/2),dy=Math.max(0,size.y*(scale-1)/2);
  const x=Math.max(origin.x*scale-dx,Math.min(origin.x*scale+dx,projected.x));
@@ -2782,7 +2681,7 @@ function fitMap(list,s){
 // while an automatic flyToBounds transition is already in progress.
 // Explicit map controls use the same two-minute pause as a map gesture.
 function localMapControlAction(action){
- const custom=typeof action==='string'&&action.startsWith('profile:')&&Boolean(getFocusProfile(action.slice(8)));
+ const custom=typeof action==='string'&&action.startsWith('profile:')&&Object.hasOwn(MAP_FOCUS_PROFILES,action.slice(8));
  if(cameraPopupOpen||manualGestureActive||(!custom&&!['center','resume','manual'].includes(action)))return false;
  if(autoMapTransition){map.stop();autoMapTransition=false;}
  map.closePopup();
@@ -5985,140 +5884,6 @@ window.KsuTrafficHealth=()=>{
 // Compact, expandable map controls. The settings checkboxes remain the single
 // source of truth for layer visibility, persistence and existing focus behavior.
 // The editor works on a draft; the map and storage change only when saved.
-function openPersonalAreaEditor(onChange){
- const dialog=document.getElementById('personal-area-dialog');
- if(!dialog||dialog.open||!localMapControlAction('manual'))return;
- const el=id=>document.getElementById('personal-area-'+id);
- const choice=el('choice'),name=el('name'),description=el('bounds'),status=el('status');
- const bounds=map.getBounds();
- const captured=[bounds.getSouth(),bounds.getWest(),bounds.getNorth(),bounds.getEast()];
- let editingId='';
- const option=(value,label)=>{const e=document.createElement('option');e.value=value;e.textContent=label;return e;};
- const note=message=>{status.textContent=message;};
- function load(id){
-  const a=getPersonalArea(id);editingId=a?.id||'';
-  choice.replaceChildren(option('','Nytt område fra kartutsnitt'),...personalFocusAreas.map(p=>option(p.id,p.label)));
-  choice.value=editingId;name.value=a?.label||'';
-  const b=a?.bounds||captured;
-  const valid=normalizePersonalArea({id:'area-draft',label:'Utkast',bounds:b});
-  description.textContent=valid?b[0].toFixed(4)+'° N, '+b[1].toFixed(4)+'° Ø – '+b[2].toFixed(4)+'° N, '+b[3].toFixed(4)+'° Ø':'Kartutsnittet er for stort, for lite eller utenfor tillatt kartområde. Lukk vinduet og juster kartet.';
-  el('save').disabled=!valid;
-  el('delete').disabled=!editingId||!canDeletePersonalArea(editingId);
-  el('show').disabled=!a;
-  note(a&&!canDeletePersonalArea(a.id)?'Området er i bruk av en profil. Bytt profilens område før sletting.':'');
- }
- choice.onchange=()=>load(choice.value);
- el('save').onclick=()=>{
-  if(!editingId&&personalFocusAreas.length>=PERSONAL_AREA_MAX){note('Du kan lagre opptil '+PERSONAL_AREA_MAX+' egne områder.');return;}
-  let id=editingId;
-  if(!id){let i=1;while(getPersonalArea('area-'+i))i++;id='area-'+i;}
-  const draft=normalizePersonalArea({id,label:name.value,bounds:getPersonalArea(editingId)?.bounds||captured});
-  if(!draft){note('Skriv et navn og velg et gyldig kartutsnitt.');return;}
-  if(personalFocusAreas.some(a=>a.id!==id&&a.label.toLocaleLowerCase('nb')===draft.label.toLocaleLowerCase('nb'))){note('Velg et unikt områdenavn.');return;}
-  const next=editingId?personalFocusAreas.map(a=>a.id===id?draft:a):[...personalFocusAreas,draft];
-  if(!persistPersonalAreas(next)){note('Kunne ikke lagre lokalt. Ingen endringer er gjort.');return;}
-  onChange();load(id);note('Området er lagret og kan velges under Mine profiler.');
- };
- el('show').onclick=()=>{
-  const a=getPersonalArea(editingId);
-  if(!a||!localMapControlAction('manual'))return;
-  dialog.close();
-  map.fitBounds([[a.bounds[0],a.bounds[1]],[a.bounds[2],a.bounds[3]]],{animate:false,maxZoom:17});
-  onChange();
- };
- el('delete').onclick=()=>{
-  const a=getPersonalArea(editingId);
-  if(!a||!canDeletePersonalArea(a.id)||!window.confirm('Slette området «'+a.label+'»?'))return;
-  if(!persistPersonalAreas(personalFocusAreas.filter(p=>p.id!==a.id))){note('Kunne ikke lagre endringen.');return;}
-  onChange();load('');note('Området er slettet.');
- };
- load('');dialog.showModal();
-}
-function openPersonalProfileEditor(onChange){
- const dialog=document.getElementById('personal-profile-dialog');
- if(!dialog||dialog.open)return;
- const el=id=>document.getElementById('personal-profile-'+id);
- const choice=el('choice'),name=el('name'),area=el('area'),template=el('template'),weights=el('weights'),levels=el('levels'),status=el('status');
- const controls={},levelControls={};
- let editingId='';
- const option=(value,label)=>{const e=document.createElement('option');e.value=value;e.textContent=label;return e;};
- const note=message=>{status.textContent=message;};
- function refreshChoices(){
-  choice.replaceChildren(option('','Ny profil'),...personalFocusProfiles.map(p=>option(p.id,p.label)));
-  choice.value=editingId;
- }
- function loadDraft(profile){
-  editingId=profile?.id||'';
-  const draft=profile||normalizePersonalProfile({id:'mine-draft',label:'Min profil',...profileTemplate('balanced')});
-  name.value=draft.label;area.value=draft.area;
-  for(const [key] of PERSONAL_CATEGORIES)controls[key].value=String(draft.weights[key]||0);
-  for(let i=1;i<=5;i++){levelControls[i].hold.value=String(draft.levels[i].hold);levelControls[i].zoom.value=String(draft.levels[i].zoom);}
-  el('delete').disabled=!editingId;el('copy').disabled=!editingId||personalFocusProfiles.length>=8;
-  refreshChoices();note('');
- }
- function readDraft(){
-  let id=editingId;
-  if(!id){let i=1;while(personalFocusProfiles.some(p=>p.id==='mine-'+i))i++;id='mine-'+i;}
-  return normalizePersonalProfile({id,label:name.value,area:area.value,
-   weights:Object.fromEntries(PERSONAL_CATEGORIES.map(([key])=>[key,Number(controls[key].value)])),
-   levels:Object.fromEntries(Object.entries(levelControls).map(([key,v])=>[key,{hold:Number(v.hold.value),zoom:Number(v.zoom.value)}]))});
- }
- function save(use){
-  if(!editingId&&personalFocusProfiles.length>=8){note('Du kan lagre opptil åtte egne profiler.');return;}
-  const draft=readDraft();
-  if(!draft){note('Skriv et navn på profilen.');return;}
-  if(personalFocusProfiles.some(p=>p.id!==draft.id&&p.label.toLocaleLowerCase('nb')===draft.label.toLocaleLowerCase('nb'))){note('Velg et unikt profilnavn.');return;}
-  if((use||explicitMapMode==='profile:'+draft.id)&&(cameraPopupOpen||manualGestureActive)){note('Lukk kameraet eller avslutt kartbevegelsen før du lagrer og bruker profilen.');return;}
-  const next=editingId?personalFocusProfiles.map(p=>p.id===editingId?draft:p):[...personalFocusProfiles,draft];
-  if(!persistPersonalProfiles(next)){note('Kunne ikke lagre lokalt. Ingen endringer er gjort.');return;}
-  if(use||explicitMapMode==='profile:'+draft.id)localMapControlAction('profile:'+draft.id);
-  onChange();loadDraft(draft);note('Profil lagret på denne enheten.');
-  if(use)dialog.close();
- }
- area.replaceChildren(...Object.entries(MAP_FOCUS_PROFILES).map(([id,p])=>option(id,p.label+' · '+p.radius+' NM')),...personalFocusAreas.map(a=>option(a.id,'Eget område · '+a.label)));
- template.replaceChildren(option('balanced','Balansert standard'),...Object.entries(MAP_FOCUS_PROFILES).map(([id,p])=>option(id,p.label)));
- weights.replaceChildren();
- const names=['Kun kartlag','Lav','Normal','Middels','Høy','Høyest'];
- for(const [key,label] of PERSONAL_CATEGORIES){
-  const row=document.createElement('label'),caption=document.createElement('span'),select=document.createElement('select');
-  caption.textContent=label;select.setAttribute('aria-label',label+' – prioritet');
-  select.replaceChildren(...names.map((n,i)=>option(String(i),i+' – '+n)));
-  row.append(caption,select);weights.append(row);controls[key]=select;
- }
- levels.replaceChildren();
- for(let i=1;i<=5;i++){
-  const row=document.createElement('div'),caption=document.createElement('strong'),hold=document.createElement('select'),zoom=document.createElement('select');
-  caption.textContent='Nivå '+i;
-  hold.setAttribute('aria-label','Nivå '+i+' – varighet');
-  zoom.setAttribute('aria-label','Nivå '+i+' – zoomtrinn');
-  hold.replaceChildren(...Array.from({length:17},(_,j)=>10+j*5).map(n=>option(String(n),n+' sek')));
-  zoom.replaceChildren(...[1,2,3,4].map(n=>option(String(n),'+'+n+' zoom')));
-  row.append(caption,hold,zoom);levels.append(row);levelControls[i]={hold,zoom};
- }
- choice.onchange=()=>loadDraft(personalFocusProfiles.find(p=>p.id===choice.value));
- el('apply-template').onclick=()=>{
-  const p=profileTemplate(template.value);area.value=p.area;
-  for(const [key] of PERSONAL_CATEGORIES)controls[key].value=String(p.weights[key]||0);
-  for(let i=1;i<=5;i++){levelControls[i].hold.value='45';levelControls[i].zoom.value='3';}
-  note('Mal lagt inn i utkastet. Lagre for å beholde endringene.');
- };
- el('save').onclick=()=>save(false);el('use').onclick=()=>save(true);
- el('copy').onclick=()=>{
-  if(!editingId||personalFocusProfiles.length>=8)return;
-  editingId='';name.value=name.value.slice(0,31)+' – kopi';refreshChoices();el('delete').disabled=true;el('copy').disabled=true;note('Kopi opprettet som utkast. Velg navn og lagre.');
- };
- el('delete').onclick=()=>{
-  if(!editingId)return;
-  const current=personalFocusProfiles.find(p=>p.id===editingId);
-  if(!current||!window.confirm('Slette profilen «'+current.label+'» fra denne enheten?'))return;
-  if(explicitMapMode==='profile:'+editingId&&(cameraPopupOpen||manualGestureActive)){note('Avslutt kartbevegelsen før du sletter den aktive profilen.');return;}
-  if(!persistPersonalProfiles(personalFocusProfiles.filter(p=>p.id!==editingId))){note('Kunne ikke lagre endringen.');return;}
-  if(explicitMapMode==='profile:'+editingId)localMapControlAction('manual');
-  onChange();loadDraft(null);note('Profil slettet.');
- };
- loadDraft(personalFocusProfiles.find(p=>'profile:'+p.id===explicitMapMode)||null);
- dialog.showModal();
-}
 const MAP_PANEL_KEY='ksu-map-control-panel-v1';
 const MAP_PANEL_LAYERS=[
  ['aircraft','Fly og helikopter'],['vessels','Fartøy'],['buses','Busser'],
@@ -6128,66 +5893,7 @@ const MAP_PANEL_LAYERS=[
 ];
 function normalizeMapPanelState(value){
  const v=value&&typeof value==='object'?value:{};
- return {open:v.open!==false,modes:v.modes!==false,layers:v.layers===true,profiles:v.profiles===true,favorites:v.favorites===true};
-}
-const MAP_FAVORITES_KEY='ksu-map-favorites-v1';
-const MAP_FAVORITES_MAX=6;
-function mapFavoriteOptions(){
- return [
-  {key:'auto',label:'Auto',group:'Kartmodus'},{key:'center',label:'Sentrum',group:'Kartmodus'},{key:'manual',label:'Manuell',group:'Kartmodus'},
-  ...Object.entries(MAP_FOCUS_PROFILES).map(([id,p])=>({key:'profile:'+id,label:p.label,group:'Standardprofil'})),
-  ...personalFocusProfiles.map(p=>({key:'profile:'+p.id,label:p.label,group:'Egen profil'})),
-  ...MAP_PANEL_LAYERS.map(([id,label])=>({key:'layer:'+id,label,group:'Kartlag'}))
- ];
-}
-function normalizeMapFavorites(raw,options=mapFavoriteOptions()){
- const allowed=new Set(options.map(p=>p.key));
- return Array.isArray(raw)?[...new Set(raw.filter(k=>typeof k==='string'&&allowed.has(k)))].slice(0,MAP_FAVORITES_MAX):[];
-}
-function moveMapFavorite(items,key,step){
- const result=items.slice(),i=result.indexOf(key),j=i+step;
- if(i>=0&&Number.isInteger(step)&&Math.abs(step)===1&&j>=0&&j<result.length)[result[i],result[j]]=[result[j],result[i]];
- return result;
-}
-function mapFavoriteAction(key){
- if(key.startsWith('layer:')){
-  const input=document.getElementById('map-layer-'+key.slice(6));
-  return mapPanelSetLayer(input,!input?.checked);
- }
- return localMapControlAction(key==='auto'?'resume':key);
-}
-function openMapFavoritesEditor(items,onSave){
- const dialog=document.getElementById('map-favorites-dialog');
- if(!dialog||dialog.open)return;
- const el=id=>document.getElementById('map-favorites-'+id);
- const list=el('list'),choice=el('choice'),add=el('add'),status=el('status');
- const options=mapFavoriteOptions(),labels=new Map(options.map(o=>[o.key,o]));
- let draft=normalizeMapFavorites(items,options);
- function button(label,title,disabled,action){
-  const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',title);b.disabled=disabled;b.addEventListener('click',action);return b;
- }
- function paint(focusKey='',focusRole=''){
-  list.replaceChildren();
-  for(const [i,key] of draft.entries()){
-   const o=labels.get(key),row=document.createElement('div'),title=document.createElement('span');
-   row.className='favorite-editor-row';title.textContent=o.label+' · '+o.group;row.append(title);
-   const up=button('↑','Flytt '+o.label+' opp',i===0,()=>{draft=moveMapFavorite(draft,key,-1);paint(key,'up');});
-   const down=button('↓','Flytt '+o.label+' ned',i===draft.length-1,()=>{draft=moveMapFavorite(draft,key,1);paint(key,'down');});
-   const remove=button('×','Fjern '+o.label,false,()=>{draft=draft.filter(k=>k!==key);paint();choice.focus();});
-   row.append(up,down,remove);list.append(row);
-   if(key===focusKey)(focusRole==='up'&&!up.disabled?up:focusRole==='down'&&!down.disabled?down:remove).focus();
-  }
-  if(!draft.length){const empty=document.createElement('p');empty.textContent='Ingen favoritter valgt.';list.append(empty);}
-  const previous=choice.value;
-  choice.replaceChildren(...options.filter(o=>!draft.includes(o.key)).map(o=>{const e=document.createElement('option');e.value=o.key;e.textContent=o.group+' · '+o.label;return e;}));
-  if(options.some(o=>o.key===previous&&!draft.includes(o.key)))choice.value=previous;
-  choice.disabled=add.disabled=draft.length>=MAP_FAVORITES_MAX||!choice.options.length;
-  el('count').textContent=draft.length+' av '+MAP_FAVORITES_MAX+' hurtigknapper';
- }
- add.onclick=()=>{if(!add.disabled&&choice.value){draft=normalizeMapFavorites([...draft,choice.value],options);paint();}};
- el('clear').onclick=()=>{draft=[];paint();};
- el('save').onclick=()=>{if(onSave(draft))dialog.close();else status.textContent='Kunne ikke lagre lokalt. Ingen endringer er gjort.';};
- status.textContent='';paint();dialog.showModal();
+ return {open:v.open!==false,modes:v.modes!==false,layers:v.layers===true,profiles:v.profiles===true};
 }
 function mapPanelSetLayer(input,checked){
  if(!input||input.disabled||input.checked===checked)return false;
@@ -6197,55 +5903,16 @@ function mapPanelSetLayer(input,checked){
 }
 (function(){
  const control=L.control({position:'topleft'});
- const buttons={},mirrors={},favoriteButtons={};
- let prefs=normalizeMapPanelState(null),root,body,modeToggle,layerToggle,modeList,layerList,master,profileToggle,profileList,personalList,personalEdit,personalSignature=null,areaEdit;
- let favorites=[],favoriteSignature=null,favoriteToggle,favoriteList,favoriteEdit,favoriteBody;
- try{favorites=normalizeMapFavorites(JSON.parse(localStorage.getItem(MAP_FAVORITES_KEY)));}catch(_){}
+ const buttons={},mirrors={};
+ let prefs=normalizeMapPanelState(null),root,body,modeToggle,layerToggle,modeList,layerList,master,profileToggle,profileList;
  try{prefs=normalizeMapPanelState(JSON.parse(localStorage.getItem(MAP_PANEL_KEY)));}catch(_){}
  function save(){try{localStorage.setItem(MAP_PANEL_KEY,JSON.stringify(prefs));}catch(_){}}
  function toggle(key){prefs={...prefs,[key]:!prefs[key]};save();paint();}
- function syncPersonalButtons(){
-  const signature=JSON.stringify(personalFocusProfiles.map(p=>[p.id,p.label]));
-  if(signature===personalSignature)return;
-  personalSignature=signature;
-  for(const key of Object.keys(buttons))if(key.startsWith('profile:mine-'))delete buttons[key];
-  personalList.replaceChildren();
-  for(const p of personalFocusProfiles){
-   const key='profile:'+p.id,button=L.DomUtil.create('button','live-map-profile live-map-personal',personalList);
-   button.type='button';buttons[key]=button;
-   button.addEventListener('click',()=>{localMapControlAction(key);paint();});
-  }
- }
- function saveFavorites(items){
-  const next=normalizeMapFavorites(items);
-  try{localStorage.setItem(MAP_FAVORITES_KEY,JSON.stringify(next));}catch(_){return false;}
-  favorites=next;
-  if(next.length&&!prefs.favorites){prefs={...prefs,favorites:true};save();}
-  paint();return true;
- }
- function syncFavoriteButtons(){
-  const next=normalizeMapFavorites(favorites);
-  if(JSON.stringify(next)!==JSON.stringify(favorites)){
-   favorites=next;try{localStorage.setItem(MAP_FAVORITES_KEY,JSON.stringify(next));}catch(_){}
-  }
-  const options=new Map(mapFavoriteOptions().map(o=>[o.key,o]));
-  const signature=JSON.stringify(favorites.map(k=>[k,options.get(k)?.label]));
-  if(signature===favoriteSignature)return;
-  favoriteSignature=signature;
-  favoriteList.replaceChildren();for(const k of Object.keys(favoriteButtons))delete favoriteButtons[k];
-  for(const key of favorites){
-   const o=options.get(key),b=L.DomUtil.create('button','map-favorite-button',favoriteList);
-   b.type='button';b.title=o.group+' · '+o.label;favoriteButtons[key]=b;
-   b.addEventListener('click',()=>{mapFavoriteAction(key);paint();});
-  }
- }
  function paint(){
   if(!root)return;
-  syncPersonalButtons();syncFavoriteButtons();
   const blocked=cameraPopupOpen||manualGestureActive;
-  personalEdit.disabled=blocked;areaEdit.disabled=blocked;
   const mode=explicitMapMode==='auto'&&Date.now()<manualMapUntil?'paused':explicitMapMode;
-  const profile=mode.startsWith('profile:')?getFocusProfile(mode.slice(8)):null;
+  const profile=mode.startsWith('profile:')?MAP_FOCUS_PROFILES[mode.slice(8)]:null;
   const modeLabel=profile?.label||(mode==='center'?'Sentrum':mode==='manual'?'Manuell':mode==='paused'?'Auto (pause)':'Auto');
   master.textContent=prefs.open?'Kart −':'Kart · '+modeLabel+' +';
   master.setAttribute('aria-expanded',String(prefs.open));
@@ -6256,18 +5923,6 @@ function mapPanelSetLayer(input,checked){
   profileToggle.textContent=(profile?profile.label:'Fokusprofiler')+' '+(prefs.profiles?'−':'+');
   profileToggle.setAttribute('aria-expanded',String(prefs.profiles));
   profileList.hidden=!prefs.profiles;
-  favoriteToggle.textContent='Favoritter '+favorites.length+' '+(prefs.favorites?'−':'+');
-  favoriteToggle.setAttribute('aria-expanded',String(prefs.favorites));favoriteBody.hidden=!prefs.favorites;
-  favoriteEdit.disabled=blocked;
-  const favoriteOptions=new Map(mapFavoriteOptions().map(o=>[o.key,o]));
-  for(const [key,b] of Object.entries(favoriteButtons)){
-   const isLayer=key.startsWith('layer:'),input=isLayer?document.getElementById('map-layer-'+key.slice(6)):null;
-   const active=isLayer?Boolean(input?.checked):mode===key;
-   b.disabled=isLayer?(!input||input.disabled):blocked;
-   b.setAttribute('aria-pressed',String(active));
-   b.textContent=(isLayer?(active?'☑ ':'☐ '):'★ ')+favoriteOptions.get(key).label;
-   b.dataset.state=!isLayer&&key==='auto'&&mode==='paused'?'paused':active?'active':'inactive';
-  }
   let count=0,total=0;
   for(const [key,mirror] of Object.entries(mirrors)){
    const input=document.getElementById('map-layer-'+key);
@@ -6285,7 +5940,7 @@ function mapPanelSetLayer(input,checked){
    button.dataset.state=active?key:mode==='paused'&&key==='auto'?'paused':'inactive';
    if(key==='center')button.title=explicitMapMode==='center'?(centerFocusState.label||'Oversikt – ingen fersk lokal bevegelse valgt'):'Automatisk zoom innenfor Kristiansund sentrum';
    if(key.startsWith('profile:')){
-    const p=getFocusProfile(key.slice(8));
+    const p=MAP_FOCUS_PROFILES[key.slice(8)];
     button.textContent=p.label;
     button.title=active?profileStatusText(key.slice(8)):p.label;
    }else button.textContent=key==='center'?'⌖ Sentrum':key==='auto'?(mode==='paused'?'▷ Auto (pause)':'▷ Auto'):'✋︎ Manuell';
@@ -6318,13 +5973,6 @@ function mapPanelSetLayer(input,checked){
    button.type='button';button.title=p.label;buttons[key]=button;
    button.addEventListener('click',()=>{localMapControlAction(key);paint();});
   }
-  personalList=L.DomUtil.create('div','map-panel-personal-list',profileList);
-  personalEdit=L.DomUtil.create('button','map-panel-edit-profiles',profileList);personalEdit.type='button';personalEdit.textContent='Mine profiler …';
-  personalEdit.setAttribute('aria-haspopup','dialog');personalEdit.setAttribute('aria-controls','personal-profile-dialog');
-  personalEdit.addEventListener('click',()=>openPersonalProfileEditor(paint));
-  areaEdit=L.DomUtil.create('button','map-panel-edit-profiles',profileList);areaEdit.type='button';areaEdit.textContent='Egne områder …';
-  areaEdit.setAttribute('aria-haspopup','dialog');areaEdit.setAttribute('aria-controls','personal-area-dialog');
-  areaEdit.addEventListener('click',()=>openPersonalAreaEditor(paint));
   layerToggle=disclosure(body,'Kartlag','layers','ksu-map-panel-layers');
   layerList=L.DomUtil.create('div','map-panel-layers',body);layerList.id='ksu-map-panel-layers';
   for(const [key,label] of MAP_PANEL_LAYERS){
@@ -6334,13 +5982,6 @@ function mapPanelSetLayer(input,checked){
    mirror.addEventListener('change',()=>{mapPanelSetLayer(document.getElementById('map-layer-'+key),mirror.checked);paint();});
    document.getElementById('map-layer-'+key)?.addEventListener('change',paint);
   }
-  const favoriteGroup=L.DomUtil.create('div','map-panel-favorites',body);
-  favoriteToggle=disclosure(favoriteGroup,'Favoritter','favorites','ksu-map-panel-favorites');
-  favoriteBody=L.DomUtil.create('div','map-panel-favorite-body',favoriteGroup);favoriteBody.id='ksu-map-panel-favorites';
-  favoriteList=L.DomUtil.create('div','map-panel-favorite-list',favoriteBody);favoriteList.id='ksu-map-favorite-buttons';
-  favoriteEdit=L.DomUtil.create('button','map-panel-edit-profiles',favoriteBody);favoriteEdit.type='button';favoriteEdit.textContent='Tilpass favoritter …';
-  favoriteEdit.setAttribute('aria-haspopup','dialog');favoriteEdit.setAttribute('aria-controls','map-favorites-dialog');
-  favoriteEdit.addEventListener('click',()=>openMapFavoritesEditor(favorites,saveFavorites));
   L.DomEvent.disableClickPropagation(root);L.DomEvent.disableScrollPropagation(root);
   root.addEventListener('keydown',event=>event.stopPropagation());
   paint();return root;
