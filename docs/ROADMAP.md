@@ -101,3 +101,8 @@ Mål: enkel standardvisning, med flere muligheter bak sammenleggbare menyer. Kar
 5. Favoritter/hurtigknapper, egne geografiske områder og eventuell profilimport/-eksport. Alternative bakgrunnskart vurderes særskilt.
 
 Fase 1–2 er implementert på utviklingsgrenen, men skal ikke regnes som godkjent før CI, publisering og visuell brukertest er bekreftet. Fase 3–5 er planlagt, ikke implementert i denne endringen.
+
+
+### Fase 3 – standardprofiler (09.12.2026)
+
+Fase 1–2 er publisert og panelet er sett i brukerens kart. Fase 3 er implementert på utviklingsgrenen: felles kategorivekter (0–5), geografisk avgrensning, holdeperiode, rotasjon og oversiktsretur. Standardprofiler: Kvernberget, Havna, Buss, Spisesteder, Veitrafikk, Lokale hendelser og Oversikt. Spisesteder og Oversikt har fast geografisk utsnitt. Andre profiler følger ferske relevante mål eller meldinger. Synlige lag endres ikke av profilvalg; skjulte lag deltar ikke i fokus. Auto og Sentrum beholdes. Profiler åpnes i egen sammenleggbar meny. Personlig redigering av vekter, egne områder og profiler er neste fase; ikke implementert ennå. CI, publisering og live-verifikasjon av fase 3 gjenstår.
