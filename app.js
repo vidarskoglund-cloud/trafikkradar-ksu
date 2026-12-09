@@ -6036,7 +6036,66 @@ const MAP_PANEL_LAYERS=[
 ];
 function normalizeMapPanelState(value){
  const v=value&&typeof value==='object'?value:{};
- return {open:v.open!==false,modes:v.modes!==false,layers:v.layers===true,profiles:v.profiles===true};
+ return {open:v.open!==false,modes:v.modes!==false,layers:v.layers===true,profiles:v.profiles===true,favorites:v.favorites===true};
+}
+const MAP_FAVORITES_KEY='ksu-map-favorites-v1';
+const MAP_FAVORITES_MAX=6;
+function mapFavoriteOptions(){
+ return [
+  {key:'auto',label:'Auto',group:'Kartmodus'},{key:'center',label:'Sentrum',group:'Kartmodus'},{key:'manual',label:'Manuell',group:'Kartmodus'},
+  ...Object.entries(MAP_FOCUS_PROFILES).map(([id,p])=>({key:'profile:'+id,label:p.label,group:'Standardprofil'})),
+  ...personalFocusProfiles.map(p=>({key:'profile:'+p.id,label:p.label,group:'Egen profil'})),
+  ...MAP_PANEL_LAYERS.map(([id,label])=>({key:'layer:'+id,label,group:'Kartlag'}))
+ ];
+}
+function normalizeMapFavorites(raw,options=mapFavoriteOptions()){
+ const allowed=new Set(options.map(p=>p.key));
+ return Array.isArray(raw)?[...new Set(raw.filter(k=>typeof k==='string'&&allowed.has(k)))].slice(0,MAP_FAVORITES_MAX):[];
+}
+function moveMapFavorite(items,key,step){
+ const result=items.slice(),i=result.indexOf(key),j=i+step;
+ if(i>=0&&Number.isInteger(step)&&Math.abs(step)===1&&j>=0&&j<result.length)[result[i],result[j]]=[result[j],result[i]];
+ return result;
+}
+function mapFavoriteAction(key){
+ if(key.startsWith('layer:')){
+  const input=document.getElementById('map-layer-'+key.slice(6));
+  return mapPanelSetLayer(input,!input?.checked);
+ }
+ return localMapControlAction(key==='auto'?'resume':key);
+}
+function openMapFavoritesEditor(items,onSave){
+ const dialog=document.getElementById('map-favorites-dialog');
+ if(!dialog||dialog.open)return;
+ const el=id=>document.getElementById('map-favorites-'+id);
+ const list=el('list'),choice=el('choice'),add=el('add'),status=el('status');
+ const options=mapFavoriteOptions(),labels=new Map(options.map(o=>[o.key,o]));
+ let draft=normalizeMapFavorites(items,options);
+ function button(label,title,disabled,action){
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',title);b.disabled=disabled;b.addEventListener('click',action);return b;
+ }
+ function paint(focusKey='',focusRole=''){
+  list.replaceChildren();
+  for(const [i,key] of draft.entries()){
+   const o=labels.get(key),row=document.createElement('div'),title=document.createElement('span');
+   row.className='favorite-editor-row';title.textContent=o.label+' · '+o.group;row.append(title);
+   const up=button('↑','Flytt '+o.label+' opp',i===0,()=>{draft=moveMapFavorite(draft,key,-1);paint(key,'up');});
+   const down=button('↓','Flytt '+o.label+' ned',i===draft.length-1,()=>{draft=moveMapFavorite(draft,key,1);paint(key,'down');});
+   const remove=button('×','Fjern '+o.label,false,()=>{draft=draft.filter(k=>k!==key);paint();choice.focus();});
+   row.append(up,down,remove);list.append(row);
+   if(key===focusKey)(focusRole==='up'&&!up.disabled?up:focusRole==='down'&&!down.disabled?down:remove).focus();
+  }
+  if(!draft.length){const empty=document.createElement('p');empty.textContent='Ingen favoritter valgt.';list.append(empty);}
+  const previous=choice.value;
+  choice.replaceChildren(...options.filter(o=>!draft.includes(o.key)).map(o=>{const e=document.createElement('option');e.value=o.key;e.textContent=o.group+' · '+o.label;return e;}));
+  if(options.some(o=>o.key===previous&&!draft.includes(o.key)))choice.value=previous;
+  choice.disabled=add.disabled=draft.length>=MAP_FAVORITES_MAX||!choice.options.length;
+  el('count').textContent=draft.length+' av '+MAP_FAVORITES_MAX+' hurtigknapper';
+ }
+ add.onclick=()=>{if(!add.disabled&&choice.value){draft=normalizeMapFavorites([...draft,choice.value],options);paint();}};
+ el('clear').onclick=()=>{draft=[];paint();};
+ el('save').onclick=()=>{if(onSave(draft))dialog.close();else status.textContent='Kunne ikke lagre lokalt. Ingen endringer er gjort.';};
+ status.textContent='';paint();dialog.showModal();
 }
 function mapPanelSetLayer(input,checked){
  if(!input||input.disabled||input.checked===checked)return false;
@@ -6046,8 +6105,10 @@ function mapPanelSetLayer(input,checked){
 }
 (function(){
  const control=L.control({position:'topleft'});
- const buttons={},mirrors={};
+ const buttons={},mirrors={},favoriteButtons={};
  let prefs=normalizeMapPanelState(null),root,body,modeToggle,layerToggle,modeList,layerList,master,profileToggle,profileList,personalList,personalEdit,personalSignature=null;
+ let favorites=[],favoriteSignature=null,favoriteToggle,favoriteList,favoriteEdit,favoriteBody;
+ try{favorites=normalizeMapFavorites(JSON.parse(localStorage.getItem(MAP_FAVORITES_KEY)));}catch(_){}
  try{prefs=normalizeMapPanelState(JSON.parse(localStorage.getItem(MAP_PANEL_KEY)));}catch(_){}
  function save(){try{localStorage.setItem(MAP_PANEL_KEY,JSON.stringify(prefs));}catch(_){}}
  function toggle(key){prefs={...prefs,[key]:!prefs[key]};save();paint();}
@@ -6063,9 +6124,32 @@ function mapPanelSetLayer(input,checked){
    button.addEventListener('click',()=>{localMapControlAction(key);paint();});
   }
  }
+ function saveFavorites(items){
+  const next=normalizeMapFavorites(items);
+  try{localStorage.setItem(MAP_FAVORITES_KEY,JSON.stringify(next));}catch(_){return false;}
+  favorites=next;
+  if(next.length&&!prefs.favorites){prefs={...prefs,favorites:true};save();}
+  paint();return true;
+ }
+ function syncFavoriteButtons(){
+  const next=normalizeMapFavorites(favorites);
+  if(JSON.stringify(next)!==JSON.stringify(favorites)){
+   favorites=next;try{localStorage.setItem(MAP_FAVORITES_KEY,JSON.stringify(next));}catch(_){}
+  }
+  const options=new Map(mapFavoriteOptions().map(o=>[o.key,o]));
+  const signature=JSON.stringify(favorites.map(k=>[k,options.get(k)?.label]));
+  if(signature===favoriteSignature)return;
+  favoriteSignature=signature;
+  favoriteList.replaceChildren();for(const k of Object.keys(favoriteButtons))delete favoriteButtons[k];
+  for(const key of favorites){
+   const o=options.get(key),b=L.DomUtil.create('button','map-favorite-button',favoriteList);
+   b.type='button';b.title=o.group+' · '+o.label;favoriteButtons[key]=b;
+   b.addEventListener('click',()=>{mapFavoriteAction(key);paint();});
+  }
+ }
  function paint(){
   if(!root)return;
-  syncPersonalButtons();
+  syncPersonalButtons();syncFavoriteButtons();
   const blocked=cameraPopupOpen||manualGestureActive;
   personalEdit.disabled=blocked;
   const mode=explicitMapMode==='auto'&&Date.now()<manualMapUntil?'paused':explicitMapMode;
@@ -6080,6 +6164,18 @@ function mapPanelSetLayer(input,checked){
   profileToggle.textContent=(profile?profile.label:'Fokusprofiler')+' '+(prefs.profiles?'−':'+');
   profileToggle.setAttribute('aria-expanded',String(prefs.profiles));
   profileList.hidden=!prefs.profiles;
+  favoriteToggle.textContent='Favoritter '+favorites.length+' '+(prefs.favorites?'−':'+');
+  favoriteToggle.setAttribute('aria-expanded',String(prefs.favorites));favoriteBody.hidden=!prefs.favorites;
+  favoriteEdit.disabled=blocked;
+  const favoriteOptions=new Map(mapFavoriteOptions().map(o=>[o.key,o]));
+  for(const [key,b] of Object.entries(favoriteButtons)){
+   const isLayer=key.startsWith('layer:'),input=isLayer?document.getElementById('map-layer-'+key.slice(6)):null;
+   const active=isLayer?Boolean(input?.checked):mode===key;
+   b.disabled=isLayer?(!input||input.disabled):blocked;
+   b.setAttribute('aria-pressed',String(active));
+   b.textContent=(isLayer?(active?'☑ ':'☐ '):'★ ')+favoriteOptions.get(key).label;
+   b.dataset.state=!isLayer&&key==='auto'&&mode==='paused'?'paused':active?'active':'inactive';
+  }
   let count=0,total=0;
   for(const [key,mirror] of Object.entries(mirrors)){
    const input=document.getElementById('map-layer-'+key);
@@ -6143,6 +6239,13 @@ function mapPanelSetLayer(input,checked){
    mirror.addEventListener('change',()=>{mapPanelSetLayer(document.getElementById('map-layer-'+key),mirror.checked);paint();});
    document.getElementById('map-layer-'+key)?.addEventListener('change',paint);
   }
+  const favoriteGroup=L.DomUtil.create('div','map-panel-favorites',body);
+  favoriteToggle=disclosure(favoriteGroup,'Favoritter','favorites','ksu-map-panel-favorites');
+  favoriteBody=L.DomUtil.create('div','map-panel-favorite-body',favoriteGroup);favoriteBody.id='ksu-map-panel-favorites';
+  favoriteList=L.DomUtil.create('div','map-panel-favorite-list',favoriteBody);favoriteList.id='ksu-map-favorite-buttons';
+  favoriteEdit=L.DomUtil.create('button','map-panel-edit-profiles',favoriteBody);favoriteEdit.type='button';favoriteEdit.textContent='Tilpass favoritter …';
+  favoriteEdit.setAttribute('aria-haspopup','dialog');favoriteEdit.setAttribute('aria-controls','map-favorites-dialog');
+  favoriteEdit.addEventListener('click',()=>openMapFavoritesEditor(favorites,saveFavorites));
   L.DomEvent.disableClickPropagation(root);L.DomEvent.disableScrollPropagation(root);
   root.addEventListener('keydown',event=>event.stopPropagation());
   paint();return root;
