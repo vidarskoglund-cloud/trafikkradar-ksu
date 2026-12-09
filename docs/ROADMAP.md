@@ -88,3 +88,16 @@ Innfas moduler trinnvis for å bevare den publiserte nettsidens funksjonalitet.
 - **Neste konkrete steg:** Begynn med [fase 1, issue #18](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/18). Dokumenter testresultater før kodeoppdeling.
 
 **Arkivering:** Planen ligger i GitHub sammen med prosjektets kode. Privat Google Drive og arbeidsområder brukes ikke til denne dokumentasjonsjobben.
+
+
+## Kontrollpanel og personlig kartstyring – plan 09.12.2026
+
+Mål: enkel standardvisning, med flere muligheter bak sammenleggbare menyer. Kartet er hovedflaten.
+
+1. Sammenleggbart kontrollpanel til venstre, uavhengige grupper for kartmodus og kartlag. Husk menyvalg lokalt. Behold Auto, Sentrum og Manuell.
+2. Direkte kartlagsstyring fra panelet. Eksisterende innstillinger er autoritative; ingen nye datakilder eller ekstra oppslag.
+3. Felles prioriteringsmotor og ferdige fokusprofiler: Kvernberget (fly og helikopter), Havna (fartøy), Buss, Spisesteder, Trafikk, Lokale hendelser, Oversikt. Fokus og synlige kartlag skal kunne styres uavhengig. Bevar dagens fungerende Auto og Sentrum som referanse.
+4. Personlige profiler med prioritet 0–5, der 0 betyr kun kartlag. Avanserte valg for zoom, varighet og geografiske grenser skjules som standard. Kopiering og tilbakestilling til standard.
+5. Favoritter/hurtigknapper, egne geografiske områder og eventuell profilimport/-eksport. Alternative bakgrunnskart vurderes særskilt.
+
+Fase 1–2 er implementert på utviklingsgrenen, men skal ikke regnes som godkjent før CI, publisering og visuell brukertest er bekreftet. Fase 3–5 er planlagt, ikke implementert i denne endringen.

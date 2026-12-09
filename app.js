@@ -2598,11 +2598,13 @@ function finishManualGesture(){
  manualGestureActive=false;touchOrigin=null;
 }
 gestureSurface.addEventListener('touchstart',event=>{
+ if(event.target.closest?.('.live-map-controls'))return;
  const t=event.touches;
  if(t.length>=2){beginManualGesture();lastTouchHoldAt=Date.now();}
  else if(t.length===1)touchOrigin={x:t[0].clientX,y:t[0].clientY};
 },{passive:true,capture:true});
 gestureSurface.addEventListener('touchmove',event=>{
+ if(event.target.closest?.('.live-map-controls'))return;
  const t=event.touches;
  if(t.length<2&&!(t.length===1&&touchOrigin&&Math.hypot(t[0].clientX-touchOrigin.x,t[0].clientY-touchOrigin.y)>=7))return;
  if(!manualGestureActive)beginManualGesture();
@@ -2613,7 +2615,7 @@ gestureSurface.addEventListener('touchcancel',finishManualGesture,{passive:true,
 gestureSurface.addEventListener('click',event=>{
  if(event.target.closest?.('.leaflet-control-zoom-in,.leaflet-control-zoom-out')){if(explicitMapMode==='center')explicitMapMode='manual';holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}}
 },true);
-gestureSurface.addEventListener('wheel',()=>{if(explicitMapMode==='center')explicitMapMode='manual';holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}},{passive:true,capture:true});
+gestureSurface.addEventListener('wheel',event=>{if(event.target.closest?.('.live-map-controls'))return;if(explicitMapMode==='center')explicitMapMode='manual';holdManualMapControl();if(autoMapTransition){map.stop();autoMapTransition=false;}},{passive:true,capture:true});
 map.on('dragend',holdManualMapControl);
 map.on('zoomend',()=>{if(manualGestureActive)holdManualMapControl();});
 // Keep local activity responsive even if an aircraft or AIS fetch fails.
@@ -5734,38 +5736,97 @@ window.KsuTrafficHealth=()=>{
  };
 };
 
-// Compact controls beside Leaflet
-// Three explicit map modes; temporary gesture pauses retain the existing auto timeout.
+// Compact, expandable map controls. The settings checkboxes remain the single
+// source of truth for layer visibility, persistence and existing focus behavior.
+const MAP_PANEL_KEY='ksu-map-control-panel-v1';
+const MAP_PANEL_LAYERS=[
+ ['aircraft','Fly og helikopter'],['vessels','Fartøy'],['buses','Busser'],
+ ['cameras','Webkameraer'],['traffic','Trafikkmeldinger'],['police','Politi'],
+ ['thunder','Lyn og vær'],['water','Vann og avløp'],['power','Strøm · Mellom'],
+ ['aquaculture','Oppdrett'],['smilefjes','Spisesteder']
+];
+function normalizeMapPanelState(value){
+ const v=value&&typeof value==='object'?value:{};
+ return {open:v.open!==false,modes:v.modes!==false,layers:v.layers===true};
+}
+function mapPanelSetLayer(input,checked){
+ if(!input||input.disabled||input.checked===checked)return false;
+ input.checked=checked;
+ input.dispatchEvent(new Event('change',{bubbles:true}));
+ return true;
+}
 (function(){
  const control=L.control({position:'topleft'});
- const buttons={};
+ const buttons={},mirrors={};
+ let prefs=normalizeMapPanelState(null),root,body,modeToggle,layerToggle,modeList,layerList,master;
+ try{prefs=normalizeMapPanelState(JSON.parse(localStorage.getItem(MAP_PANEL_KEY)));}catch(_){}
+ function save(){try{localStorage.setItem(MAP_PANEL_KEY,JSON.stringify(prefs));}catch(_){}}
+ function toggle(key){prefs={...prefs,[key]:!prefs[key]};save();paint();}
  function paint(){
+  if(!root)return;
   const blocked=cameraPopupOpen||manualGestureActive;
   const mode=explicitMapMode==='auto'&&Date.now()<manualMapUntil?'paused':explicitMapMode;
+  const modeLabel=mode==='center'?'Sentrum':mode==='manual'?'Manuell':mode==='paused'?'Auto (pause)':'Auto';
+  master.textContent=prefs.open?'Kart −':'Kart · '+modeLabel+' +';
+  master.setAttribute('aria-expanded',String(prefs.open));
+  body.hidden=!prefs.open;
+  modeToggle.textContent='Kartmodus '+(prefs.modes?'−':'+');
+  modeToggle.setAttribute('aria-expanded',String(prefs.modes));
+  modeList.hidden=!prefs.modes;
+  let count=0,total=0;
+  for(const [key,mirror] of Object.entries(mirrors)){
+   const input=document.getElementById('map-layer-'+key);
+   mirror.disabled=!input||input.disabled;
+   mirror.checked=Boolean(input?.checked);
+   if(input&&!input.disabled){total++;if(input.checked)count++;}
+  }
+  layerToggle.textContent='Kartlag '+count+'/'+total+' '+(prefs.layers?'−':'+');
+  layerToggle.setAttribute('aria-expanded',String(prefs.layers));
+  layerList.hidden=!prefs.layers;
   for(const [key,button] of Object.entries(buttons)){
    const active=mode===key;
    button.disabled=blocked;
    button.setAttribute('aria-pressed',String(active));
-   button.style.background=active?(key==='auto'?'#176344':'#153e59'):'#fff';
-   button.style.color=active?'#fff':'#172b3b';
+   button.dataset.state=active?key:mode==='paused'&&key==='auto'?'paused':'inactive';
    if(key==='center')button.title=explicitMapMode==='center'?(centerFocusState.label||'Oversikt – ingen fersk lokal bevegelse valgt'):'Automatisk zoom innenfor Kristiansund sentrum';
    button.textContent=key==='center'?'⌖ Sentrum':key==='auto'?(mode==='paused'?'▷ Auto (pause)':'▷ Auto'):'✋︎ Manuell';
   }
+  root.style.maxHeight=Math.max(90,map.getSize().y-105)+'px';
+ }
+ function disclosure(parent,label,key,id){
+  const button=L.DomUtil.create('button','map-panel-disclosure',parent);
+  button.type='button';button.textContent=label;button.setAttribute('aria-controls',id);
+  button.addEventListener('click',()=>toggle(key));
+  return button;
  }
  control.onAdd=()=>{
-  const root=L.DomUtil.create('div','leaflet-bar live-map-controls');
-  root.style.flexDirection='row';
-  root.style.maxWidth='calc(100vw - 100px)';
-  root.setAttribute('role','group');root.setAttribute('aria-label','Kartmodus');
+  root=L.DomUtil.create('div','leaflet-bar live-map-controls');
+  root.setAttribute('role','group');root.setAttribute('aria-label','Kartkontroller');
+  master=disclosure(root,'Kart','open','ksu-map-panel-body');
+  master.classList.add('map-panel-master');
+  body=L.DomUtil.create('div','map-panel-body',root);body.id='ksu-map-panel-body';
+  modeToggle=disclosure(body,'Kartmodus','modes','ksu-map-panel-modes');
+  modeList=L.DomUtil.create('div','map-panel-modes',body);modeList.id='ksu-map-panel-modes';
   for(const [key,action,title] of [['center','center','Automatisk zoom innenfor Kristiansund sentrum'],['auto','resume','Automatisk kartstyring'],['manual','manual','Styr kartet selv']]){
-   const button=L.DomUtil.create('button','live-map-'+key,root);
+   const button=L.DomUtil.create('button','live-map-'+key,modeList);
    buttons[key]=button;button.type='button';button.title=title;
-   button.style.minWidth='0';button.style.borderTop='0';button.style.padding='5px 8px';
    button.addEventListener('click',()=>{localMapControlAction(action);paint();});
   }
+  layerToggle=disclosure(body,'Kartlag','layers','ksu-map-panel-layers');
+  layerList=L.DomUtil.create('div','map-panel-layers',body);layerList.id='ksu-map-panel-layers';
+  for(const [key,label] of MAP_PANEL_LAYERS){
+   const line=L.DomUtil.create('label','map-panel-layer',layerList);
+   const mirror=L.DomUtil.create('input','map-panel-layer-input',line);mirror.type='checkbox';mirrors[key]=mirror;
+   line.append(document.createTextNode(label));
+   mirror.addEventListener('change',()=>{mapPanelSetLayer(document.getElementById('map-layer-'+key),mirror.checked);paint();});
+   document.getElementById('map-layer-'+key)?.addEventListener('change',paint);
+  }
   L.DomEvent.disableClickPropagation(root);L.DomEvent.disableScrollPropagation(root);
+  root.addEventListener('keydown',event=>event.stopPropagation());
   paint();return root;
  };
  control.addTo(map);
+ map.on('resize',paint);
  setInterval(paint,1000);
 })();
+
