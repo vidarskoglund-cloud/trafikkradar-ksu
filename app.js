@@ -3546,7 +3546,7 @@ let vesselFocusMmsi='',vesselFocusChangedAt=0,vesselLastFocusAt=0;
 const vesselMarkers=new Map();
 const vesselAnimation=new Map();
 // Interpolate only between received AIS fixes, without predicting future positions.
-const VESSEL_TWEEN_MS=20000;
+const VESSEL_TWEEN_MS=5000;
 function vesselMotionFrame(now=Date.now()){
  for(const [key,entry] of vesselAnimation){
   const marker=vesselMarkers.get(key);
