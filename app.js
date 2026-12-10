@@ -241,21 +241,21 @@ setInterval(refreshThunder,60000);
 
 // Municipal notices: only exact street-name matches from the public address register.
 const waterNoticeLayer=L.layerGroup().addTo(map);
-// Power pilot remains disabled until the upstream reuse and schema are verified.
+// Limited planned-outage pilot; unplanned outage geometry is not verified.
 const POWER_PILOT_ENABLED=true; // Limited planned-outage pilot
 let powerSourceHealth=POWER_PILOT_ENABLED?'pending':'not-connected';
 window.KsuPowerHealth=()=>powerSourceHealth;
-Promise.all([import('./map/power-main-pilot.mjs'),import('./map/power-polling.mjs')]).then(([{attachPowerLayer},{startPowerPolling}])=>{
+Promise.all([import('./map/power-main-pilot.mjs'),import('./map/power-polling.mjs'),import('./map/power-overview.mjs')]).then(([{attachPowerLayer},{startPowerPolling},{renderPowerOverview}])=>{
  const input=document.getElementById('map-layer-power');
  if(input&&POWER_PILOT_ENABLED){try{input.checked=localStorage.getItem('ksu-map-layer-power')!=='off';}catch{input.checked=true;}input.addEventListener('change',()=>{try{localStorage.setItem('ksu-map-layer-power',input.checked?'on':'off');}catch{}});}
  const controller=attachPowerLayer({L,map,input,enabled:POWER_PILOT_ENABLED});
  window.KsuPowerFocusRows=()=>controller.getFocusRows();
- startPowerPolling({enabled:POWER_PILOT_ENABLED,controller:{setFeed(feed){const model=controller.setFeed(feed);powerSourceHealth=model.state;}},load:async()=>{
+ startPowerPolling({enabled:POWER_PILOT_ENABLED,controller:{setFeed(feed){const model=controller.setFeed(feed);powerSourceHealth=model.state;renderPowerOverview(model,document.getElementById('power-overview-status'),document.getElementById('power-overview-list'));}},load:async()=>{
    const r=await fetch('https://flyradar-ksu.vidar-skoglund.workers.dev/power-outages',{signal:AbortSignal.timeout(20000),cache:'no-store'});
    if(!r.ok)throw Error('Power feed unavailable');
    return r.json();
  }});
-}).catch(()=>{if(POWER_PILOT_ENABLED)powerSourceHealth='unavailable';/* Existing map stays available. */});
+}).catch(()=>{if(POWER_PILOT_ENABLED){powerSourceHealth='unavailable';const status=document.getElementById('power-overview-status');if(status)status.textContent='Strøm · Mellom – data ikke tilgjengelig';document.getElementById('power-overview-list')?.replaceChildren();}/* Existing map stays available. */});
 let waterMapRows=[],waterMapPending=false,waterMapCheckedAt=0,waterFocusUntil=0;
 const waterFocused=new Set();let waterFocusId='';
 async function refreshWaterMap(){
