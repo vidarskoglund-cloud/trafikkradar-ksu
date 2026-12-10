@@ -1,25 +1,35 @@
 # START HER – Kristiansund Live
 
-**Sist gjennomgått:** 24.11.2026  
+**Sist gjennomgått:** 10.12.2026  
 **Status:** Pågående stabilisering og strukturering. Kodeobservert status er ikke det samme som test av publisert drift.
 
 Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkradar / Flyradar KSU. Tjenesten viser trafikk, vær og lokale hendelser, med Kristiansund som fast kartanker. Behold eksisterende repo og nettadresse.
 
-**Gjeldende checkpoint 03.12.2026:** Se [Driftskontroll](docs/DRIFTSKONTROLL.md) for lyn, vann, strøm, 25/50 NM-regler og feilrettingen ved tom flyliste. Bruker har bekreftet at siden fungerer igjen etter feilrettingen. Eldre status nedenfor er historisk der den er erstattet.
+**Historisk checkpoint 03.12.2026:** Se [Driftskontroll](docs/DRIFTSKONTROLL.md) for lyn, vann, strøm, 25/50 NM-regler og feilrettingen ved tom flyliste. Bruker har bekreftet at siden fungerer igjen etter feilrettingen. Eldre status nedenfor er historisk der den er erstattet.
+
+## Gjeldende checkpoint 10.12.2026
+
+- Kontrollert mot main ved commit c3f84e74. GitHub Pages-utrulling bestod; kontrollert kjøring startet 10.12 kl. 07.16 norsk tid. Dette er ikke full nettleser- eller datakildetest.
+- Kartmeny: behold Auto, Sentrum, Manuell og standardprofilene Kvernberget, Havna, Buss, Spisesteder, Veitrafikk, Lokale hendelser og Oversikt. Kartlag styres uavhengig. Personlige profiler, egne områder, favoritter og import/eksport er avsluttet (merge 1a8a7e5b). Se ROADMAP.
+- Mellom: begrenset pilot for planlagte strømstanser er aktivert i kildekoden (frontend og Worker); klikkbart strømikon er innført. Uplanlagte brudd, vilkår for viderebruk og faktisk Worker-utrulling må kontrolleres separat.
+- Cloudflare Web Analytics: offentlig nettstedstoken er konfigurert; faktiske besøksmålinger er ikke kontrollert.
+- Nyere endringer omfatter jevnere AIS-bevegelse, roterende bussymbol og automatisert Mattilsynet-oppdatering.
+- Aktiv oppgave: [PR #172 – AIS-resiliens](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/pull/172), åpen og ikke publisert. Ved tom nasjonal AIS-feed beholdes siste bekreftede posisjoner i opptil ti minutter med forsinket status, stopp i animasjon og havnefokus; gyldig tom lokal liste aksepteres. Begge GitHub-karttestene bestod for d1c5202a, men Cloudflare Workers Builds feilet. Avklar byggfeilen før merge. Etter eventuell merge: kontroller Pages og Worker separat. Neste etter dette: samsvar mellom kartmarkører og automatisk fokus, deretter lokale hendelser.
+- Eldre opplysninger beholdes som historikk der de er erstattet av dette checkpointet.
 
 ## Viktige lenker
 
-- [Publisert nettside](https://vidarskoglund-cloud.github.io/flyradar-ksu/)
+- [Publisert nettside](https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)
 - [Systemoppsett – gjeldende kilde- og intervalloversikt](docs/SYSTEMOPPSETT.md)
 - [Driftskontroll – test og tilbakeføring](docs/DRIFTSKONTROLL.md)
 - [Utviklingsplan](docs/ROADMAP.md)
 - [Endringshistorikk – tidligere fullstendig START HER](docs/ENDRINGSHISTORIKK.md)
-- [#18 Stabilisering og driftssikkerhet](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/18)
-- [#19 Kodeoppdeling](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/19)
-- [#20 AIS og havn](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/20)
-- [#21 Visning og varsler](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/21)
+- [#18 Stabilisering og driftssikkerhet](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/18)
+- [#19 Kodeoppdeling](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/19)
+- [#20 AIS og havn](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/20)
+- [#21 Visning og varsler](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/21)
 
-## Gjeldende status (kodekontroll 24.11.2026)
+## Historisk status (kodekontroll 24.11.2026)
 
 - Fly: én aktiv ADS-B-posisjonskilde, adsb.fi. `app.js` angir 5 sekunders pause mellom fullførte oppslag; reell datatilgjengelighet kan være tregere.
 - Fartøy: Kystverkets AIS via Worker, frontend-oppslag hvert 30. sekund.
@@ -46,10 +56,10 @@ Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkrada
 ## Besøksstatistikk – oppsett 24.11.2026
 
 - PR #86: Klargjort Cloudflare Web Analytics for GitHub Pages med utelating av eierbesøk per nettleser i administrasjonssiden. Ingen endringer i fly/AIS/Worker.
-- **Ikke aktiv:** Cloudflare-nettstedstoken er ennå tom i `analytics/config.js`; ingen besøkstall samles inn før den legges inn.
+- Historisk første status: nettstedstoken manglet. Oppdatert 10.12: token er konfigurert; faktiske besøkstall er ikke verifisert.
 - Oppsett og test: [Besøksstatistikk](docs/BESOKSSTATISTIKK.md). Må ikke forveksles med lokal driftshistorikk i admin.
 
-## Neste arbeid
+## Tidligere utviklingsrekkefølge (se gjeldende checkpoint først)
 
 1. Fullfør test- og driftskontroll i #18, herunder publisert Pages, separat Worker, Tailscale/lokal server, AIS og manuell kartzoom.
 2. Start deretter #19 med små, testbare kodeflyttinger. Ingen stor omskriving.
