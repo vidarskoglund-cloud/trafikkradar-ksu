@@ -789,7 +789,19 @@ let home=L.marker([mapAreas.airport.lat,mapAreas.airport.lon],{
   icon:airportIcon('KSU','Kvernberget','home',true),
   zIndexOffset:900
 }).bindTooltip('KSU / Kvernberget',{direction:'top'}).addTo(map);
+// Independent city reference: never an airport or a flight route endpoint.
+const cityReferenceMarker=L.marker([mapAreas.city.lat,mapAreas.city.lon],{
+  icon:L.divIcon({className:'city-reference-wrap',html:'<span class="city-reference-marker">Sentrum</span>',iconSize:[64,22],iconAnchor:[32,11]}),
+  zIndexOffset:200,interactive:false,keyboard:false
+});
+function updateCityReferenceMarker(){
+  const zoom=map.getZoom();
+  const visible=zoom>=10&&zoom<=15;
+  if(visible&&!map.hasLayer(cityReferenceMarker))cityReferenceMarker.addTo(map);
+  else if(!visible&&map.hasLayer(cityReferenceMarker))map.removeLayer(cityReferenceMarker);
+}
 function updateHomeAirportMarker(){
+  updateCityReferenceMarker();
   const zoom=map.getZoom();
   if(zoom>=13){
     if(map.hasLayer(home))map.removeLayer(home);
