@@ -100,7 +100,7 @@ jobs:
         run: node --test tests/kvernberget-weather.test.cjs
       - name: Mellom power map icons and integration tests
         if: ${{ !cancelled() }}
-        run: node --test tests/power-map.test.mjs tests/power-main-pilot.test.mjs tests/power-integration.test.mjs
+        run: node --test tests/power-map.test.mjs tests/power-main-pilot.test.mjs tests/power-integration.test.mjs tests/power-overview.test.mjs
       - name: Lightning screen episode and focus tests
         if: ${{ !cancelled() }}
         run: node --test tests/lightning-screen.test.cjs
