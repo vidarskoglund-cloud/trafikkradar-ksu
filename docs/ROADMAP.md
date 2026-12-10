@@ -34,28 +34,28 @@ Videreutvikle Flyradar KSU fra et kart for fly rundt Kristiansund/Kvernberget ti
 ## Utviklingsfaser
 
 ### 1. Stabilisering først
-**Oppgave:** [#18 – Stabilisering, tester og driftssikkerhet](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/18)
+**Oppgave:** [#18 – Stabilisering, tester og driftssikkerhet](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/18)
 
 Test faktisk trafikk, Windows-oppstart, Tailscale/ADS-B, AIS, 50 NM-varsler, lyd, lagrede spor og bilder. Lag en enkel test- og rollbackrutine.
 
 ### 2. Ryddigere arkitektur
-**Oppgave:** [#19 – Kodeoppdeling og kartprioritering](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/19)
+**Oppgave:** [#19 – Kodeoppdeling og kartprioritering](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/19)
 
 Splitt gradvis den store `app.js` i moduler for datakilder, kart/fokus, fly, båter, varsler, historikk og UI. Test samme atferd før/etter; ikke gjennomfør en stor samtidig omskriving.
 
 ### 3. Bedre AIS og Kristiansund havn
-**Oppgave:** [#20 – Havne- og AIS-sporing](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/20)
+**Oppgave:** [#20 – Havne- og AIS-sporing](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/20)
 
 Avklar havneområder, prioritering av inn-/utseilinger, fartøyinfo og mulig sporhistorikk; unngå fokus på stillestående båter.
 
 ### 4. Enklere visning og personlige innstillinger
-**Oppgave:** [#21 – Visning og varsler](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/21)
+**Oppgave:** [#21 – Visning og varsler](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/21)
 
 Enkel navigasjon for Fly/Båter/Områder, lokale valg, tydelig faktisk varslingsstatus, og teknisk informasjon under administrasjon.
 
 ### Neste oppgave: felles register for prioritert trafikk
 
-**Oppgave:** [#89 – prioritert fly- og fartøytrafikk](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/89). Kartlegging dokumentert i [PRIORITERT-TRAFIKK.md](PRIORITERT-TRAFIKK.md). Vi begynner med verifisert Kystekspressen-flåte og karakteriseringstester; identitet, ikon, dekning og kartfokus holdes adskilt. Ingen aktiv kodeendring eller Cloudflare Worker-deploy er utført som del av kartleggingen.
+**Oppgave:** [#89 – prioritert fly- og fartøytrafikk](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/89). Kartlegging dokumentert i [PRIORITERT-TRAFIKK.md](PRIORITERT-TRAFIKK.md). Vi begynner med verifisert Kystekspressen-flåte og karakteriseringstester; identitet, ikon, dekning og kartfokus holdes adskilt. Ingen aktiv kodeendring eller Cloudflare Worker-deploy er utført som del av kartleggingen.
 
 ## Planlagt teknisk oppdeling (ikke gjennomført)
 
@@ -85,7 +85,7 @@ Innfas moduler trinnvis for å bevare den publiserte nettsidens funksjonalitet.
 - **Besluttet:** Fortsette å utvikle Flyradar KSU som én oversiktlig plattform, med KSU og Kristiansund havn som hovedområder.
 - **Dokumentert:** Dagens struktur, datakilder og fire prioriterte utviklingsfaser.
 - **Ikke gjennomført:** Full ende-til-ende-test og arkitekturrefaktorering.
-- **Neste konkrete steg:** Begynn med [fase 1, issue #18](https://github.com/vidarskoglund-cloud/flyradar-ksu/issues/18). Dokumenter testresultater før kodeoppdeling.
+- **Neste konkrete steg:** Begynn med [fase 1, issue #18](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/18). Dokumenter testresultater før kodeoppdeling.
 
 **Arkivering:** Planen ligger i GitHub sammen med prosjektets kode. Privat Google Drive og arbeidsområder brukes ikke til denne dokumentasjonsjobben.
 
@@ -126,3 +126,7 @@ Fase 5a er publisert med bestått CI; praktisk brukertest gjenstår. Fase 5b lar
 ### Revidert beslutning – avslutt personlig karttilpasning (09.12.2026)
 
 Brukeren ønsker ikke å fortsette med egne profiler. Fase 4, 5a og 5b trekkes tilbake: personlige fokusprofiler, egne kartområder, favorittredigering og personlige hurtigknapper fjernes fra kode og brukergrensesnitt. Import/eksport av personlige kartoppsett utgår. Den historiske dokumentasjonen ovenfor beholdes som historikk, ikke gjeldende plan. Behold fase 1–3: sammenleggbart kartpanel, uavhengige kartlag, Auto, Sentrum, Manuell og de sju standardprofilene. Behold relevante rettelser i kategorivalg for standardprofilene. Tidligere lokale personaliseringsdata leses ikke lenger; eksisterende lagvalg og menyinnstillinger beholdes. Ingen endring i datakilder, API-kall eller øvrig kartfunksjonalitet. CI, publisering og visuell verifikasjon av forenklingen gjenstår.
+
+### Gjeldende status 10.12.2026
+
+Forenklingen er slått sammen i `main` (1a8a7e5b); nyere Pages-utrulling er bekreftet vellykket. Dette erstatter tidligere plan om personlig karttilpasning. Neste arbeid er stabilisering, først åpen [PR #172](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/pull/172) om tom nasjonal AIS-feed. Begge karttestene bestod, Cloudflare Workers Builds feilet. Avklar byggfeilen før sammenslåing; kontroller Pages og Worker separat. Deretter samsvar mellom kartmarkører og automatisk fokus, så lokale hendelser. Ingen nye kilder eller endrede intervaller i denne oppgaven.

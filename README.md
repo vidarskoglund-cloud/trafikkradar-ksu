@@ -1,6 +1,6 @@
 # Kristiansund Live
 
-Lokal situasjonsoversikt for Kristiansund og omegn: fly, helikopter, AIS-fartøy, rutetider, veitrafikk, politihendelser, vær, lyn og kommunale vannmeldinger. Strømbrudd er under utredning, ikke en aktiv datakilde.
+Lokal situasjonsoversikt for Kristiansund og omegn: fly, helikopter, AIS-fartøy, rutetider, veitrafikk, politihendelser, vær, lyn og kommunale vannmeldinger. Planlagte strømstanser fra Mellom er aktivert som begrenset pilot i kildekoden; uplanlagte brudd og faktisk drift må verifiseres særskilt.
 
 Tidligere navn: Flyradar KSU / Kristiansund Trafikkradar. Eksisterende nettadresse og tekniske identifikatorer beholdes.
 
