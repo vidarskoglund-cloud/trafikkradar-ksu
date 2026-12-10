@@ -365,3 +365,6 @@ Praktisk kontroll gjenstår:
 - Eldre PR #140, #143, #148 holdes åpne frem til praktisk kontroll, skal ikke merges ukritisk. #1 og #25 vurderes separat.
 
 Dette checkpointet erstatter eldre kandidat-/publiseringsstatus, men ikke historiske testfunn eller uavklarte kildevilkår.
+
+
+**Brukerobservasjon 10.12.2026 kl. 14.39 (Europe/Oslo):** Bruker rapporterte «alt ser normalt ut». Første generelle visuelle kontroll godkjent. Ingen påvist feil som krever kodeendring. Dette erstatter ikke måling av AIS-forsinkelse og Cloudflare-belastning eller hendelsesspesifikke tester av lyn, politi og Mellom. Behold gjeldende versjon i normal drift. Ingen nye funksjoner nå.
