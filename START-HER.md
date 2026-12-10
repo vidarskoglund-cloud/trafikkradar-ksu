@@ -1,7 +1,7 @@
 # START HER – Kristiansund Live
 
 **Sist gjennomgått:** 10.12.2026  
-**Status:** Pågående stabilisering og strukturering. Kodeobservert status er ikke det samme som test av publisert drift.
+**Status:** Stabiliseringsfase etter publisering av PR #175–179. Ingen nye funksjoner før praktisk kontroll. Publiseringskontroll er ikke det samme som live-datatest.
 
 Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkradar / Flyradar KSU. Tjenesten viser trafikk, vær og lokale hendelser, med Kristiansund som fast kartanker. Behold eksisterende repo og nettadresse.
 
@@ -9,7 +9,7 @@ Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkrada
 
 ## Gjeldende checkpoint 10.12.2026
 
-- Kontrollert mot main ved commit c3f84e74. GitHub Pages-utrulling bestod; kontrollert kjøring startet 10.12 kl. 07.16 norsk tid. Dette er ikke full nettleser- eller datakildetest.
+- Kontrollert mot main ved commit c8ef70f6. Siste funksjonsmerge #179 (3515083f) har grønne Pages-, Worker- og kartkontroller; etterfølgende main har grønne Pages- og Cloudflare-bygg. Direkte nettleser-/HTTP-kontroll var utilgjengelig.
 - Kartmeny: behold Auto, Sentrum, Manuell og standardprofilene Kvernberget, Havna, Buss, Spisesteder, Veitrafikk, Lokale hendelser og Oversikt. Kartlag styres uavhengig. Personlige profiler, egne områder, favoritter og import/eksport er avsluttet (merge 1a8a7e5b). Se ROADMAP.
 - Mellom: begrenset pilot for planlagte strømstanser er aktivert i kildekoden (frontend og Worker); klikkbart strømikon er innført. Uplanlagte brudd, vilkår for viderebruk og faktisk Worker-utrulling må kontrolleres separat.
 - Cloudflare Web Analytics: offentlig nettstedstoken er konfigurert; faktiske besøksmålinger er ikke kontrollert.
@@ -19,8 +19,10 @@ Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkrada
 - 10.12: bruker bekreftet at Cloudflare «Builds for Preview branches» er slått av. Bygglogg for PR #172 viste Wrangler 4.172.1 og feil i `wrangler preview` knyttet til previews-konfigurasjon; produksjonskommandoen `cd worker && npx wrangler deploy` ble ikke endret. Gamle check-resultater kan fortsatt vises. Ny kontroll kreves før publisering.
 - Lyn: PR #175 (489e6bff) er publisert; Pages, Cloudflare og kartregresjoner bestod. Skjermvarsel og 30 s automatisk fokus på tvers av profiler er implementert. Reell lynhendelse på PC/mobil gjenstår å verifisere.
 - Sentrum: PR #177 (216bc890) er publisert; Pages, Cloudflare og kartregresjoner bestod. KSU/ENKB-koordinatene var allerede korrigert. Visuell markørkontroll gjenstår.
-- Mellom: PR #178 (78e687d5) slått sammen; kartregresjoner og Pages deploy-jobb bestod, endelig Pages-arbeidsflytstatus sist pågående. Praktisk kilde- og visuell kontroll gjenstår.
-- Aktiv kandidat: Politiloggen viser første melding, siste oppdatering og status separat i kartpopup. Eksisterende stedfesting, kategori, ikon og varslingsregler beholdes. CI, Worker/Pages og live-kontroll gjenstår. Eldre #140 skal ikke slås sammen ukritisk.
+- Mellom: PR #178 (78e687d5) publisert med grønne kontroller. Kompakt oversikt under Lokale hendelser bruker eksisterende 300 s polling; skiller planlagt tidsrom, ukjent status og utilgjengelig kilde. Faktiske meldinger og vilkår for viderebruk gjenstår å kontrollere.
+- Politiloggen: PR #179 (3515083f) publisert; Pages, Worker og begge PR-testene bestod. Første melding, siste oppdatering og status vises separat i kartpopup. Faktiske tidsstempler og visuell kontroll gjenstår.
+- Brukerkontroll 10.12.2026 kl. 14.39 norsk tid: «alt ser normalt ut». Første generell visuell kontroll godkjent; ikke en særskilt verifikasjon av alle funksjoner, kildeverdier eller målinger. Behold versjonen uendret i normal drift.
+- Neste steg: observer Sundbåten (15 s pilot), Sentrum-markør, Mellom, politipopups og neste lynhendelse; kontroller Cloudflare CPU, forespørsler og feilrate. Ikke endre intervaller eller innfør nye funksjoner uten funn. Eldre PR #140, #143 og #148 er funksjonelt erstattet, men holdes åpne til praktisk verifikasjon. #1 og #25 må vurderes separat.
 - Eldre opplysninger beholdes som historikk der de er erstattet av dette checkpointet.
 
 ## Viktige lenker
