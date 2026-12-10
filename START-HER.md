@@ -15,6 +15,7 @@ Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkrada
 - Cloudflare Web Analytics: offentlig nettstedstoken er konfigurert; faktiske besøksmålinger er ikke kontrollert.
 - Nyere endringer omfatter jevnere AIS-bevegelse, roterende bussymbol og automatisert Mattilsynet-oppdatering.
 - Aktiv oppgave: [PR #172 – AIS-resiliens](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/pull/172), åpen og ikke publisert. Ved tom nasjonal AIS-feed beholdes siste bekreftede posisjoner i opptil ti minutter med forsinket status, stopp i animasjon og havnefokus; gyldig tom lokal liste aksepteres. Begge GitHub-karttestene bestod for d1c5202a, men Cloudflare Workers Builds feilet. Avklar byggfeilen før merge. Etter eventuell merge: kontroller Pages og Worker separat. Neste etter dette: samsvar mellom kartmarkører og automatisk fokus, deretter lokale hendelser.
+- 10.12: bruker bekreftet at Cloudflare «Builds for Preview branches» er slått av. Bygglogg for PR #172 viste Wrangler 4.172.1 og feil i `wrangler preview` knyttet til previews-konfigurasjon; produksjonskommandoen `cd worker && npx wrangler deploy` ble ikke endret. Gamle check-resultater kan fortsatt vises. Ny kontroll kreves før publisering.
 - Eldre opplysninger beholdes som historikk der de er erstattet av dette checkpointet.
 
 ## Viktige lenker
