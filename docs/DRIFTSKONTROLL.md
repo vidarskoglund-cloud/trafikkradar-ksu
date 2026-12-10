@@ -340,3 +340,8 @@ PR #175 er publisert (489e6bff), med grønne Pages-, Cloudflare- og regresjonsko
 ### 10.12.2026 – Separat Sentrum-markør
 
 PR #176 (5e1d88e7) er publisert med grønne Worker-, Pages- og regresjonskontroller. Faktisk AIS-posisjonsforsinkelse og driftsbelastning gjenstår. KSU/ENKB-rutepunkter er allerede korrigert i main via airportCoords(). Kandidaten fullfører gjenværende del av #143: nøytral, ikke-klikkbar Sentrum-etikett på eksisterende byreferanse, zoom 10–15. Flyplassmarkør, rutegeometri, fokus, AIS, lyn og Worker beholdes. CI og visuell kontroll gjenstår.
+
+
+### 10.12.2026 – Mellom i Lokale hendelser
+
+PR #177 (216bc890) publisert med grønne kontroller. Visuell kontroll gjenstår. Kandidaten gjenbruker den eksisterende planlagte strømstansmodellen fra samme 300 s polling, og viser et kompakt, utvidbart sammendrag i Lokale hendelser uavhengig av kartlagets synlighet. Teller planlagte polygoner, grupperer meldinger etter eksisterende modell, viser norsk tid, planlagt tidsrom og kilde. Tom liste over uplanlagte brudd merkes «0 uplanlagte brudd meldt», ikke bekreftet normal strømforsyning; ukjent aktiv status vises uttrykkelig. Kildeutfall fjerner listen og viser utilgjengelig. Ingen ekstra oppslag, Worker-endring, nye varsler eller fokusendringer. CI, publisering, faktisk kilde og visuell kontroll gjenstår. Erstatter gjenværende funksjon i eldre #148 ved verifisert publisering.
