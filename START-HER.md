@@ -18,6 +18,7 @@ Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkrada
 - AIS: PR #174 (b6f7849b) reduserte animasjon fra 20 til 5 sekunder. Pages og regresjonstestene bestod. Bruker anslo ca. 30 sekunder posisjonsavvik og observerte ca. 44 sekunder mellom nye posisjoner; ikke instrumenterte målinger. Aktiv pilot: 15 s polling og cache, lokal sekundvisning av posisjonsalder, ingen overlappende oppslag. Felles historikkoppslag beholdes på minst 30 s. CI, publisering og måling av faktisk forsinkelse/belastning gjenstår.
 - 10.12: bruker bekreftet at Cloudflare «Builds for Preview branches» er slått av. Bygglogg for PR #172 viste Wrangler 4.172.1 og feil i `wrangler preview` knyttet til previews-konfigurasjon; produksjonskommandoen `cd worker && npx wrangler deploy` ble ikke endret. Gamle check-resultater kan fortsatt vises. Ny kontroll kreves før publisering.
 - Lyn: PR #175 (489e6bff) er publisert; Pages, Cloudflare og kartregresjoner bestod. Skjermvarsel og 30 s automatisk fokus på tvers av profiler er implementert. Reell lynhendelse på PC/mobil gjenstår å verifisere.
+- Aktiv kandidat: fullfør gjenværende del av #143 med en nøytral Sentrum-markør ved zoom 10–15. KSU/ENKB-koordinatene er allerede korrigert i main. AIS PR #176 er publisert; faktisk forsinkelse og belastning gjenstår å måle. CI og visuell kontroll av markør gjenstår.
 - Eldre opplysninger beholdes som historikk der de er erstattet av dette checkpointet.
 
 ## Viktige lenker
