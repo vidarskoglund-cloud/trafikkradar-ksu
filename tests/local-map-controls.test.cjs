@@ -71,18 +71,18 @@ function vesselMotionFixture(key='257982900'){
  api.vesselMarkers.set(key,marker);
  return {api,marker,icon,key,position:()=>pos};
 }
-test('AIS marker follows received fix over 20 seconds; duplicate renders do not restart it',()=>{
+test('AIS marker follows received fix over 5 seconds; duplicate renders do not restart it',()=>{
  const {api,marker,icon,key,position}=vesselMotionFixture();
  const fix={lat:63.114,lon:7.734,speed:5,heading:90};
  api.scheduleVesselMotion(marker,key,fix,1000);
- assert.equal(api.VESSEL_TWEEN_MS,20000);
- api.vesselMotionFrame(6000);
+ assert.equal(api.VESSEL_TWEEN_MS,5000);
+ api.vesselMotionFrame(2250);
  assert.ok(Math.abs(position().lat-63.111)<1e-9);
- api.scheduleVesselMotion(marker,key,fix,6000);
+ api.scheduleVesselMotion(marker,key,fix,2250);
  assert.equal(api.vesselAnimation.get(key).started,1000);
- api.vesselMotionFrame(11000);
+ api.vesselMotionFrame(3500);
  assert.ok(Math.abs(position().lat-63.112)<1e-9);
- api.vesselMotionFrame(21000);
+ api.vesselMotionFrame(6000);
  assert.equal(position().lat,fix.lat);assert.equal(position().lng,fix.lon);
  assert.equal(icon.style.transform,'rotate(0deg)');assert.equal(api.vesselAnimation.size,0);
  api.vesselMotionFrame(31000);assert.equal(position().lat,fix.lat);
@@ -98,13 +98,13 @@ test('new fix continues from displayed position and heading, without extrapolati
  api.paintVesselHeading(marker,key,350);
  const fix={lat:63.114,lon:7.734,speed:5,heading:10};
  api.scheduleVesselMotion(marker,key,fix,1000);
- api.vesselMotionFrame(11000);
+ api.vesselMotionFrame(3500);
  assert.ok(Math.abs(marker._ksuVesselHeading)<1e-9);
  const current=position();
- api.scheduleVesselMotion(marker,key,{...fix,lat:63.116,heading:30},11000);
+ api.scheduleVesselMotion(marker,key,{...fix,lat:63.116,heading:30},3500);
  assert.equal(api.vesselAnimation.get(key).from.lat,current.lat);
  assert.equal(api.vesselAnimation.get(key).from.heading,0);
- api.vesselMotionFrame(31000);
+ api.vesselMotionFrame(8500);
  assert.equal(position().lat,63.116);
  assert.equal(marker._ksuVesselHeading,30);
 });
