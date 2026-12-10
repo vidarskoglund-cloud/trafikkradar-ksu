@@ -4104,8 +4104,16 @@ function vesselPositionStatus(value,now=Date.now()){
  if(!Number.isFinite(time)||time>now+60000)return {state:'unknown',text:'AIS-posisjonsalder ukjent'};
  const age=now-time;
  if(age>120000)return {state:'old',text:'AIS-posisjon · '+Math.ceil(age/60000)+' min gammel'};
- return {state:'fresh',text:'Siste AIS-posisjon: '+(formatAisTime(value)||'Ukjent')};
+ return {state:'fresh',text:'AIS-posisjon · '+Math.max(0,Math.floor(age/1000))+' sek gammel'};
 }
+// Refresh the selected vessel's age locally, without additional data requests.
+function refreshSelectedVesselAge(){
+ const v=selectedVesselTypeKey&&vessels.find(v=>vesselKey(v)===selectedVesselTypeKey);
+ if(!v)return;
+ const node=$('type-info')?.querySelector('[data-stationary-ais], [data-moving-ais]');
+ if(node){const status=vesselPositionStatus(v.msgtime);node.dataset.aisFreshness=status.state;if(node.textContent!==status.text)node.textContent=status.text;}
+}
+setInterval(refreshSelectedVesselAge,1000);
 let lastTypeCardIdentity='',lastTypeCardSignature='';
 function updateTypeCard(p){
  const el=$('type-info');
@@ -4375,6 +4383,8 @@ function syncAisOverview(){
 }
 window.KsuAisOverview=syncAisOverview;
 async function loadVessels(){
+  if(loadVessels.pending)return;
+  loadVessels.pending=true;
   try{
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),22000);
@@ -4389,8 +4399,12 @@ async function loadVessels(){
     lastSuccessfulAisAt=Date.now();
     lastAisRefreshError='';
     updateVesselMotionHistory(vessels);
-    void updateSharedHarbourStays(); // Do not delay AIS rendering on a separate status lookup.
-    void updateSharedVesselTrails(); // Shared central history, local tracks remain fallback.
+    // Keep ancillary shared-history requests at the previous cadence.
+    if(loadVessels.lastSharedAt==null||Date.now()-loadVessels.lastSharedAt>=30000){
+      loadVessels.lastSharedAt=Date.now();
+      void updateSharedHarbourStays();
+      void updateSharedVesselTrails();
+    }
     observeHarbourDepartures(vessels);
     renderVessels();
     autoSelectHarborVessel();
@@ -4424,7 +4438,7 @@ async function loadVessels(){
       updateTypeCard(selected);
     }
     syncAisOverview();
-  }
+  }finally{loadVessels.pending=false;}
 }
 
 async function loadOffshore(){
@@ -5797,7 +5811,7 @@ async function adaptiveRefresh(){
   }finally{refreshTimer=setTimeout(adaptiveRefresh,nextRefreshMs());}
 }
 setInterval(renderAvinor,30000);
-loadAvinor();loadOffshore();loadVessels();adaptiveRefresh();setInterval(loadAvinor,600000);setInterval(loadVessels,30000);requestAnimationFrame(animateAircraftMotion);
+loadAvinor();loadOffshore();loadVessels();adaptiveRefresh();setInterval(loadAvinor,600000);setInterval(loadVessels,15000);requestAnimationFrame(animateAircraftMotion);
 
 // Potential pilot transfers are hypotheses inferred from several fresh AIS fixes,
 // never confirmation of an assignment or boarding. No external API calls.
