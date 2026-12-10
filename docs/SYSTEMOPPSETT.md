@@ -7,7 +7,7 @@
 | Funksjon | Kilde og mekanisme | Kodeobservert intervall |
 | --- | --- | --- |
 | Flyposisjon | Én aktiv posisjonskilde: adsb.fi v3 (direkte via eksisterende løsning) | `nextRefreshMs() = 5000` ms etter fullført `refresh()` |
-| Fartøy | Kystverkets AIS via Cloudflare Worker | `setInterval(loadVessels,30000)` |
+| Fartøy | Kystverkets AIS via Cloudflare Worker | `setInterval(loadVessels,15000)` (kandidat; tidligere 30 s, Worker-cache kandidat 15 s) |
 | KSU-rutetider | Avinor XML-feed, generert til `data/avinor-ksu.json` i GitHub Pages | Workflow hvert 10. minutt; frontend `loadAvinor` hvert 600000 ms |
 | Ruteoppslag for fly | Worker `/route`: adsb.lol-ruteoppslag; avgrenset FlightAware-fallback | Behovsstyrt, ikke for hvert fly hvert 5. sekund |
 | Vær | Egen Worker `/weather` | Egne innstillinger i `weather.js` |
@@ -79,5 +79,5 @@ Se [DRIFTSKONTROLL.md](DRIFTSKONTROLL.md) for konkrete observasjoner, commits, p
 
 - `app.js`: fortsatt fem sekunders pause etter fullført flyoppslag. Standardprofiler og separate kartlag beholdes; personlige profiler, egne områder og favoritter er fjernet.
 - `POWER_PILOT_ENABLED=true` og `POWER_SOURCE_ENABLED=true` i gjeldende kildekode. Felles oppslagsbudsjett via `POWER_STORE` beholdes. Historisk testlogg fra 02.–04.12 beskriver ikke dagens aktiveringsstatus. Bruker sendte forespørsel til Mellom 04.12; svar/vilkår er ikke verifisert i denne gjennomgangen.
-- Åpen PR #172 retter tom nasjonal AIS-feed. Begge karttestene bestod, men Workers Builds feilet. Ingen sammenslåing eller ny utrulling i denne gjennomgangen.
+- PR #172 er senere slått sammen og Worker/Pages bestod. Preview-bygg er deaktivert. Se START-HER og DRIFTSKONTROLL for gjeldende status. AIS 15 s er en kandidat; faktisk utrulling og belastning skal verifiseres.
 - Se gjeldende checkpoint i [START-HER](../START-HER.md) for neste steg.
