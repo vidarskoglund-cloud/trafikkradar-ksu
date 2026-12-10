@@ -320,3 +320,8 @@ Tiltak på egen gren: Worker avviser tomt nasjonalt datasett, ugyldig datasett o
 ### 10.12.2026 – Cloudflare-bygg avklart
 
 Byggloggen for d1c5202a viste Wrangler 4.172.1 og feil knyttet til previews-konfigurasjon ved `npx wrangler preview`. Brukeren slo av Builds for Preview branches. Produksjonskommando og øvrige innstillinger ble beholdt. Cloudflare Workers Builds, Pages build og Pages deploy er bekreftet success på main 3baac67a etter dokumentasjonsmerge #173. Begge karttestene på tidligere AIS-commit bestod. Ny commit på AIS-grenen utløser ny kontroll; ingen funksjonell kodeendring i denne commit. Etter merge må Pages, Worker og faktisk AIS-respons kontrolleres separat.
+
+
+### 10.12.2026 – Sundbåten: redusert visuell AIS-forsinkelse
+
+PR #172 er slått sammen (a9ebfdeb). Pages, Cloudflare Worker og automatiske kartkontroller bestod. Bruker bekreftet fungerende zoom, synlige fartøy og bevegelse på Sundbåten, men anslo omtrent 30 sekunder etter faktisk plassering i havna; ikke en instrumentert måling. Kildealder, 30 s polling og 20–30 s cache kan bidra. Godkjent første tiltak: reduser VESSEL_TWEEN_MS fra 20000 til 5000, uten å endre datakilde, polling, Worker-cache, kartfokus, feilfallback eller innføre fremtidsprediksjon. Oppdater cacheversjon og regresjonstester, inkludert bruk av produksjonskonstanten fremfor tidligere hardkodet 24 s i test. Målet er opptil 15 s kortere overgang, ikke garanti om faktisk total forsinkelse. Ny test/publisering og praktisk kontroll gjenstår. Ved behov revert av avgrenset PR.

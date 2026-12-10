@@ -19,19 +19,20 @@ function vesselWorld(){
   nm:x=>x,dist:(a,b,c,d)=>Math.hypot(a-c,b-d),
   vesselKey:v=>v.mmsi
  });
- const first=app.indexOf('function vesselMotionFrame(');
+ const first=app.indexOf('const VESSEL_TWEEN_MS=');
  const end=app.indexOf('const VESSEL_HARBOR_CENTER=',first);
  assert.ok(first>0&&end>first);
- vm.runInContext('const VESSEL_TWEEN_MS=24000;'+app.slice(first,end),c);
+ vm.runInContext(app.slice(first,end),c);
  return {c,marker};
 }
 test('AIS vessel markers animate smoothly to actual received fix without overshooting',()=>{
  const {c,marker}=vesselWorld();
  c.scheduleVesselMotion(marker,'123',{lat:63.12,lon:7.72,heading:90,speed:8},1000);
  assert.equal(c.vesselAnimation.size,1);
- c.vesselMotionFrame(13000);
+ assert.equal(c.vesselAnimation.get('123').duration,5000);
+ c.vesselMotionFrame(3500);
  assert.ok(marker.at.lat>63.1&&marker.at.lat<63.12);
- c.vesselMotionFrame(50000);
+ c.vesselMotionFrame(6000);
  assert.equal(marker.at.lat,63.12);
  assert.equal(marker.at.lng,7.72);
  assert.equal(c.vesselAnimation.size,0);
