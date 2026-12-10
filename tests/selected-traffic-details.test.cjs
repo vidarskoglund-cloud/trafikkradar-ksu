@@ -55,7 +55,7 @@ test('AIS freshness warns for old, missing and implausibly future observations',
  assert.ok(a>=0&&b>a);
  const status=new Function('formatAisTime',app.slice(a,b)+';return vesselPositionStatus')(x=>x);
  const now=Date.parse('2026-12-03T13:20:00Z');
- assert.equal(status('2026-12-03 13:19:00',now).state,'fresh');
+ assert.deepEqual(status('2026-12-03 13:19:00',now),{state:'fresh',text:'AIS-posisjon · 60 sek gammel'});
  assert.deepEqual(status('2026-12-03T13:17:00Z',now),{state:'old',text:'AIS-posisjon · 3 min gammel'});
  assert.equal(status(null,now).state,'unknown');
  assert.equal(status('2026-12-03T13:25:00Z',now).state,'unknown');

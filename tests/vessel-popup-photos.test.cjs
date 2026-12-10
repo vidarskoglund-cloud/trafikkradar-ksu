@@ -28,5 +28,5 @@ test('popup fits the map and mobile view while avoiding additional AIS requests'
  assert.match(html,/vessel-popup-photo\{display:block;width:100%;max-height:130px/);
  assert.match(html,/vessel-photos\.js\?v=\d+/);
  assert.match(app,/\.bindPopup\(vesselDetail\(v\),\{autoPan:false\}\)/);
- assert.match(app,/setInterval\(loadVessels,30000\)/);
+ assert.match(app,/setInterval\(loadVessels,15000\)/);
 });

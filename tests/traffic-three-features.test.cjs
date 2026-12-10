@@ -45,12 +45,12 @@ test('unchanged AIS fixes and implausible position jumps are not extrapolated',(
  assert.equal(c.vesselAnimation.size,0);
  assert.equal(marker.at.lat,65.5);
 });
-test('realtime ship rendering retains markers and 30-second polling',()=>{
+test('realtime ship rendering retains markers and 15-second polling',()=>{
  assert.match(app,/let marker=vesselMarkers\.get\(key\)/);
  assert.match(app,/scheduleVesselMotion\(marker,key,v\)/);
  assert.match(app,/vesselLayer\.removeLayer\(marker\)/);
  assert.doesNotMatch(app,/function renderVessels\(\)\{\s*vesselLayer\.clearLayers\(\)/);
- assert.match(app,/setInterval\(loadVessels,30000\)/);
+ assert.match(app,/setInterval\(loadVessels,15000\)/);
  assert.match(app,/vesselMotionFrame\(now\)/);
 });
 test('DATEX road notices never interpret absent or partial registrations as open roads',()=>{

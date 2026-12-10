@@ -90,8 +90,8 @@ test('cache write failure does not break a successful AIS response',async()=>{
  assert.equal(a.status,200,JSON.stringify(a.json));
  assert.equal(a.json.vessels.length,3);
 });
-test('existing API schema, cache lifetime and Worker budgets are unchanged',()=>{
- assert.match(handler,/max-age=20, s-maxage=30/);
+test('15-second AIS cache retains API schema and Worker budget guards',()=>{
+ assert.match(handler,/max-age=15, s-maxage=15/);
  assert.match(handler,/for \(const feature of rows\)/);
  assert.match(src,/FLIGHTAWARE_MONTHLY_BUDGET_USD = 4\.50/);
  assert.match(src,/if \(ctx\?\.waitUntil\)/);

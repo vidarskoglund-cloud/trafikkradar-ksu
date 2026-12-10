@@ -2139,7 +2139,7 @@ export default {
       // Share the same short-lived AIS response between visitors in one Cloudflare colo.
       // A cached response avoids re-parsing the nationwide GeoJSON on every page refresh.
       const aisCache = caches.default;
-      const aisCacheKey = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/vessels?cache=v3");
+      const aisCacheKey = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/vessels?cache=v4");
       try {
         const cached = await aisCache.match(aisCacheKey);
         if (cached) return cached;
@@ -2268,10 +2268,10 @@ export default {
           diagnostic,
           vessels,
         }), {
-          headers: { ...corsHeaders(), "Cache-Control": "public, max-age=20, s-maxage=30" },
+          headers: { ...corsHeaders(), "Cache-Control": "public, max-age=15, s-maxage=15" },
         });
         // Cache only successful responses; failed upstream reads must never poison the cache.
-        // The existing caller cadence remains 30 seconds; this is shared edge caching only.
+        // 15-second AIS pilot; preserve shared edge caching and success-only writes.
         if (ctx?.waitUntil) ctx.waitUntil(
           aisCache.put(aisCacheKey, response.clone()).catch(error =>
             console.warn("AIS cache write unavailable:", String(error?.message || error))));
