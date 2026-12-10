@@ -130,6 +130,64 @@ function drawThunder(){
  }
  refreshWeatherAlertMap();
 }
+// A screen episode is independent of mobile push subscriptions and map profiles.
+let lightningScreenTimer=0;
+function renderLightningScreen(now=Date.now()){
+ const screen=globalThis.KsuLightningScreen,episode=screen?.current(now);
+ const banner=document.getElementById('lightning-screen-alert');
+ if(!banner)return;
+ banner.hidden=!episode;
+ if(!episode)return;
+ const r=episode.latest,km=thunderDistance(r.lat,r.lon);
+ document.getElementById('lightning-screen-detail').textContent=
+  'Siste lyn kl. '+new Date(r.time).toLocaleTimeString('no-NO',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+
+  ' · '+km.toFixed(1)+' km fra Kristiansund · MET Frost';
+ const button=document.getElementById('lightning-screen-show');
+ button.onclick=()=>window.KsuLocalEventMap?.show('lightning',r.id);
+}
+function syncLightningScreen(healthy){
+ const screen=globalThis.KsuLightningScreen;if(!screen)return;
+ const now=Date.now();
+ // Match push eligibility: 25 NM from Kvernberget, use city distance in banner.
+ const fresh=screen.update(thunderStrikes,healthy,now,(lat,lon)=>map.distance([63.1118,7.8245],[lat,lon])/1852);
+ renderLightningScreen(now);
+ if(fresh||!healthy){
+  clearTimeout(lightningScreenTimer);
+  if(fresh)lightningScreenTimer=setTimeout(()=>{renderLightningScreen();fitMap(planes,settings());},30050);
+  fitMap(planes,settings());
+  updateMapFocusStatus();
+ }
+}
+function focusLightningScreen(now,list){
+ const screen=globalThis.KsuLightningScreen;if(!screen)return false;
+ const mode=explicitMapMode;
+ const paused=mode==='auto'&&now<manualMapUntil;
+ const layer=mapTrafficLayerEnabled('thunder');
+ const allowed=screen.canFocus(now,{mode,paused,gesture:manualGestureActive,popup:cameraPopupOpen,layer});
+ if(!allowed){
+  if(screen.wasFocused()){
+   screen.release();
+   // Never move the viewport back after explicit manual input.
+   if(mode==='manual'||paused||manualGestureActive||cameraPopupOpen||screen.current(now))return false;
+   if(mode==='center'){fitCenterMap(list,now,true);return true;}
+   if(mode.startsWith('profile:')){fitProfileMap(list,now,true);return true;}
+   smartMapTarget={key:'normal',rank:0};smartMapLastMoveAt=0;smartMapLastTrafficAt=0;
+  }
+  return false;
+ }
+ if(!screen.wasFocused()){
+  // Keep higher-priority live emergency aircraft and active police focus.
+  if(mode==='auto'&&(smartMapCandidate(list).some(x=>x.rank>=20)||focusPoliceNotice()))return false;
+  const episode=screen.current(now);
+  const bounds=L.latLngBounds([kristiansundPoint(),...episode.rows.map(r=>[r.lat,r.lon])]);
+  if(autoMapTransition){map.stop();autoMapTransition=false;}
+  autoMapTransition=true;
+  try{map.fitBounds(bounds,{padding:[60,70],maxZoom:12,animate:false});}finally{autoMapTransition=false;}
+  screen.markFocused();
+  updateMapFocusStatus(now);
+ }
+ return true;
+}
 async function refreshThunder(){
  if(thunderPending)return;thunderPending=true;
  try{
@@ -144,15 +202,17 @@ async function refreshThunder(){
   const strikeStatus=data.lightning?.state==='ok'?thunderStrikes.length+' lyn siste time':data.lightning?.state==='not_configured'?'Lynobservasjoner ikke aktivert':'Lynobservasjoner utilgjengelige';
   thunderNotice(warningStatus+' · '+strikeStatus);
   drawThunder();
+  if(typeof syncLightningScreen==='function')syncLightningScreen(thunderSourceHealth.lightning);
  }catch(_){
   thunderSourceHealth={lightning:false,warnings:false};
   thunderNotice('Lyn og torden: datakilde utilgjengelig');
   thunderStrikes=[];thunderWarnings=[];thunderLayer.clearLayers();thunderFocusUntil=0;refreshWeatherAlertMap();
+  if(typeof syncLightningScreen==='function')syncLightningScreen(false);
  }finally{thunderPending=false;}
 }
 function thunderCandidate(now){
  if(!mapTrafficLayerEnabled('thunder')||now-thunderLoadedAt>15*60000){thunderFocusUntil=0;return null;}
- const nearby=thunderStrikes.filter(r=>thunderAge(r,now)>=-1&&thunderAge(r,now)<=15&&cityFocusDistanceNm(r.lat,r.lon)<=LOCAL_FOCUS_NM);
+ const nearby=globalThis.KsuLightningScreen?[]:thunderStrikes.filter(r=>thunderAge(r,now)>=-1&&thunderAge(r,now)<=15&&cityFocusDistanceNm(r.lat,r.lon)<=LOCAL_FOCUS_NM);
  const points=nearby.map(r=>[r.lat,r.lon]);
  // An official active warning is an area, never represented as a strike.
  if(!points.length){
@@ -2064,6 +2124,7 @@ const SMART_MAP_MOVE_COOLDOWN_MS=12000;
 /* Header status describes the actual automatic map target, not the aircraft
    remembered in the information panel. Counts are shown in the stats row. */
 function mapFocusStatusText(now=Date.now()){
+  if(globalThis.KsuLightningScreen?.wasFocused()&&globalThis.KsuLightningScreen.current(now))return 'Viser lynaktivitet ved Kristiansund';
   if(explicitMapMode==='center'&&!cameraPopupOpen)return centerFocusState.label?'Sentrum · '+centerFocusState.label:'Sentrum · oversikt';
   if(explicitMapMode.startsWith('profile:')&&!cameraPopupOpen)return profileStatusText(explicitMapMode.slice(8));
   if(now<manualMapUntil)return 'Kartvisning valgt manuelt';
@@ -2411,7 +2472,7 @@ function collectProfileCandidates(profile,list,now){
   for(const {n,area} of waterMapRows)add('water','water:'+n.id,'Viser vannmelding',area.lat,area.lon,true);
  }
  if(profile.weights.thunder&&mapTrafficLayerEnabled('thunder')&&now-thunderLoadedAt<=15*60000){
-  for(const r of thunderStrikes){
+  for(const r of (globalThis.KsuLightningScreen?[]:thunderStrikes)){
    const age=thunderAge(r,now);
    if(age>=-1&&age<=15)add('thunder','lightning:'+r.id,'Viser lynaktivitet',r.lat,r.lon,true);
   }
@@ -2500,7 +2561,7 @@ function centerFocusCandidates(list,now){
   for(const {n,area} of waterMapRows)add('water:'+n.id,'Viser vannmelding',area.lat,area.lon,7,true);
  }
  if(mapTrafficLayerEnabled('thunder')&&now-thunderLoadedAt<=15*60000){
-  for(const r of thunderStrikes){
+  for(const r of (globalThis.KsuLightningScreen?[]:thunderStrikes)){
    const age=thunderAge(r,now);
    if(age>=-1&&age<=15)add('lightning:'+r.id,'Viser lynaktivitet',r.lat,r.lon,9,true);
   }
@@ -2572,6 +2633,7 @@ function fitCenterMap(list,now,force=false){
 function fitMap(list,s){
   if(cameraPopupOpen)return;
   const now=Date.now();
+  if(typeof focusLightningScreen==='function'&&focusLightningScreen(now,list))return;
   if(explicitMapMode==='center'){fitCenterMap(list,now);return;}
   if(explicitMapMode.startsWith('profile:')){fitProfileMap(list,now);return;}
   if(manualGestureActive||now<manualMapUntil)return;
@@ -2764,7 +2826,7 @@ gestureSurface.addEventListener('wheel',event=>{if(event.target.closest?.('.live
 map.on('dragend',holdManualMapControl);
 map.on('zoomend',()=>{if(manualGestureActive)holdManualMapControl();});
 // Keep local activity responsive even if an aircraft or AIS fetch fails.
-setInterval(()=>{if(explicitMapMode==='center')fitCenterMap(planes,Date.now());else if(explicitMapMode.startsWith('profile:'))fitProfileMap(planes,Date.now());},5000);
+setInterval(()=>{if(explicitMapMode==='center'||explicitMapMode.startsWith('profile:')||globalThis.KsuLightningScreen?.wasFocused())fitMap(planes,settings());},5000);
 function airportLabel(a){
   if(!a)return'';
   const code=a.iata||a.icao||a.code||'';
