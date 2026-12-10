@@ -380,3 +380,48 @@ test('only built-in focus profiles and independent layer controls remain',()=>{
  assert.match(src,/const MAP_FOCUS_PROFILES=Object\.freeze/);
  assert.match(src,/mapPanelSetLayer/);
 });
+
+
+test('AIS snapshot rejects nationwide empty or invalid data, but accepts genuine local zero',()=>{
+ const a=src.indexOf('function validateAisSnapshot('),b=src.indexOf('function syncAisOverview(',a);
+ const api=new Function(src.slice(a,b)+';let lastSuccessfulAisAt=100000,lastAisRefreshError="",vessels=[];return {validateAisSnapshot,aisOverview,set:(rows,error)=>{vessels=rows;lastAisRefreshError=error;}};')();
+ for(const j of [{ok:true,vessels:[],diagnostic:{upstream_rows:0,parsed_coordinates:0}},{ok:true,vessels:[],diagnostic:{upstream_rows:30,parsed_coordinates:0}},{ok:false,vessels:[]},{ok:true}])assert.throws(()=>api.validateAisSnapshot(j));
+ assert.deepEqual(api.validateAisSnapshot({ok:true,vessels:[],diagnostic:{upstream_rows:20,parsed_coordinates:20}}),[]);
+ assert.equal(api.aisOverview(101000).state,'available');
+ assert.match(api.aisOverview(101000).message,/ingen fartøy/);
+ api.set([{mmsi:'1'}],'empty source');
+ assert.equal(api.aisOverview(160000).state,'limited');
+ assert.equal(api.aisOverview(700001).state,'unavailable');
+ api.set([],'empty source');assert.equal(api.aisOverview(101000).state,'unavailable');
+});
+test('AIS failure retains last good snapshot, does not observe departures, and clears only after ten minutes',async()=>{
+ const a=src.indexOf('function validateAisSnapshot('),b=src.indexOf('function aisOverview(',a);
+ const c=src.indexOf('async function loadVessels('),d=src.indexOf('async function loadOffshore(',c);
+ const calls=[],good=[{mmsi:'1'}];let now=100000,body={ok:true,vessels:good,diagnostic:{upstream_rows:100,parsed_coordinates:100}};
+ const noop=()=>{},hit=k=>()=>calls.push(k);
+ const api=new Function('fetch','Date','console','AbortController','setTimeout','clearTimeout','calls','hit','noop',src.slice(a,b)+
+ 'let vessels=[],lastSuccessfulAisAt=0,lastAisRefreshError="",harbourMovementEvent={key:"1"},manualVesselSelectionUntil=0,selectedVesselTypeKey="",selected=null,planes=[];const vesselLayer={clearLayers:hit("clear")},vesselGuideLayer={clearLayers:noop},vesselMarkers=new Map(),updateVesselMotionHistory=hit("history"),updateSharedHarbourStays=noop,updateSharedVesselTrails=noop,observeHarbourDepartures=hit("observe"),renderVessels=hit("render"),autoSelectHarborVessel=noop,updateTypeCard=noop,fitMap=hit("fit"),settings=noop,queueImmersiveTargetVisibility=noop,syncAisOverview=noop,settleVesselMotion=hit("settle"),syncVesselSelectionMarkers=noop,$=noop;'+src.slice(c,d)+';return {loadVessels,state:()=>({vessels,lastSuccessfulAisAt,lastAisRefreshError,harbourMovementEvent})};')(
+ async()=>({ok:true,json:async()=>body}),{now:()=>now},{warn:noop},AbortController,()=>1,noop,calls,hit,noop);
+ await api.loadVessels();assert.deepEqual(api.state().vessels,good);
+ now+=30000;body={ok:true,vessels:[],diagnostic:{upstream_rows:0,parsed_coordinates:0}};calls.length=0;
+ await api.loadVessels();assert.deepEqual(api.state().vessels,good);assert.equal(api.state().lastSuccessfulAisAt,100000);assert.equal(api.state().harbourMovementEvent,null);assert.deepEqual(calls,['settle','fit']);
+ now=700001;await api.loadVessels();assert.deepEqual(api.state().vessels,[]);assert.ok(calls.includes('clear'));
+ now+=30000;body={ok:true,vessels:[],diagnostic:{upstream_rows:100,parsed_coordinates:100}};await api.loadVessels();
+ assert.equal(api.state().lastAisRefreshError,'');assert.equal(api.state().lastSuccessfulAisAt,now);
+});
+test('Worker never caches or observes empty nationwide AIS or entirely invalid coordinates',async()=>{
+ const worker=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const a=worker.indexOf('if (url.pathname === "/vessels")'),b=worker.indexOf('if (url.pathname === "/route")',a);
+ assert.ok(a>=0&&b>a);
+ const run=new Function('url','caches','fetch','env','ctx','normalizeVesselFeature','distanceNm','KSU','corsHeaders','console','return (async()=>{'+worker.slice(a,b)+'})()');
+ for(const [data,expected] of [[{type:'FeatureCollection',features:[]},502],[{unexpected:[]},502],[{features:[{}]},502],[{features:[{lat:60,lon:5}]},200]]){
+  const calls=[],jobs=[];
+  const response=await run({pathname:'/vessels'},{default:{match:async()=>null,put:async()=>calls.push('cache')}},async()=>({ok:true,json:async()=>data}),{}, {waitUntil:p=>jobs.push(p)},x=>Number.isFinite(x.lat)?x:null,()=>200,{lat:63.1,lon:7.8},()=>({}),{warn(){}});
+  await Promise.all(jobs);
+  assert.equal(response.status,expected);
+  const json=await response.json();assert.equal(json.ok,expected===200);
+  assert.deepEqual(calls,expected===200?['cache']:[]);
+  if(expected===200){assert.equal(json.count,0);assert.equal(json.diagnostic.upstream_rows,1);}
+  else assert.equal(response.headers.get('Cache-Control'),'no-store');
+ }
+});
