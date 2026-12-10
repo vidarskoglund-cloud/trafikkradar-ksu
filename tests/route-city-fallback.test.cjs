@@ -73,3 +73,18 @@ test('KSU and ENKB always use Kvernberget, including wrong provider coordinates 
  assert.match(app,/let home=L\.marker\(\[mapAreas\.airport\.lat,mapAreas\.airport\.lon\]/);
  assert.match(app,/home\.setLatLng\(\[mapAreas\.airport\.lat,mapAreas\.airport\.lon\]\)/);
 });
+
+ test('neutral Sentrum marker uses city coordinates and only appears at zoom 10–15',()=>{
+ const a=app.indexOf('const cityReferenceMarker='),b=app.indexOf('function updateHomeAirportMarker',a);
+ assert.ok(a>=0&&b>a);
+ let zoom=9,visible=false,point,options;
+ const map={getZoom:()=>zoom,hasLayer:()=>visible,removeLayer:()=>{visible=false;}};
+ const L={divIcon:x=>x,marker:(p,o)=>{point=p;options=o;return {addTo(){visible=true;}};}};
+ const update=new Function('L','map','mapAreas',app.slice(a,b)+';return updateCityReferenceMarker;')(L,map,{city:{lat:63.1103,lon:7.7279},airport:{lat:63.1118,lon:7.8245}});
+ assert.deepEqual(point,[63.1103,7.7279]);
+ assert.equal(options.interactive,false);
+ assert.match(options.icon.html,/>Sentrum</);
+ for(const [z,wanted] of [[9,false],[10,true],[13,true],[15,true],[16,false],[12,true],[8,false]]){zoom=z;update();assert.equal(visible,wanted);}
+ assert.match(app,/function updateHomeAirportMarker\(\)\{\s*updateCityReferenceMarker\(\)/);
+ assert.match(html,/\.city-reference-marker\{/);
+});
