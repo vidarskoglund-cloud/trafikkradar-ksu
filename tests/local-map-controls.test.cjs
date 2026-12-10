@@ -400,12 +400,14 @@ test('AIS failure retains last good snapshot, does not observe departures, and c
  const calls=[],good=[{mmsi:'1'}];let now=100000,body={ok:true,vessels:good,diagnostic:{upstream_rows:100,parsed_coordinates:100}};
  const noop=()=>{},hit=k=>()=>calls.push(k);
  const api=new Function('fetch','Date','console','AbortController','setTimeout','clearTimeout','calls','hit','noop',src.slice(a,b)+
- 'let vessels=[],lastSuccessfulAisAt=0,lastAisRefreshError="",harbourMovementEvent={key:"1"},manualVesselSelectionUntil=0,selectedVesselTypeKey="",selected=null,planes=[];const vesselLayer={clearLayers:hit("clear")},vesselGuideLayer={clearLayers:noop},vesselMarkers=new Map(),updateVesselMotionHistory=hit("history"),updateSharedHarbourStays=noop,updateSharedVesselTrails=noop,observeHarbourDepartures=hit("observe"),renderVessels=hit("render"),autoSelectHarborVessel=noop,updateTypeCard=noop,fitMap=hit("fit"),settings=noop,queueImmersiveTargetVisibility=noop,syncAisOverview=noop,settleVesselMotion=hit("settle"),syncVesselSelectionMarkers=noop,$=noop;'+src.slice(c,d)+';return {loadVessels,state:()=>({vessels,lastSuccessfulAisAt,lastAisRefreshError,harbourMovementEvent})};')(
+ 'let vessels=[],lastSuccessfulAisAt=0,lastAisRefreshError="",harbourMovementEvent={key:"1"},manualVesselSelectionUntil=0,selectedVesselTypeKey="",selected=null,planes=[];const vesselLayer={clearLayers:hit("clear")},vesselGuideLayer={clearLayers:noop},vesselMarkers=new Map(),updateVesselMotionHistory=hit("history"),updateSharedHarbourStays=hit("stays"),updateSharedVesselTrails=hit("trails"),observeHarbourDepartures=hit("observe"),renderVessels=hit("render"),autoSelectHarborVessel=noop,updateTypeCard=noop,fitMap=hit("fit"),settings=noop,queueImmersiveTargetVisibility=noop,syncAisOverview=noop,settleVesselMotion=hit("settle"),syncVesselSelectionMarkers=noop,$=noop;'+src.slice(c,d)+';return {loadVessels,state:()=>({vessels,lastSuccessfulAisAt,lastAisRefreshError,harbourMovementEvent})};')(
  async()=>({ok:true,json:async()=>body}),{now:()=>now},{warn:noop},AbortController,()=>1,noop,calls,hit,noop);
- await api.loadVessels();assert.deepEqual(api.state().vessels,good);
- now+=30000;body={ok:true,vessels:[],diagnostic:{upstream_rows:0,parsed_coordinates:0}};calls.length=0;
- await api.loadVessels();assert.deepEqual(api.state().vessels,good);assert.equal(api.state().lastSuccessfulAisAt,100000);assert.equal(api.state().harbourMovementEvent,null);assert.deepEqual(calls,['settle','fit']);
- now=700001;await api.loadVessels();assert.deepEqual(api.state().vessels,[]);assert.ok(calls.includes('clear'));
+ const first=api.loadVessels();await api.loadVessels();await first;assert.deepEqual(api.state().vessels,good);
+ assert.equal(calls.filter(x=>x==='stays').length,1);assert.equal(calls.filter(x=>x==='history').length,1);
+ now+=15000;calls.length=0;await api.loadVessels();assert.ok(calls.includes('history'));assert.ok(!calls.includes('stays'));assert.ok(!calls.includes('trails'));
+ now+=15000;body={ok:true,vessels:[],diagnostic:{upstream_rows:0,parsed_coordinates:0}};calls.length=0;
+ await api.loadVessels();assert.deepEqual(api.state().vessels,good);assert.equal(api.state().lastSuccessfulAisAt,115000);assert.equal(api.state().harbourMovementEvent,null);assert.deepEqual(calls,['settle','fit']);
+ now=715001;await api.loadVessels();assert.deepEqual(api.state().vessels,[]);assert.ok(calls.includes('clear'));
  now+=30000;body={ok:true,vessels:[],diagnostic:{upstream_rows:100,parsed_coordinates:100}};await api.loadVessels();
  assert.equal(api.state().lastAisRefreshError,'');assert.equal(api.state().lastSuccessfulAisAt,now);
 });
