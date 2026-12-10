@@ -16,6 +16,7 @@ on:
       - 'weather.js'
       - 'worker/src/index.js'
       - 'map/power-*.mjs'
+      - 'map/lightning-screen.js'
       - 'tests/**'
       - '.github/workflows/map-focus-tests.yml'
   workflow_dispatch:
@@ -100,6 +101,9 @@ jobs:
       - name: Mellom power map icons and integration tests
         if: ${{ !cancelled() }}
         run: node --test tests/power-map.test.mjs tests/power-main-pilot.test.mjs tests/power-integration.test.mjs
+      - name: Lightning screen episode and focus tests
+        if: ${{ !cancelled() }}
+        run: node --test tests/lightning-screen.test.cjs
       - name: Existing motion regression tests (known baseline failures)
         if: ${{ !cancelled() }}
         continue-on-error: true
