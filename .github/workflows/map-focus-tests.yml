@@ -104,6 +104,9 @@ jobs:
       - name: Lightning screen episode and focus tests
         if: ${{ !cancelled() }}
         run: node --test tests/lightning-screen.test.cjs
+      - name: Police timeline and source state tests
+        if: ${{ !cancelled() }}
+        run: node --test tests/police-empty-state.test.cjs
       - name: Existing motion regression tests (known baseline failures)
         if: ${{ !cancelled() }}
         continue-on-error: true

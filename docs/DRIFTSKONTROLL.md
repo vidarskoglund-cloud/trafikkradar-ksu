@@ -345,3 +345,8 @@ PR #176 (5e1d88e7) er publisert med grønne Worker-, Pages- og regresjonskontrol
 ### 10.12.2026 – Mellom i Lokale hendelser
 
 PR #177 (216bc890) publisert med grønne kontroller. Visuell kontroll gjenstår. Kandidaten gjenbruker den eksisterende planlagte strømstansmodellen fra samme 300 s polling, og viser et kompakt, utvidbart sammendrag i Lokale hendelser uavhengig av kartlagets synlighet. Teller planlagte polygoner, grupperer meldinger etter eksisterende modell, viser norsk tid, planlagt tidsrom og kilde. Tom liste over uplanlagte brudd merkes «0 uplanlagte brudd meldt», ikke bekreftet normal strømforsyning; ukjent aktiv status vises uttrykkelig. Kildeutfall fjerner listen og viser utilgjengelig. Ingen ekstra oppslag, Worker-endring, nye varsler eller fokusendringer. CI, publisering, faktisk kilde og visuell kontroll gjenstår. Erstatter gjenværende funksjon i eldre #148 ved verifisert publisering.
+
+
+### 10.12.2026 – Politiloggen: første melding og siste oppdatering
+
+Kandidat viderefører gjenværende oppgave fra #140 på gjeldende main. Worker legger til `first_at` fra tidligste gyldige publiserings-/opprettelsestid i meldinger, med trådens opprettelsestid som reserve; siste oppdatering brukes aldri alene som første melding. Feltet er null hvis ukjent. Cache-nøkkel politiloggen v11. Kartpopup viser første melding, siste oppdatering, pågående/avsluttet status i Oslo-tid; dato ved eldre eller dagsskiftende hendelser. Eksisterende offentlig kortversjon, stedfestingsforbehold, kilde, kartikon og varsler beholdes. Ingen endret polling eller nye kilder. CI og live-verifisering gjenstår; syntetiske testdata er ikke bekreftelse på reelle hendelser.

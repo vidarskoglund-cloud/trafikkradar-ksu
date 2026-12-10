@@ -19,7 +19,8 @@ Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkrada
 - 10.12: bruker bekreftet at Cloudflare «Builds for Preview branches» er slått av. Bygglogg for PR #172 viste Wrangler 4.172.1 og feil i `wrangler preview` knyttet til previews-konfigurasjon; produksjonskommandoen `cd worker && npx wrangler deploy` ble ikke endret. Gamle check-resultater kan fortsatt vises. Ny kontroll kreves før publisering.
 - Lyn: PR #175 (489e6bff) er publisert; Pages, Cloudflare og kartregresjoner bestod. Skjermvarsel og 30 s automatisk fokus på tvers av profiler er implementert. Reell lynhendelse på PC/mobil gjenstår å verifisere.
 - Sentrum: PR #177 (216bc890) er publisert; Pages, Cloudflare og kartregresjoner bestod. KSU/ENKB-koordinatene var allerede korrigert. Visuell markørkontroll gjenstår.
-- Aktiv kandidat: Mellom-oversikt i Lokale hendelser, basert på eksisterende kartmodell uten flere oppslag. Skiller planlagt tidsrom fra uplanlagt brudd og viser offisiell lenke. Faktisk kildedrift og CI/visuell kontroll gjenstår. Eldre #148 skal ikke slås sammen ukritisk.
+- Mellom: PR #178 (78e687d5) slått sammen; kartregresjoner og Pages deploy-jobb bestod, endelig Pages-arbeidsflytstatus sist pågående. Praktisk kilde- og visuell kontroll gjenstår.
+- Aktiv kandidat: Politiloggen viser første melding, siste oppdatering og status separat i kartpopup. Eksisterende stedfesting, kategori, ikon og varslingsregler beholdes. CI, Worker/Pages og live-kontroll gjenstår. Eldre #140 skal ikke slås sammen ukritisk.
 - Eldre opplysninger beholdes som historikk der de er erstattet av dette checkpointet.
 
 ## Viktige lenker
