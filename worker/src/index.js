@@ -43,6 +43,16 @@ function publicPolicePlace(area){
  if(/^(?:stadion(?:et)?|idrettshall(?:en)?|idrettsanlegg(?:et)?|arena(?:en)?|hallen|park(?:en)?|torg(?:et)?|plassen|kulturhus(?:et)?|bibliotek(?:et)?|kjøpesenter(?:et)?|bussterminal(?:en)?)$/iu.test(name))return null;
  return name;
 }
+// First publication is separate from last thread update; never use an edit as first message.
+function firstPoliceMessageAt(row,messages,updatedAt){
+ const valid=value=>{
+  const time=Date.parse(typeof value==='string'?value:'');
+  return Number.isFinite(time)&&time<=updatedAt?time:null;
+ };
+ const times=(Array.isArray(messages)?messages:[]).map(m=>valid(m?.publishedOn)??valid(m?.createdOn)).filter(t=>t!==null);
+ const first=times.length?Math.min(...times):valid(row?.createdOn);
+ return first===null?null:new Date(first).toISOString();
+}
 function publicPoliceContext(messages,kind){
  if(!Array.isArray(messages))return {};
  const report=/^(?:melding om|meldt om|det er meldt om|politiet har mottatt melding om)\s+/i;
@@ -1019,7 +1029,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=10");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=11");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -1101,7 +1111,7 @@ export default {
             const street=mapEligible&&(kind!=='orden'||roadHazard)&&classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
             const safeArea=mapEligible&&/^[\p{L}][\p{L} /,-]{0,74}$/u.test(area)?area:'Kristiansund';
             records.set(id, { id, category:kind, label:classification==='Redningsmelding'&&category.trim()==='sjø'?'Sjømelding':classification,
-              area:safeArea, street, landmark, public_place:mapEligible&&classification!=='Trafikkontroll'?publicPlace:null, map_eligible:mapEligible&&classification!=='Trafikkontroll', updated_at:new Date(timestamp).toISOString(), active,
+              area:safeArea, street, landmark, public_place:mapEligible&&classification!=='Trafikkontroll'?publicPlace:null, map_eligible:mapEligible&&classification!=='Trafikkontroll', first_at:firstPoliceMessageAt(row,messages,timestamp), updated_at:new Date(timestamp).toISOString(), active,
               ...(classification!=='Trafikkontroll'?publicPoliceContext(messages,kind):{}) });
           }
           if (!body.hasMoreResults || !body.messageThreads.length) break;
