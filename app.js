@@ -4096,6 +4096,13 @@ function vesselTypeCard(v){
  '</section>';
 }
 
+// Refresh the selected vessel's age locally, without additional data requests.
+function refreshSelectedVesselAge(){
+ const v=selectedVesselTypeKey&&vessels.find(v=>vesselKey(v)===selectedVesselTypeKey);
+ if(!v)return;
+ const node=$('type-info')?.querySelector('[data-stationary-ais], [data-moving-ais]');
+ if(node){const status=vesselPositionStatus(v.msgtime);node.dataset.aisFreshness=status.state;if(node.textContent!==status.text)node.textContent=status.text;}
+}
 // Keep an explicit warning when the received position itself is old or undated.
 function vesselPositionStatus(value,now=Date.now()){
  const raw=String(value??'').trim().replace(' ','T');
@@ -4106,14 +4113,6 @@ function vesselPositionStatus(value,now=Date.now()){
  if(age>120000)return {state:'old',text:'AIS-posisjon · '+Math.ceil(age/60000)+' min gammel'};
  return {state:'fresh',text:'AIS-posisjon · '+Math.max(0,Math.floor(age/1000))+' sek gammel'};
 }
-// Refresh the selected vessel's age locally, without additional data requests.
-function refreshSelectedVesselAge(){
- const v=selectedVesselTypeKey&&vessels.find(v=>vesselKey(v)===selectedVesselTypeKey);
- if(!v)return;
- const node=$('type-info')?.querySelector('[data-stationary-ais], [data-moving-ais]');
- if(node){const status=vesselPositionStatus(v.msgtime);node.dataset.aisFreshness=status.state;if(node.textContent!==status.text)node.textContent=status.text;}
-}
-setInterval(refreshSelectedVesselAge,1000);
 let lastTypeCardIdentity='',lastTypeCardSignature='';
 function updateTypeCard(p){
  const el=$('type-info');
@@ -5811,7 +5810,7 @@ async function adaptiveRefresh(){
   }finally{refreshTimer=setTimeout(adaptiveRefresh,nextRefreshMs());}
 }
 setInterval(renderAvinor,30000);
-loadAvinor();loadOffshore();loadVessels();adaptiveRefresh();setInterval(loadAvinor,600000);setInterval(loadVessels,15000);requestAnimationFrame(animateAircraftMotion);
+loadAvinor();loadOffshore();loadVessels();adaptiveRefresh();setInterval(loadAvinor,600000);setInterval(loadVessels,15000);setInterval(refreshSelectedVesselAge,1000);requestAnimationFrame(animateAircraftMotion);
 
 // Potential pilot transfers are hypotheses inferred from several fresh AIS fixes,
 // never confirmation of an assignment or boarding. No external API calls.
