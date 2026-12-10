@@ -350,3 +350,18 @@ PR #177 (216bc890) publisert med grønne kontroller. Visuell kontroll gjenstår.
 ### 10.12.2026 – Politiloggen: første melding og siste oppdatering
 
 Kandidat viderefører gjenværende oppgave fra #140 på gjeldende main. Worker legger til `first_at` fra tidligste gyldige publiserings-/opprettelsestid i meldinger, med trådens opprettelsestid som reserve; siste oppdatering brukes aldri alene som første melding. Feltet er null hvis ukjent. Cache-nøkkel politiloggen v11. Kartpopup viser første melding, siste oppdatering, pågående/avsluttet status i Oslo-tid; dato ved eldre eller dagsskiftende hendelser. Eksisterende offentlig kortversjon, stedfestingsforbehold, kilde, kartikon og varsler beholdes. Ingen endret polling eller nye kilder. CI og live-verifisering gjenstår; syntetiske testdata er ikke bekreftelse på reelle hendelser.
+
+
+### 10.12.2026 – Samlet publiseringskontroll og stabiliseringsfase
+
+PR #175 (489e6bff), #176 (5e1d88e7), #177 (216bc890), #178 (78e687d5) og #179 (3515083f) er publisert. PR-testene bestod. For #179: kartregresjon 48548762584, Pages 48548762577, Worker 48548762570, Mattilsynet 48548762509 alle completed success; Cloudflare Workers Builds også success. Main c8ef70f6 har grønne Pages-/Workers-kontroller. Direkte nettlesertilgang manglet og HTTP-åpning av offentlig nettside og Worker /health var utilgjengelig fra chat; dette er en verktøybegrensning, ikke påvist produksjonsfeil. Ingen nye funksjonelle endringer planlagt i stabiliseringsfasen.
+
+Praktisk kontroll gjenstår:
+- AIS: observer minst flere reelle posisjonsendringer på Sundbåten; sammenlign med tidligere visuell observasjon på ca. 44 s. Noter alder og tid mellom nye posisjoner; 15 s polling garanterer ikke kildefrekvens. Kontroller Cloudflare CPU, forespørsler og feilrate før permanent godkjenning.
+- Sentrum: synlig ved zoom 10–15, skjult utenfor; KSU-rutepunkt forblir Kvernberget.
+- Mellom: se faktisk kildehelse, utvidbar oversikt og klart skille mellom planlagt tidsrom, ukjent uplanlagt status og kildeutfall; avklar fortsatt vilkår for viderebruk. Ingen økning i polling.
+- Politiloggen: sammenlign faktiske første/siste tidspunkter med originalmeldingen; behold forbehold ved manglende tidspunkt.
+- Lyn: neste reelle hendelse; kontroller skjermvarsel og fokus i automatisk profil samt respekt for manuell modus.
+- Eldre PR #140, #143, #148 holdes åpne frem til praktisk kontroll, skal ikke merges ukritisk. #1 og #25 vurderes separat.
+
+Dette checkpointet erstatter eldre kandidat-/publiseringsstatus, men ikke historiske testfunn eller uavklarte kildevilkår.
