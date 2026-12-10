@@ -175,9 +175,9 @@ function focusLightningScreen(now,list){
   }
   return false;
  }
+ // Keep higher-priority live emergency aircraft and active police focus.
+ if(mode==='auto'&&(smartMapCandidate(list).some(x=>x.rank>=20)||focusPoliceNotice())){screen.release();return false;}
  if(!screen.wasFocused()){
-  // Keep higher-priority live emergency aircraft and active police focus.
-  if(mode==='auto'&&(smartMapCandidate(list).some(x=>x.rank>=20)||focusPoliceNotice()))return false;
   const episode=screen.current(now);
   const bounds=L.latLngBounds([kristiansundPoint(),...episode.rows.map(r=>[r.lat,r.lon])]);
   if(autoMapTransition){map.stop();autoMapTransition=false;}
@@ -2745,6 +2745,7 @@ function fitMap(list,s){
 function localMapControlAction(action){
  const custom=typeof action==='string'&&action.startsWith('profile:')&&Object.hasOwn(MAP_FOCUS_PROFILES,action.slice(8));
  if(cameraPopupOpen||manualGestureActive||(!custom&&!['center','resume','manual'].includes(action)))return false;
+ globalThis.KsuLightningScreen?.suppressFocus();
  if(autoMapTransition){map.stop();autoMapTransition=false;}
  map.closePopup();
  if(action==='center'){
@@ -2780,6 +2781,7 @@ function localMapControlAction(action){
  return true;
 }
 function holdManualMapControl(keepCenter=false){
+ globalThis.KsuLightningScreen?.suppressFocus();
  if((explicitMapMode==='center'||explicitMapMode.startsWith('profile:'))&&keepCenter!==true)explicitMapMode='manual';
  manualBannerTarget=null;
  const until=Date.now()+SMART_MAP_MANUAL_MS;
