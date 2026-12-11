@@ -3,6 +3,8 @@
 // Verified identities for the owner's photographs. This is presentation metadata:
 // positions, dimensions, coverage and movement continue to come from live AIS.
 const vessels=[
+ {mmsi:'257812000',imo:'9367011',name:'BB Orca',aliases:['BB ORCA'],
+  category:'servicefartoy',label:'Avlusningsfartøy (havbruk)',photo:null},
  {mmsi:'257037570',name:'Aqua King',aliases:['AQUA KING'],
   category:'servicefartoy',label:'Servicefartøy (havbruk)',photo:'images/vessels/aqua-king.jpg'},
  {mmsi:'259014530',imo:'9923683',name:'Multi Electric',aliases:['MULTI ELECTRIC'],
