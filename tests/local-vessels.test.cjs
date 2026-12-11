@@ -107,13 +107,16 @@ test('unregistered vessels and existing priority vessels retain their presentati
 });
 
 
-test('BB Orca has an exact verified identity and aquaculture role while its owner photo is pending',()=>{
+test('BB Orca has an exact verified identity and aquaculture role and selects its local photo',()=>{
  const sample={mmsi:'257812000',imo:'9367011',name:'BB ORCA',heading:72,lat:63.1,lon:7.7,speed:0};
  const found=registry.identify(sample);
  assert.equal(found?.name,'BB Orca');
  assert.equal(found.category,'servicefartoy');
  assert.equal(found.label,'Avlusningsfartøy (havbruk)');
- assert.equal(found.photo,null);
+ assert.equal(found.photo,'images/vessels/bb-orca.jpg');
+ assert.equal(registry.identify({imo:9367011})?.photo,found.photo);
+ const photo=fs.readFileSync(path.join(__dirname,'..',found.photo));
+ assert.deepEqual(Array.from(photo.subarray(0,3)),[0xff,0xd8,0xff]);
  assert.equal(registry.identify({name:'BB ORCA'}),null);
  assert.equal(registry.identify({...sample,mmsi:'999999999'}),null);
  assert.equal(registry.identify({...sample,imo:'9999999'}),null);

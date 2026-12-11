@@ -50,4 +50,11 @@ Bruker levert eget foto (IMG_1753.jpeg), navn lesbart på skroget. Identitet kil
 
 Kilder: [Buksér og Berging – flåte](https://www.bube.no/our-vessels/), [rederiets havbrukstjenester](https://www.bube.no/services/fish-farming-support/), [Fiskerstrand Verft – ombygging](https://www.fiskerstrand.no/ombygging-av-bb-orca-til-servicebat-for-bukser-og-berging/), [iJetty – identitet](https://ijetty.com/Vessel/bb-orca/), [Maritimt Magasin – ombygging og tidligere navn](https://www.maritimt.com/bb-orca-03-2022).
 
-Registeroppføring med kategori servicefartoy og detaljtekst Avlusningsfartøy (havbruk). Foto er foreløpig ikke overført til GitHub; ingen manglende bildelenke settes. Filen er klargjort som bb-orca.jpg, beskåret for å utelate biler i forgrunnen og uten EXIF. Når den er lastet opp til images/vessels/bb-orca.jpg, kobles den inn i registeret og fototestene. Inntil da brukes eksisterende bildeoppslag og reservevisning. Ingen endring i AIS, fokus eller Worker. CI og publisering gjenstår.
+Registeret kobler `images/vessels/bb-orca.jpg` til eksakt MMSI/IMO. Fotograf: **Vidar Skoglund**. Utsnittet er 1100 × 718 piksler, 98 772 byte, uten EXIF. Endringen gjelder bildevisningen, ikke AIS, fokus eller Worker.
+
+### Slik overføres et JPEG-bilde uten manuell opplasting
+
+1. Hent det klargjorte utsnittet fra ChatGPT-biblioteket til arbeidsområdet. Kontroller filtype, dimensjoner og EXIF, og kjør `git hash-object bb-orca.jpg`.
+2. Send filbytene som Base64 til GitHubs Git Blob API med `encoding: base64`. Sjekk at blob-ID-en som GitHub returnerer, er lik den lokale Git-hashen. For BB Orca: `dc851e6339a78597b1dacb5ec5e4409fe8c64b41`.
+3. Legg bloben i `images/vessels/` med filmodus `100644`, koble registeret til filen og oppdater identitetstesten. Commit på den eksisterende utviklingsgrenen, og les bildet tilbake fra commit-en for å verifisere blob-ID-en.
+4. Sjekk PR-testene. Etter en eventuell sammenslåing, sjekk også bildelenken på Pages og at fotografen er kreditert i fartøykortet.
