@@ -42,3 +42,12 @@ Typen justeres bare i presentasjonen. Original AIS-kategori, posisjoner, dimensj
 - De nye testene inngår i pull request-kontrollen `Map focus regression tests`. Publisert versjon og Pages-resultat kontrolleres ved sammenslåing; lokal test alene er ikke live-verifikasjon.
 
 Tilbakeføring: reverser denne avgrensede endringen samlet, inkludert skriptreferansen i `index.html`. Datakildene og Worker krever ingen tilbakeføring. For nye fotografier: identifiser fartøyet, kontroller kilder og eventuelle navnebrødre, legg til originalt fotografi og én registeroppføring, og utvid de målrettede identitetstestene.
+
+
+## BB Orca – 11.12.2026
+
+Bruker levert eget foto (IMG_1753.jpeg), navn lesbart på skroget. Identitet kildekontrollert: BB Orca, MMSI 257812000, IMO 9367011, kallesignal LGWC, norsk flagg. Buksér og Berging AS, bygget 2007 ved Aker Aukra, tidligere Olympic Elena. Ombygging ved Fiskerstrand Verft startet 2021 og overlevering omtalt i februar 2022. Avlusningsfartøy i havbruksnæringen. Lengde over alt 74,30 m og bredde 16,40 m oppgitt i rederiets flåteliste og verftets ombyggingsbeskrivelse. AIS-identitet støttes av iJetty; ingen antakelse om aktuell AIS-posisjon.
+
+Kilder: [Buksér og Berging – flåte](https://www.bube.no/our-vessels/), [rederiets havbrukstjenester](https://www.bube.no/services/fish-farming-support/), [Fiskerstrand Verft – ombygging](https://www.fiskerstrand.no/ombygging-av-bb-orca-til-servicebat-for-bukser-og-berging/), [iJetty – identitet](https://ijetty.com/Vessel/bb-orca/), [Maritimt Magasin – ombygging og tidligere navn](https://www.maritimt.com/bb-orca-03-2022).
+
+Registeroppføring med kategori servicefartoy og detaljtekst Avlusningsfartøy (havbruk). Foto er foreløpig ikke overført til GitHub; ingen manglende bildelenke settes. Filen er klargjort som bb-orca.jpg, beskåret for å utelate biler i forgrunnen og uten EXIF. Når den er lastet opp til images/vessels/bb-orca.jpg, kobles den inn i registeret og fototestene. Inntil da brukes eksisterende bildeoppslag og reservevisning. Ingen endring i AIS, fokus eller Worker. CI og publisering gjenstår.
