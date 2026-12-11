@@ -107,6 +107,9 @@ jobs:
       - name: Police timeline and source state tests
         if: ${{ !cancelled() }}
         run: node --test tests/police-empty-state.test.cjs
+      - name: Public defence notices and display-only category tests
+        if: ${{ !cancelled() }}
+        run: node --test tests/public-defence-notices.test.cjs
       - name: Existing motion regression tests (known baseline failures)
         if: ${{ !cancelled() }}
         continue-on-error: true

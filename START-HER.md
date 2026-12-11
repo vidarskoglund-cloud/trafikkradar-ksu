@@ -23,6 +23,7 @@ Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkrada
 - Politiloggen: PR #179 (3515083f) publisert; Pages, Worker og begge PR-testene bestod. Første melding, siste oppdatering og status vises separat i kartpopup. Faktiske tidsstempler og visuell kontroll gjenstår.
 - Brukerkontroll 10.12.2026 kl. 14.39 norsk tid: «alt ser normalt ut». Første generell visuell kontroll godkjent; ikke en særskilt verifikasjon av alle funksjoner, kildeverdier eller målinger. Behold versjonen uendret i normal drift.
 - Neste steg: observer Sundbåten (15 s pilot), Sentrum-markør, Mellom, politipopups og neste lynhendelse; kontroller Cloudflare CPU, forespørsler og feilrate. Ikke endre intervaller eller innfør nye funksjoner uten funn. Eldre PR #140, #143 og #148 er funksjonelt erstattet, men holdes åpne til praktisk verifikasjon. #1 og #25 må vurderes separat.
+- Ny avgrenset kandidat 11.12: offentlig forsvarsinformasjon under Lokale hendelser. AIS-type 35 får en dempet, kildeoppgitt typefarge i ordinær visning; ingen ny identifisering, dekning, fokus, sporing, varsling basert på posisjon eller Worker-endring. Offisielle kunngjøringer vedlikeholdes manuelt med kilde og gyldighet. CI/visuell kontroll gjenstår.
 - Eldre opplysninger beholdes som historikk der de er erstattet av dette checkpointet.
 
 ## Viktige lenker

@@ -3600,7 +3600,7 @@ function vesselIcon(v){
   }
   // AIS vessel type provides a genuine category; unknown types remain generic.
   const type=Number(v?.shipType);
-  const kind=type>=40&&type<=49?'fast':
+  const kind=type===35?'military-report':type>=40&&type<=49?'fast':
     type>=60&&type<=69?'passenger':'standard';
   // All shapes point north, as AIS heading rotates the complete marker.
   const hull=kind==='fast'
@@ -3622,6 +3622,7 @@ function vesselKind(v){
   const localVessel=globalThis.KsuLocalVessels?.identify(v);
   if(localVessel)return localVessel.label;
   const t=Number(v.shipType);
+  if(t===35)return 'AIS-type: militær operasjon (oppgitt type)';
   if(t>=40&&t<=49)return 'Hurtiggående passasjerfartøy';
   if(t>=60&&t<=69)return 'Passasjerskip';
   return 'Skip';

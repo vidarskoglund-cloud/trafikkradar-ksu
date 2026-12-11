@@ -368,3 +368,8 @@ Dette checkpointet erstatter eldre kandidat-/publiseringsstatus, men ikke histor
 
 
 **Brukerobservasjon 10.12.2026 kl. 14.39 (Europe/Oslo):** Bruker rapporterte «alt ser normalt ut». Første generelle visuelle kontroll godkjent. Ingen påvist feil som krever kodeendring. Dette erstatter ikke måling av AIS-forsinkelse og Cloudflare-belastning eller hendelsesspesifikke tester av lyn, politi og Mellom. Behold gjeldende versjon i normal drift. Ingen nye funksjoner nå.
+
+
+### 11.12.2026 – Offentlig forsvarsinformasjon (kandidat)
+
+Bruker ønsket tydeligere militær kategori og godtok avgrenset presentasjon. Eksisterende flysymboler beholdes. Fartøy som allerede vises og har kildeoppgitt AIS-type 35 får en dempet, separat typefarge og kildepresisert detaljtekst; ikke en bekreftet identitet, et oppdrag eller et nytt sporingsfilter. Kystvakten gis ikke en antatt identitet uten eksplisitte data. Ingen endring i prioritering, bevegelseslogikk, dekning, kilder, polling eller push. Ny statisk oversikt under Lokale hendelser for generelle, manuelt kvalitetssikrede kunngjøringer fra Forsvarets offisielle nettside, med datointervall og kilde. Listen er tom ved etablering, og tom liste betyr ikke at ingen øvelser pågår. Ingen automatisert posisjonsbasert varsling. CI, publisering og praktisk visning gjenstår.
