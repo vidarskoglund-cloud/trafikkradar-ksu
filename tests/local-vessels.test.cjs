@@ -105,3 +105,25 @@ test('unregistered vessels and existing priority vessels retain their presentati
  const withoutRegistry=fixtures.map(v=>JSON.stringify(view.vesselIcon(v)));
  assert.deepEqual(withRegistry,withoutRegistry);
 });
+
+
+test('BB Orca has an exact verified identity and aquaculture role while its owner photo is pending',()=>{
+ const sample={mmsi:'257812000',imo:'9367011',name:'BB ORCA',heading:72,lat:63.1,lon:7.7,speed:0};
+ const found=registry.identify(sample);
+ assert.equal(found?.name,'BB Orca');
+ assert.equal(found.category,'servicefartoy');
+ assert.equal(found.label,'Avlusningsfartøy (havbruk)');
+ assert.equal(found.photo,null);
+ assert.equal(registry.identify({name:'BB ORCA'}),null);
+ assert.equal(registry.identify({...sample,mmsi:'999999999'}),null);
+ assert.equal(registry.identify({...sample,imo:'9999999'}),null);
+ assert.equal(registry.identify({...sample,name:'OTHER'}),null);
+ assert.equal(registry.identify({imo:9367011})?.mmsi,'257812000');
+ const view=presentation();
+ assert.match(view.vesselIcon(sample).className,/vessel-wrap-servicefartoy/);
+ assert.equal(view.vesselKind(sample),found.label);
+ assert.ok(view.vesselDetail(sample).includes(found.label));
+ assert.ok(view.vesselTypeCard(sample).includes(found.label));
+ const photoSource=fs.readFileSync(path.join(__dirname,'../vessel-photos.js'),'utf8');
+ assert.match(photoSource,/if\(!vessel\?\.photo\)return null/);
+});
