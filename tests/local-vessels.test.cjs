@@ -7,6 +7,8 @@ const registry=require('../local-vessels.js');
 const registrySource=fs.readFileSync(path.join(__dirname,'../local-vessels.js'),'utf8');
 const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
 const samples=[
+ {mmsi:'257086160',name:'LILFIX',file:'lilfix',category:'slepebat',label:'Arbeidsbåt / slepebåt'},
+ {mmsi:'257083000',name:'FRAMNAES',file:'framnaes',category:'lokalferge',label:'Sundbåt – Framnæs'},
  {mmsi:'257037570',name:'AQUA KING',file:'aqua-king',category:'servicefartoy',label:'Servicefartøy (havbruk)'},
  {mmsi:'259014530',imo:'9923683',name:'MULTI ELECTRIC',file:'multi-electric',category:'servicefartoy',label:'Servicefartøy (havbruk)'},
  {mmsi:'257096170',imo:'9894911',name:'FRØY JUNIOR',file:'froy-junior',category:'servicefartoy',label:'Servicefartøy (havbruk)'},
@@ -147,4 +149,10 @@ test('Kvikk requires exact MMSI and uses the local passenger vessel presentation
  assert.equal(view.vesselKind(input),found.label);
  assert.ok(view.vesselDetail(input).includes(found.label));
  assert.ok(view.vesselTypeCard(input).includes(found.label));
+});
+
+
+test('Framnæs accepts both verified name spellings but never a namesake',()=>{
+ for(const name of ['FRAMNAES','FRAMNÆS']) assert.equal(registry.identify({mmsi:'257083000',name})?.photo,'images/vessels/framnaes.jpg');
+ assert.equal(registry.identify({mmsi:'999999999',name:'FRAMNAES'}),null);
 });
