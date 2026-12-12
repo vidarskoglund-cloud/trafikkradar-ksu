@@ -7,6 +7,7 @@ const registry=require('../local-vessels.js');
 const registrySource=fs.readFileSync(path.join(__dirname,'../local-vessels.js'),'utf8');
 const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
 const samples=[
+ {mmsi:'258375000',imo:'9267596',name:'RO CHIEF',file:'ro-chief',category:'servicefartoy',label:'Brønnbåt (havbruk)'},
  {mmsi:'257086160',name:'LILFIX',file:'lilfix',category:'slepebat',label:'Arbeidsbåt / slepebåt'},
  {mmsi:'257083000',name:'FRAMNAES',file:'framnaes',category:'lokalferge',label:'Sundbåt – Framnæs'},
  {mmsi:'257037570',name:'AQUA KING',file:'aqua-king',category:'servicefartoy',label:'Servicefartøy (havbruk)'},

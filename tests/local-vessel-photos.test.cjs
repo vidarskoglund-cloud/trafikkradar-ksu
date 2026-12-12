@@ -7,6 +7,7 @@ const source=fs.readFileSync(path.join(__dirname,'../vessel-photos.js'),'utf8');
 const registry=fs.readFileSync(path.join(__dirname,'../local-vessels.js'),'utf8');
 const cacheName=source.match(/const CACHE='([^']+)'/)[1];
 const vessels=[
+ {mmsi:'258375000',imo:'9267596',name:'RO CHIEF',file:'ro-chief'},
  {mmsi:'257086160',name:'LILFIX',file:'lilfix'},
  {mmsi:'257083000',name:'FRAMNAES',file:'framnaes'},
  {mmsi:'257398700',name:'KVIKK',file:'kvikk'},
