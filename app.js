@@ -640,7 +640,7 @@ function policeTimelineMarkup(item){
 }
 function policeEventIcon(item,areaOnly=false){
  const color=areaOnly?'#64748b':!item.active?'#2563eb':['brann','redning'].includes(item.category)?'#dc2626':'#ea580c';
- const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><circle cx="18" cy="18" r="16" fill="'+color+'" stroke="white" stroke-width="2"/><path d="M18 7l9 4v7c0 5-4 9-9 12-5-3-9-7-9-12v-7z" fill="none" stroke="white" stroke-width="1.7"/><text x="18" y="22" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="white">P</text></svg>';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="'+(areaOnly?28:36)+'" height="'+(areaOnly?28:36)+'" aria-hidden="true"><circle cx="18" cy="18" r="16" fill="'+color+'" stroke="white" stroke-width="2"/><path d="M18 7l9 4v7c0 5-4 9-9 12-5-3-9-7-9-12v-7z" fill="none" stroke="white" stroke-width="1.7"/><text x="18" y="22" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="white">P</text></svg>';
  return L.divIcon({className:'local-event-pin-wrap',html:svg,iconSize:areaOnly?[28,28]:[36,36],iconAnchor:areaOnly?[14,14]:[18,18],popupAnchor:[0,-19]});
 }
 function renderPoliceAreaNotices(){

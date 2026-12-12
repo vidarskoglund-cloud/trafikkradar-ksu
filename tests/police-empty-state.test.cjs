@@ -150,7 +150,7 @@ test('named public order venues are admitted without admitting generic or privat
 });
 test('public venue lookup accepts only exact unique local public features, with reviewed stadium fallback',async()=>{
  const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
- const a=app.indexOf('const POLICE_PUBLIC_VENUES='),b=app.indexOf('let policeResolved=',a);
+ const a=app.indexOf('const POLICE_PUBLIC_VENUES='),b=app.indexOf('const POLICE_DISTRICT_POINTS=',a);
  let requested=[],rows=[],total=1;
  const resolve=new Function('fetch','cityFocusDistanceNm','LOCAL_FOCUS_NM',app.slice(a,b)+';return resolvePolicePublicPlace')(
    async url=>{requested.push(String(url));return {ok:true,json:async()=>({metadata:{totaltAntallTreff:total},navn:rows})}},
