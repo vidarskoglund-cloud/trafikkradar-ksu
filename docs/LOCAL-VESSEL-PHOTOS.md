@@ -58,3 +58,10 @@ Registeret kobler `images/vessels/bb-orca.jpg` til eksakt MMSI/IMO. Fotograf: **
 2. Send filbytene som Base64 til GitHubs Git Blob API med `encoding: base64`. Sjekk at blob-ID-en som GitHub returnerer, er lik den lokale Git-hashen. For BB Orca: `dc851e6339a78597b1dacb5ec5e4409fe8c64b41`.
 3. Legg bloben i `images/vessels/` med filmodus `100644`, koble registeret til filen og oppdater identitetstesten. Commit på den eksisterende utviklingsgrenen, og les bildet tilbake fra commit-en for å verifisere blob-ID-en.
 4. Sjekk PR-testene. Etter en eventuell sammenslåing, sjekk også bildelenken på Pages og at fotografen er kreditert i fartøykortet.
+
+
+## MS Kvikk – 12.12.2026
+
+Brukerfoto IMG_1785.jpeg viser navnet KVIKK. Kristiansund kommunale Sundbåtvesen: bygget som ambulansebåt i 1987 ved Brødrene Aa, ombygget og forlenget 2008–2009 til passasjerbåt. Lengde 20 m, 48 passasjerer, 50 bruttotonn, 20 knop, 1000 HK. Brukes på Gripruta, charter og arrangementer. AIS: MMSI 257398700, kallesignal JXSV, bredde 5 m, ingen verifisert IMO. Kategori lokalferge, detaljtekst Lokalt passasjerfartøy (Gripruta); ingen automatisk antakelse om aktiv rute eller posisjon. Kilder: [Sundbåtvesenet](https://www.sundbaten.no/historie/dagens-sundbater), [Shiptrail AIS-identitet](https://shiptrail.io/vessel/257398700-kvikk), [Wingo Marine AIS-identitet](https://wingo-marine.com/ship/kvikk-257398700).
+
+Foto klargjort som kvikk.jpg, 1400 × 1050 piksler, 280 973 byte, uten EXIF. Lokal Git-blob SHA-1: 1e32da08923fb24ce52f5700ab23d8f8a9114148. Fotograf Vidar Skoglund. Overføring og kobling til registeret gjenstår; bruk dokumentert Git Blob-prosedyre, ikke opprett en alternativ bildevisning. Ingen endring i AIS-kilder, dekning, fokus eller Worker.
