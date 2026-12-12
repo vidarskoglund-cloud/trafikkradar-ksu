@@ -35,7 +35,7 @@ function isAngvik(v){
 
 function exactLocalPhoto(v){
  const vessel=globalThis.KsuLocalVessels?.identify(v);
- if(!vessel)return null;
+ if(!vessel?.photo)return null;
  return {src:vessel.photo,source:vessel.photo,vesselName:vessel.name,
   credit:'Vidar Skoglund',confirmedId:true,local:true};
 }
