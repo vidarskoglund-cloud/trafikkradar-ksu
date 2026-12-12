@@ -56,7 +56,7 @@ test('public police context extracts generic report and latest dated status with
  assert.deepEqual(context([{createdOn:'2026-12-03T15:30:00Z',text:'Mulig elektrisk feil undersøkes som årsak til brannen.'}],'brann'),{latest_context:'Mulig elektrisk feil undersøkes som årsak',latest_context_at:'2026-12-03T15:30:00.000Z'});
  assert.deepEqual(context([{text:'En redningsmelding uten nærmere klassifisering.'}],'redning'),{});
  assert.match(worker,/classification!=='Trafikkontroll'\?publicPoliceContext\(messages,kind\):\{\}/);
- assert.match(worker,/workers\.dev\/police\?v=12/);
+ assert.match(worker,/workers\.dev\/police\?v=13/);
 });
 test('police popup shows optional public context and retains original source link and location caveat',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
@@ -207,3 +207,46 @@ test('map timeline displays first, last and status with date across days',()=>{
  const context=new Function(worker.slice(a,b)+';return publicPoliceContext')();
  assert.deepEqual(context([{createdOn:'2026-12-13T00:15:00Z',text:'Politipatrulje kom over en slåsskamp på et privat arrangement på Rensvik. Patruljen fikk skilt partene før noen ble skadet. Privat adresse 12.'}],'orden'),{event_context:'Slåsskamp på privat arrangement',latest_context:'Partene ble skilt før noen ble skadet',latest_context_at:'2026-12-13T00:15:00.000Z'});
  });
+
+test('passive districts expose only a reviewed broad location, never a private address',()=>{
+ const worker=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const a=worker.indexOf('function publicPoliceDistrict('),b=worker.indexOf('function publicPoliceContext(',a);
+ const district=new Function(worker.slice(a,b)+';return publicPoliceDistrict')();
+ const text='Politipatrulje kom over en slåsskamp på et privat arrangement på Rensvik. Patruljen fikk skilt partene før noen ble skadet.';
+ assert.equal(district('Kristiansund, Frei',[{text}],'orden'),'Rensvik');
+ assert.equal(district('Frei',[{text:'En person bor på Rensvik.'}],'orden'),'Frei');
+ assert.equal(district('Rensvik 12',[{text}],'orden'),null);
+ assert.equal(district('Kristiansund',[{text}],'orden'),null);
+ assert.equal(district('Nordlandet',[],'annen'),'Nordlandet');
+ assert.match(worker,/area_only:areaOnly/);
+});
+test('passive district marker resolves only reviewed areas without geocoding private text',async()=>{
+ const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
+ const a=app.indexOf('const POLICE_DISTRICT_POINTS='),b=app.indexOf('let policeResolved=',a);
+ let calls=0;
+ const {resolve,passive}=new Function('KNOWN_POLICE_AREAS','fetch',app.slice(a,b)+';return {resolve:resolvePoliceDistrict,passive:passivePoliceArea}')([],async()=>{calls++;throw Error('not expected')});
+ const row={map_eligible:false,area_only:true,category:'orden',label:'Ro og orden',area:'Rensvik',street:'Private address 12'};
+ assert.equal(passive(row),true);
+ assert.equal(passive({...row,label:'Trafikkontroll'}),false);
+ assert.equal(passive({...row,area_only:false}),false);
+ const location=await resolve(row.area);
+ assert.equal(location.name,'Rensvik');assert.equal(location.areaOnly,true);
+ assert.equal(location.lat,63.10006);assert.equal(location.lon,7.82494);
+ assert.equal(await resolve('Rensvik 12'),null);
+ assert.equal(calls,0);
+ assert.match(app,/passivePoliceArea\(item\)\?await resolvePoliceDistrict\(item.area\):/);
+ assert.match(app,/=>!area\.areaOnly&&item\.active&&item\.category/);
+ assert.equal((app.match(/if\(!area\.areaOnly&&item\.active&&age>=0&&age<30\*60000\)add\('police/g)||[]).length,2);
+ assert.match(app,/Områdemarkør – ikke hendelsessted/);
+});
+test('a recent ended district event is clickable but unknown private events remain list-only',async()=>{
+ const now=new Date().toISOString();
+ const h=harness({response:{ok:true,incidents:[
+ {id:'area1',category:'orden',label:'Ro og orden',area:'Rensvik',area_only:true,map_eligible:false,updated_at:now,active:false},
+ {id:'area2',category:'orden',label:'Ro og orden',area:'Kristiansund',area_only:false,map_eligible:false,updated_at:now,active:false}
+ ]}});
+ await h.settle();
+ const items=h.window.KsuPoliceStatus.localEvents().items;
+ assert.equal(items[0].message,'Ro og orden · Rensvik');
+ assert.equal(items[0].mapId,'area1');assert.equal(items[1].mapId,undefined);
+});
