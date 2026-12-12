@@ -136,8 +136,9 @@ test('a namesake or conflicting MMSI, name or IMO never receives a local image',
  assert.ok(f.requests.length>0);
 });
 
-test('Angvik retains its verified Commons photograph, photographer and license',async()=>{
+test('Angvik retains its verified Commons photograph, photographer and license if the local registry is unavailable',async()=>{
  const f=fixture(),v={mmsi:'257982900',name:'ANGVIK'},p=f.popup(v),c=f.card('vessel:257982900');
+ delete f.context.KsuLocalVessels;
  await f.context.loadVesselPopupPhoto(v,p.popup);
  await f.context.loadSelectedVesselPhoto(v,'vessel:257982900');
  const image=c.slot.querySelector('img');image.onload();
@@ -221,4 +222,21 @@ test('failed local photos retain neutral detail fallback and a usable popup mess
  assert.equal(c.fallback.hidden,false);
  assert.equal(c.note.textContent,'Fartøysillustrasjon');
  assert.equal(f.requests.length,0);
+});
+
+
+test('Angvik prefers the new owner photograph over the previous Commons image',async()=>{
+ const f=fixture(),v={mmsi:'257982900',name:'ANGVIK'},p=f.popup(v),c=f.card('vessel:257982900');
+ await f.context.loadVesselPopupPhoto(v,p.popup);
+ await f.context.loadSelectedVesselPhoto(v,'vessel:257982900');
+ const img=c.slot.querySelector('img');img.onload();
+ for(const node of [p.host,c.slot]){
+  assert.equal(node.querySelector('img').src,'images/vessels/angvik.jpg');
+  assertLocalCredit(node);
+ }
+ assert.equal(f.requests.length,0);
+ for(const wrong of [{name:'ANGVIK'},{mmsi:'999999999',name:'ANGVIK'},{mmsi:'257982900',name:'OTHER'}]){
+  const pp=f.popup(wrong);await f.context.loadVesselPopupPhoto(wrong,pp.popup);
+  assert.notEqual(pp.host.querySelector('img')?.src,'images/vessels/angvik.jpg');
+ }
 });
