@@ -58,3 +58,23 @@ Registeret kobler `images/vessels/bb-orca.jpg` til eksakt MMSI/IMO. Fotograf: **
 2. Send filbytene som Base64 til GitHubs Git Blob API med `encoding: base64`. Sjekk at blob-ID-en som GitHub returnerer, er lik den lokale Git-hashen. For BB Orca: `dc851e6339a78597b1dacb5ec5e4409fe8c64b41`.
 3. Legg bloben i `images/vessels/` med filmodus `100644`, koble registeret til filen og oppdater identitetstesten. Commit på den eksisterende utviklingsgrenen, og les bildet tilbake fra commit-en for å verifisere blob-ID-en.
 4. Sjekk PR-testene. Etter en eventuell sammenslåing, sjekk også bildelenken på Pages og at fotografen er kreditert i fartøykortet.
+
+
+## MS Kvikk – 12.12.2026
+
+Brukerfoto IMG_1785.jpeg viser navnet KVIKK. Kristiansund kommunale Sundbåtvesen: bygget som ambulansebåt i 1987 ved Brødrene Aa, ombygget og forlenget 2008–2009 til passasjerbåt. Lengde 20 m, 48 passasjerer, 50 bruttotonn, 20 knop, 1000 HK. Brukes på Gripruta, charter og arrangementer. AIS: MMSI 257398700, kallesignal JXSV, bredde 5 m, ingen verifisert IMO. Kategori lokalferge, detaljtekst Lokalt passasjerfartøy (Gripruta); ingen automatisk antakelse om aktiv rute eller posisjon. Kilder: [Sundbåtvesenet](https://www.sundbaten.no/historie/dagens-sundbater), [Shiptrail AIS-identitet](https://shiptrail.io/vessel/257398700-kvikk), [Wingo Marine AIS-identitet](https://wingo-marine.com/ship/kvikk-257398700).
+
+Foto klargjort som kvikk.jpg, 1400 × 1050 piksler, 280 973 byte, uten EXIF. Lokal Git-blob SHA-1: 1e32da08923fb24ce52f5700ab23d8f8a9114148. Fotograf Vidar Skoglund. Git-blob er opprettet og kontrollert mot den lokale SHA-1. Bildet kobles til `images/vessels/kvikk.jpg` i felles register. PR/Pages og visuell kontroll må verifiseres separat. Ingen endring i AIS-kilder, dekning, fokus eller Worker.
+
+### Verifisert overføringsbro fra vanlig ChatGPT til GitHub – 12.12.2026
+
+Når GitHub-verktøyet ikke kan lese lokal JPEG direkte, bruk følgende dokumenterte arbeidsflyt. Dette er transport av én klargjort fil, ikke arkivering eller endring i bildearkitekturen.
+
+1. Klargjør fotografiet lokalt (JPEG, korrekt orientering, ingen EXIF, passende størrelse). Behold originalen. Beregn Git-objekthash med `git hash-object <fil>.jpg`. Lagre eksakt filreferanse for den genererte filen.
+2. Bruk Files-funksjonen for opplasting med `source_file_ref.file_id` til en unik midlertidig fil i privat Google Drive, eksisterende `00 Innboks`. Ikke bruk GitHubs tekstfilfunksjon for JPEG. Ingen deling eller endring av rettigheter. Eksempel på midlertidig navn: `_MIDLERTIDIG_GITHUB_KVIKK_PR183.jpg`. Dette mellomleddet brukes bare til byteoverføring; permanent bilde ligger i GitHub.
+3. Bruk den konkrete Drive-fil-ID-en fra opplastingsresultatet (filnavnsøk kan være forsinket). Les metadata med get_file_metadata og kontroller navn, privat deling, MIME og størrelse. Hent rå fil med Drive fetch, `download_raw_file: true, include_base64: true`, som avgrenset kompatibilitetsvei for Git Blob API. Behold Base64 internt i samme verktøykjøring; ikke skriv den ut i chatten.
+4. Send Base64 direkte til GitHub create_blob med `encoding: base64`. Kontroller dekodet byteantall og at returnert blob-SHA er identisk med lokal Git-objekthash. For Kvikk: 280 973 byte og `1e32da08923fb24ce52f5700ab23d8f8a9114148` – begge kontrollert 12.12.2026. Ved avvik, stopp.
+5. Les gjeldende head og tree på riktig utviklingsgren. Opprett tree med base_tree_sha og JPEG som blob med mode 100644. Legg inn registerkobling, cacheversjon og målrettede tester, behold alle andre filer. Opprett commit med gjeldende head som parent; oppdater ref uten force og med forventet head. Les tilbake JPEG med GitHub fetch_file encoding base64 og kontroller blob-SHA mot lokal hash. Behold eksisterende foto-/AIS-logikk.
+6. Flytt kun den konkrete midlertidige Drive-kopien til papirkurven etter verifisert tilbake-lesing fra GitHub. Ikke slett originalen eller andre filer. Kontroller at kopien er fjernet fra innboksen. Kontroller PR-testene og publisering før jobben avsluttes; visuell kontroll når fartøyet faktisk vises.
+
+Denne overføringsbroen ble brukt med verifisert blob-hash for Kvikk. Tidligere forsøk med direkte Drive-upload fra sandboxsti ga ikke bekreftelse; bruk eksakt eksportert filreferanse via Files-opplasting i stedet.
