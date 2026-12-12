@@ -3,6 +3,8 @@
 // Verified identities for the owner's photographs. This is presentation metadata:
 // positions, dimensions, coverage and movement continue to come from live AIS.
 const vessels=[
+ {mmsi:'257398700',name:'Kvikk',aliases:['KVIKK'],
+  category:'lokalferge',label:'Lokalt passasjerfartøy (Gripruta)',photo:null},
  {mmsi:'257812000',imo:'9367011',name:'BB Orca',aliases:['BB ORCA'],
   category:'servicefartoy',label:'Avlusningsfartøy (havbruk)',photo:'images/vessels/bb-orca.jpg'},
  {mmsi:'257037570',name:'Aqua King',aliases:['AQUA KING'],
