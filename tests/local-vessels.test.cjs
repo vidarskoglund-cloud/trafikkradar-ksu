@@ -130,3 +130,20 @@ test('BB Orca has an exact verified identity and aquaculture role and selects it
  const photoSource=fs.readFileSync(path.join(__dirname,'../vessel-photos.js'),'utf8');
  assert.match(photoSource,/if\(!vessel\?\.photo\)return null/);
 });
+
+
+test('Kvikk requires exact MMSI and uses the local passenger vessel presentation',()=>{
+ const input={mmsi:'257398700',name:'KVIKK',heading:72,lat:63.1,lon:7.7,speed:0};
+ const found=registry.identify(input);
+ assert.equal(found?.name,'Kvikk');
+ assert.equal(found.category,'lokalferge');
+ assert.equal(found.label,'Lokalt passasjerfartøy (Gripruta)');
+ assert.equal(registry.identify({name:'KVIKK'}),null);
+ assert.equal(registry.identify({...input,mmsi:'999999999'}),null);
+ assert.equal(registry.identify({...input,name:'OTHER'}),null);
+ const view=presentation();
+ assert.match(view.vesselIcon(input).className,/vessel-wrap-lokalferge/);
+ assert.equal(view.vesselKind(input),found.label);
+ assert.ok(view.vesselDetail(input).includes(found.label));
+ assert.ok(view.vesselTypeCard(input).includes(found.label));
+});
