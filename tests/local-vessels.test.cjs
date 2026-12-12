@@ -148,3 +148,20 @@ test('Kvikk requires exact MMSI and uses the local passenger vessel presentation
  assert.ok(view.vesselDetail(input).includes(found.label));
  assert.ok(view.vesselTypeCard(input).includes(found.label));
 });
+
+
+test('Angvik uses its owner photograph without changing the existing Sundbat icon',()=>{
+ const input={mmsi:'257982900',name:'ANGVIK',course:5,lat:63.1,lon:7.7,speed:2};
+ const found=registry.identify(input);
+ assert.equal(found?.photo,'images/vessels/angvik.jpg');
+ assert.equal(found.label,'Sundbåt');
+ assert.equal(found.category,undefined);
+ assert.equal(registry.identify({name:'ANGVIK'}),null);
+ assert.equal(registry.identify({...input,mmsi:'999999999'}),null);
+ assert.equal(registry.identify({...input,name:'OTHER'}),null);
+ const view=presentation();
+ const before=JSON.stringify(view.vesselIcon(input));
+ delete view.KsuLocalVessels;
+ assert.equal(before,JSON.stringify(view.vesselIcon(input)));
+ assert.deepEqual(Array.from(fs.readFileSync(path.join(__dirname,'..',found.photo)).subarray(0,3)),[255,216,255]);
+});

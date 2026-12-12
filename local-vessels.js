@@ -3,6 +3,9 @@
 // Verified identities for the owner's photographs. This is presentation metadata:
 // positions, dimensions, coverage and movement continue to come from live AIS.
 const vessels=[
+ // Angvik already has a dedicated Sundbat icon; leave its AIS category unchanged.
+ {mmsi:'257982900',name:'Angvik',aliases:['ANGVIK'],
+  label:'Sundbåt',photo:'images/vessels/angvik.jpg'},
  {mmsi:'257398700',name:'Kvikk',aliases:['KVIKK'],
   category:'lokalferge',label:'Lokalt passasjerfartøy (Gripruta)',photo:'images/vessels/kvikk.jpg'},
  {mmsi:'257812000',imo:'9367011',name:'BB Orca',aliases:['BB ORCA'],

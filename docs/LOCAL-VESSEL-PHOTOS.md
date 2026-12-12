@@ -78,3 +78,8 @@ Når GitHub-verktøyet ikke kan lese lokal JPEG direkte, bruk følgende dokument
 6. Flytt kun den konkrete midlertidige Drive-kopien til papirkurven etter verifisert tilbake-lesing fra GitHub. Ikke slett originalen eller andre filer. Kontroller at kopien er fjernet fra innboksen. Kontroller PR-testene og publisering før jobben avsluttes; visuell kontroll når fartøyet faktisk vises.
 
 Denne overføringsbroen ble brukt med verifisert blob-hash for Kvikk. Tidligere forsøk med direkte Drive-upload fra sandboxsti ga ikke bekreftelse; bruk eksakt eksportert filreferanse via Files-opplasting i stedet.
+
+
+## Sundbåten Angvik – 12.12.2026
+
+Brukerfoto IMG_1787.jpeg viser ANGVIK, allerede identifisert i eksisterende kart- og fotokode med MMSI 257982900. Eget fotografi prioriteres fremfor tidligere verifisert Commons-bilde (Harald Oppedal, CC BY-SA 3.0); den eksisterende Commons-koblingen beholdes som reserve hvis registeret ikke er tilgjengelig. Fotograf for nytt bilde: Vidar Skoglund. Original beholdt; beskåret utsnitt 680 × 540 px, JPEG 133 906 byte, uten EXIF. Git-blob SHA-1 `98a7548be14b99291031aa39bc10ca1248bb5331` kontrollert mot lokal fil via dokumentert midlertidig privat Drive-overføring og Git Blob API. Fil `images/vessels/angvik.jpg` kobles med eksakt MMSI og AIS-navn, typebetegnelse Sundbåt. Ingen overstyring av AIS-kategori, eksisterende Sundbåt-symbol, kartfokus, posisjoner, oppdateringsintervaller eller Worker. PR og publisering verifiseres separat.
