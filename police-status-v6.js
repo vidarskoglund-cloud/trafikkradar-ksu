@@ -4,7 +4,7 @@
 'use strict';
 const URL='https://flyradar-ksu.vidar-skoglund.workers.dev/police';
 const REFRESH=60*1000;
-const POLICE_UI_VERSION='11';
+const POLICE_UI_VERSION='12';
 const list=document.getElementById('police-incidents');
 const stamp=document.getElementById('police-update');
 let incidents=[],lastGood=0,healthy=false,partial=false;
@@ -93,7 +93,7 @@ window.KsuPoliceStatus={
     level:isTrafficControl(item)?7:item.active?(['trafikk','brann','redning'].includes(item.category)?2:4):6,category:'POLITILOGGEN',
     message:eventLabel(item)+' · '+String(item.public_place||item.landmark||item.street||item.area||'Kristiansund').slice(0,60),
     detail:clock(item.updated_at)+' · '+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen'),
-    state:item.active?'active':'ended',url:policeUrl(item),...(item.map_eligible===false||isTrafficControl(item)?{}:{mapSource:'police',mapId:item.id})
+    state:item.active?'active':'ended',url:policeUrl(item),...((item.map_eligible===false&&item.area_only!==true)||isTrafficControl(item)?{}:{mapSource:'police',mapId:item.id})
   }))};
  },
  headlines(){

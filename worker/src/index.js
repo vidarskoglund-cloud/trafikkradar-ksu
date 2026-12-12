@@ -53,6 +53,22 @@ function firstPoliceMessageAt(row,messages,updatedAt){
  const first=times.length?Math.min(...times):valid(row?.createdOn);
  return first===null?null:new Date(first).toISOString();
 }
+// Only reviewed public district names, never addresses or free-text locations.
+function publicPoliceDistrict(area,messages,kind){
+ const cleaned=String(area||'').replace(/^Kristiansund\s*[,–-]\s*/i,'').trim();
+ const names=['Frei','Rensvik','Nordlandet','Kirkelandet','Gomalandet','Innlandet','Dale','Kvernberget'];
+ const named=names.find(n=>n.toLowerCase()===cleaned.toLowerCase())||null;
+ // Rensvik is a locality on Frei. Use it only when the official message
+ // explicitly states this generic event took place there, not a mere mention.
+ if(named==='Frei'&&kind==='orden'&&Array.isArray(messages)){
+  const hasRensvik=messages.slice(0,30).some(m=>{
+   const raw=m?.text??m?.message??m?.content;
+   return typeof raw==='string'&&raw.length<=4000&&/(?:^|[.!]\s+)politipatrulje kom over en slåsskamp på et privat arrangement på Rensvik(?:[.!]|$)/i.test(raw.trim());
+  });
+  if(hasRensvik)return 'Rensvik';
+ }
+ return named;
+}
 function publicPoliceContext(messages,kind){
  if(!Array.isArray(messages))return {};
  const report=/^(?:melding om|meldt om|det er meldt om|politiet har mottatt melding om)\s+/i;
@@ -1031,7 +1047,7 @@ export default {
       // of the public radar: only category, general area and publication time.
       const headers = { ...corsHeaders(), "Cache-Control": "public, max-age=60, s-maxage=300" };
       const cache = caches.default;
-      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=12");
+      const key = new Request("https://flyradar-ksu.vidar-skoglund.workers.dev/police?v=13");
       const hit = await cache.match(key);
       if (hit) return hit;
       try {
@@ -1111,11 +1127,11 @@ export default {
             const areaPattern=new RegExp('^(?:Kristiansund\\s*[,–-]\\s*)?([\\p{L} -]{2,65}'+suffix+')$','iu');
             const streetMatch=area.match(areaPattern)||publicText.match(streetPattern);
             const street=mapEligible&&(kind!=='orden'||roadHazard)&&classification!=='Trafikkontroll'&&streetMatch?streetMatch[1].trim():null;
-            const broadArea=String(area).replace(/^Kristiansund\s*[,–-]\s*/i,'').trim();
-            const districtArea=/^(?:Frei|Rensvik|Nordlandet|Kirkelandet|Gomalandet|Innlandet|Dale|Kvernberget)$/iu.test(broadArea)?broadArea:null;
+            const districtArea=publicPoliceDistrict(area,messages,kind);
+            const areaOnly=!mapEligible&&['orden','annen'].includes(kind)&&Boolean(districtArea)&&!/kontroll/i.test(classification);
             const safeArea=districtArea|| (mapEligible&&/^[\p{L}][\p{L} /,-]{0,74}$/u.test(area)?area:'Kristiansund');
             records.set(id, { id, category:kind, label:classification==='Redningsmelding'&&category.trim()==='sjø'?'Sjømelding':classification,
-              area:safeArea, street, landmark, public_place:mapEligible&&classification!=='Trafikkontroll'?publicPlace:null, map_eligible:mapEligible&&classification!=='Trafikkontroll', first_at:firstPoliceMessageAt(row,messages,timestamp), updated_at:new Date(timestamp).toISOString(), active,
+              area:safeArea, area_only:areaOnly, street, landmark, public_place:mapEligible&&classification!=='Trafikkontroll'?publicPlace:null, map_eligible:mapEligible&&classification!=='Trafikkontroll', first_at:firstPoliceMessageAt(row,messages,timestamp), updated_at:new Date(timestamp).toISOString(), active,
               ...(classification!=='Trafikkontroll'?publicPoliceContext(messages,kind):{}) });
           }
           if (!body.hasMoreResults || !body.messageThreads.length) break;

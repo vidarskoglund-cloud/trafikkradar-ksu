@@ -578,6 +578,40 @@ async function resolvePolicePublicPlace(name){
  policePublicPlaceCache.set(key,task);
  const result=await task;if(!result)policePublicPlaceCache.delete(key);return result;
 }
+// Fixed, coarse public reference points, not incident coordinates.
+// Kartverket SSR: Rensvik 219855, Frei 922313, Gomalandet 73278.
+const POLICE_DISTRICT_POINTS=[
+ {name:'Rensvik',lat:63.10006,lon:7.82494,source:'Kartverket'},
+ {name:'Frei',lat:63.07389,lon:7.77761,source:'Kartverket'},
+ {name:'Gomalandet',lat:63.12427,lon:7.73902,source:'Kartverket'},
+ ...KNOWN_POLICE_AREAS.filter(x=>['Nordlandet','Kvernberget'].includes(x.name))
+];
+const policeDistrictCache=new Map();
+function passivePoliceArea(item){
+ return item?.map_eligible===false&&item?.area_only===true&&['orden','annen'].includes(item.category)&&!/kontroll/i.test(item.label||'');
+}
+async function resolvePoliceDistrict(name){
+ const key=String(name||'').trim().toLowerCase();
+ if(!/^(frei|rensvik|nordlandet|kirkelandet|gomalandet|innlandet|dale|kvernberget)$/.test(key))return null;
+ const known=POLICE_DISTRICT_POINTS.find(x=>x.name.toLowerCase()===key);
+ if(known)return {name:known.name,lat:known.lat,lon:known.lon,areaOnly:true};
+ if(policeDistrictCache.has(key))return policeDistrictCache.get(key);
+ const task=(async()=>{try{
+  const q=new URLSearchParams({sok:name,knr:'1505',fuzzy:'false',utkoordsys:'4258',treffPerSide:'50'});
+  const response=await fetch('https://ws.geonorge.no/stedsnavn/v1/navn?'+q,{signal:AbortSignal.timeout(8000)});
+  if(!response.ok)return null;
+  const data=await response.json();
+  if(Number(data.metadata?.totaltAntallTreff)>50)return null;
+  const type=/^(?:bydel|tettbygd område|tettstad|tettsted|grend|øy i sjø)$/i;
+  const matches=(data.navn||[]).filter(x=>String(x.skrivemåte||'').trim().toLowerCase()===key&&type.test(x.navneobjekttype||'')&&Array.isArray(x.kommuner)&&x.kommuner.some(k=>String(k.kommunenummer)==='1505')&&x.stedsnummer!=null&&Number.isFinite(x.representasjonspunkt?.nord)&&Number.isFinite(x.representasjonspunkt?.øst)&&Number(x.representasjonspunkt?.koordsys||4258)===4258&&cityFocusDistanceNm(x.representasjonspunkt.nord,x.representasjonspunkt.øst)<=LOCAL_FOCUS_NM);
+  const unique=new Map(matches.map(x=>[x.stedsnummer,x]));
+  if(unique.size!==1)return null;
+  const hit=[...unique.values()][0],p=hit.representasjonspunkt;
+  return {name:hit.skrivemåte,lat:p.nord,lon:p.øst,areaOnly:true};
+ }catch(_){return null;}})();
+ policeDistrictCache.set(key,task);
+ const result=await task;if(!result)policeDistrictCache.delete(key);return result;
+}
 let policeResolved=[],policeGeneration=0;
 let policeRenderKey='';
 function policePublicContextMarkup(item){
@@ -604,10 +638,10 @@ function policeTimelineMarkup(item){
   '<div>Siste oppdatering: '+(Number.isFinite(latest)?format(latest):'Ikke oppgitt')+'</div>'+
   '<div>Status: '+(item.active?'Pågående ifølge Politiloggen':'Avsluttet ifølge Politiloggen')+'</div>';
 }
-function policeEventIcon(item){
- const color=!item.active?'#2563eb':['brann','redning'].includes(item.category)?'#dc2626':'#ea580c';
- const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><circle cx="18" cy="18" r="16" fill="'+color+'" stroke="white" stroke-width="2"/><path d="M18 7l9 4v7c0 5-4 9-9 12-5-3-9-7-9-12v-7z" fill="none" stroke="white" stroke-width="1.7"/><text x="18" y="22" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="white">P</text></svg>';
- return L.divIcon({className:'local-event-pin-wrap',html:svg,iconSize:[36,36],iconAnchor:[18,18],popupAnchor:[0,-19]});
+function policeEventIcon(item,areaOnly=false){
+ const color=areaOnly?'#64748b':!item.active?'#2563eb':['brann','redning'].includes(item.category)?'#dc2626':'#ea580c';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="'+(areaOnly?28:36)+'" height="'+(areaOnly?28:36)+'" aria-hidden="true"><circle cx="18" cy="18" r="16" fill="'+color+'" stroke="white" stroke-width="2"/><path d="M18 7l9 4v7c0 5-4 9-9 12-5-3-9-7-9-12v-7z" fill="none" stroke="white" stroke-width="1.7"/><text x="18" y="22" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="white">P</text></svg>';
+ return L.divIcon({className:'local-event-pin-wrap',html:svg,iconSize:areaOnly?[28,28]:[36,36],iconAnchor:areaOnly?[14,14]:[18,18],popupAnchor:[0,-19]});
 }
 function renderPoliceAreaNotices(){
  const now=Date.now();
@@ -625,15 +659,15 @@ function renderPoliceAreaNotices(){
  const label=safeTrafficText(item.label||'Politihendelse');
  const id=String(item.id||'');
  const url=/^[a-zA-Z0-9_-]{4,70}$/.test(id)?'https://www.politiet.no/politiloggen/hendelse/'+encodeURIComponent(id):'https://www.politiet.no/politiloggen';
- const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+'</div>'+policeTimelineMarkup(item)+policePublicContextMarkup(item)+'<small>'+(area.landmark?'Markering av navngitt tunnel/bru (Kartverket), ikke hendelsens eksakte posisjon.':area.publicVenue?'Offentlig sted ('+safeTrafficText(area.source)+'), ikke eksakt hendelsessted.':'Omtrentlig plassering, ikke eksakt hendelsessted.')+'</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
- L.marker([area.lat,area.lon],{pane:'policeNoticePane',icon:policeEventIcon(item),title:label+' – '+area.name,localEventId:id}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(policeNoticeLayer);
+ const popup='<strong>'+label+'</strong><div>'+safeTrafficText(area.name)+(area.areaOnly?' · Område':'')+'</div>'+policeTimelineMarkup(item)+policePublicContextMarkup(item)+'<small>'+(area.areaOnly?'Områdemarkør – ikke hendelsessted.':area.landmark?'Markering av navngitt tunnel/bru (Kartverket), ikke hendelsens eksakte posisjon.':area.publicVenue?'Offentlig sted ('+safeTrafficText(area.source)+'), ikke eksakt hendelsessted.':'Omtrentlig plassering, ikke eksakt hendelsessted.')+'</small><div><a href="'+url+'" target="_blank" rel="noopener noreferrer">Les originalmeldingen</a></div>';
+ L.marker([area.lat,area.lon],{pane:'policeNoticePane',icon:policeEventIcon(item,area.areaOnly===true),title:label+' – '+area.name+(area.areaOnly?' (område)':''),localEventId:id,policeAreaOnly:area.areaOnly===true}).bindPopup(popup,{className:'live-event-popup',maxWidth:285}).addTo(policeNoticeLayer);
  }
 }
 function focusPoliceNotice(){
  const now=Date.now();
  if(cameraPopupOpen||manualGestureActive||now<manualMapUntil||!mapTrafficLayerEnabled('police'))return false;
  if(now<policeFocusUntil)return true;
- const entry=policeResolved.find(({item,area})=>item.active&&item.category!=='orden'&&item.category!=='annen'&&now-Date.parse(item.updated_at)<30*60000&&!policeFocused.has(item.id)&&cityFocusDistanceNm(area.lat,area.lon)<=LOCAL_FOCUS_NM);
+ const entry=policeResolved.find(({item,area})=>!area.areaOnly&&item.active&&item.category!=='orden'&&item.category!=='annen'&&now-Date.parse(item.updated_at)<30*60000&&!policeFocused.has(item.id)&&cityFocusDistanceNm(area.lat,area.lon)<=LOCAL_FOCUS_NM);
  if(!entry)return false;
  policeFocused.add(entry.item.id);policeFocusId=String(entry.item.id);policeFocusUntil=now+30000;
  autoMapTransition=true;map.once('moveend',()=>{autoMapTransition=false;});
@@ -642,9 +676,11 @@ function focusPoliceNotice(){
 }
 window.KsuPoliceMap={async update(items){
  const generation=++policeGeneration;
- const eligible=(Array.isArray(items)?items:[]).filter(i=>!/kontroll/i.test(i.label||'')&&i.map_eligible!==false&&['trafikk','brann','redning','orden'].includes(i.category)&&Date.now()-Date.parse(i.updated_at)<(i.active?6:24)*3600000).slice(0,8);
- const resolved=await Promise.all(eligible.map(async item=>{
- const area=(item.public_place?await resolvePolicePublicPlace(item.public_place):null)||(item.landmark?await resolvePoliceLandmark(item.landmark):null)||(item.street?await resolvePoliceStreet(item.street):null)||KNOWN_POLICE_AREAS.find(x=>x.pattern.test(String(item.area||'').trim()));
+ const eligible=(Array.isArray(items)?items:[]).filter(i=>!/kontroll/i.test(i.label||'')&&(passivePoliceArea(i)||(i.map_eligible!==false&&['trafikk','brann','redning','orden'].includes(i.category)))&&Date.now()-Date.parse(i.updated_at)>=0&&Date.now()-Date.parse(i.updated_at)<(i.active?6:24)*3600000);
+ const normal=eligible.filter(i=>!passivePoliceArea(i)).slice(0,8);
+ const passive=eligible.filter(passivePoliceArea).slice(0,16);
+ const resolved=await Promise.all([...normal,...passive].map(async item=>{
+ const area=passivePoliceArea(item)?await resolvePoliceDistrict(item.area):(item.public_place?await resolvePolicePublicPlace(item.public_place):null)||(item.landmark?await resolvePoliceLandmark(item.landmark):null)||(item.street?await resolvePoliceStreet(item.street):null)||KNOWN_POLICE_AREAS.find(x=>x.pattern.test(String(item.area||'').trim()));
  return area?{item,area}:null;
  }));
  if(generation!==policeGeneration)return;
@@ -708,7 +744,7 @@ window.KsuLocalEventMap={
    renderTrafficNotices();
    marker=trafficNoticeLayer.getLayers().find(m=>m.options?.localEventId===id);
    if(!marker)return false;
-  }else map.setView(marker.getLatLng(),Math.max(13,Math.min(15,map.getZoom())),{animate:false});
+  }else map.setView(marker.getLatLng(),marker.options?.policeAreaOnly?13:Math.max(13,Math.min(15,map.getZoom())),{animate:false});
   marker.openPopup();
   manualBannerTarget={source,id};renderProximityAlert(planes);
   return true;
@@ -2486,7 +2522,7 @@ function collectProfileCandidates(profile,list,now){
  if(profile.weights.police&&mapTrafficLayerEnabled('police')){
   for(const {item,area} of policeResolved){
    const age=now-Date.parse(item.updated_at);
-   if(item.active&&age>=0&&age<30*60000)add('police','police:'+item.id,'Viser politimelding',area.lat,area.lon,true);
+   if(!area.areaOnly&&item.active&&age>=0&&age<30*60000)add('police','police:'+item.id,'Viser politimelding',area.lat,area.lon,true);
   }
  }
  if(profile.weights.water&&mapTrafficLayerEnabled('water')&&now-waterMapCheckedAt<=600000){
@@ -2575,7 +2611,7 @@ function centerFocusCandidates(list,now){
  if(mapTrafficLayerEnabled('police')){
   for(const {item,area} of policeResolved){
    const age=now-Date.parse(item.updated_at);
-   if(item.active&&age>=0&&age<30*60000)add('police:'+item.id,'Viser politimelding',area.lat,area.lon,8,true);
+   if(!area.areaOnly&&item.active&&age>=0&&age<30*60000)add('police:'+item.id,'Viser politimelding',area.lat,area.lon,8,true);
   }
  }
  if(mapTrafficLayerEnabled('water')&&now-waterMapCheckedAt<=600000){
