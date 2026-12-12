@@ -78,3 +78,13 @@ Når GitHub-verktøyet ikke kan lese lokal JPEG direkte, bruk følgende dokument
 6. Flytt kun den konkrete midlertidige Drive-kopien til papirkurven etter verifisert tilbake-lesing fra GitHub. Ikke slett originalen eller andre filer. Kontroller at kopien er fjernet fra innboksen. Kontroller PR-testene og publisering før jobben avsluttes; visuell kontroll når fartøyet faktisk vises.
 
 Denne overføringsbroen ble brukt med verifisert blob-hash for Kvikk. Tidligere forsøk med direkte Drive-upload fra sandboxsti ga ikke bekreftelse; bruk eksakt eksportert filreferanse via Files-opplasting i stedet.
+
+
+## Lilfix og Framnæs – 12.12.2026
+
+Begge brukerfoto er klargjort som JPEG uten EXIF, med originaler beholdt. Fotograf: Vidar Skoglund. Eksakt MMSI og AIS-navn kreves som for øvrige fartøy. Ingen endring i AIS-kilder, dekning, kartfokus eller Worker.
+
+- **Lilfix** (IMG_1788.jpeg): MMSI 257086160, kallesignal LH3650, AIS-mål 14 × 6 m. Submara beskriver fartøyet som arbeidsbåt; AIS-type er slepebåt. Bruk eksisterende slepebåtsymbol og teksten «Arbeidsbåt / slepebåt». Byggeår og IMO ikke verifisert. Kilder: [Submara](https://www.submara.no/utstyrsutleie), [AIS Trail](https://map.aistrail.com/vessels/257086160-lilfix), [Shiptrail](https://shiptrail.io/vessel/257086160-lilfix). Bilde `images/vessels/lilfix.jpg`, 1050 × 1400 px, 301735 byte, Git-blob SHA-1 `8981429ef0a8818361ac8ec3f61e980f6c6d70f0`.
+- **Framnæs** (IMG_1789.jpeg): MMSI 257083000, kallesignal LAXE, AIS-navn FRAMNAES, lengde 17,25 m (operatør), bredde 5 m (AIS), bygget 2012 ved Klevset Båt og industriservice, 47 passasjerer, 7 knop. Etterligning av den historiske sundbåten. Eierskap overført fra Stiftelsen Framnæs til Kristiansund kommunale sundbåtvesen KF 18.11.2026 ifølge operatørens pressemelding; dette erstatter eldre eierskapsopplysning. Eksisterende lokalfergesymbol og teksten «Sundbåt – Framnæs», uten ny særskilt fokusregel. Kilder: [Dagens sundbåter](https://www.sundbaten.no/historie/dagens-sundbater), [pressemelding 18.11.2026](https://www.sundbaten.no/b/pressemelding-en-historisk-dag-for-ms-framnaes-og-sundbaaten), [AIS-identitet](https://wingo-marine.com/ship/framnaes-257083000). Bilde `images/vessels/framnaes.jpg`, 1400 × 1050 px, 329479 byte, Git-blob SHA-1 `b0b25d156b933931b1ff0e0f3d30ce197beeb44e`.
+
+Begge blob-hasher kontrollert mot lokale filer ved overføring via dokumentert privat midlertidig Drive-bro. PR-tester, publisering og visuell kontroll verifiseres separat.

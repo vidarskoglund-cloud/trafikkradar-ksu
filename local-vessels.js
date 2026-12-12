@@ -3,6 +3,10 @@
 // Verified identities for the owner's photographs. This is presentation metadata:
 // positions, dimensions, coverage and movement continue to come from live AIS.
 const vessels=[
+ {mmsi:'257086160',name:'Lilfix',aliases:['LILFIX'],
+  category:'slepebat',label:'Arbeidsbåt / slepebåt',photo:'images/vessels/lilfix.jpg'},
+ {mmsi:'257083000',name:'Framnæs',aliases:['FRAMNÆS','FRAMNAES'],
+  category:'lokalferge',label:'Sundbåt – Framnæs',photo:'images/vessels/framnaes.jpg'},
  {mmsi:'257398700',name:'Kvikk',aliases:['KVIKK'],
   category:'lokalferge',label:'Lokalt passasjerfartøy (Gripruta)',photo:'images/vessels/kvikk.jpg'},
  {mmsi:'257812000',imo:'9367011',name:'BB Orca',aliases:['BB ORCA'],
