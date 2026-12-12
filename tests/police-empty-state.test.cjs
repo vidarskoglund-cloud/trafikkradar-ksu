@@ -56,7 +56,7 @@ test('public police context extracts generic report and latest dated status with
  assert.deepEqual(context([{createdOn:'2026-12-03T15:30:00Z',text:'Mulig elektrisk feil undersøkes som årsak til brannen.'}],'brann'),{latest_context:'Mulig elektrisk feil undersøkes som årsak',latest_context_at:'2026-12-03T15:30:00.000Z'});
  assert.deepEqual(context([{text:'En redningsmelding uten nærmere klassifisering.'}],'redning'),{});
  assert.match(worker,/classification!=='Trafikkontroll'\?publicPoliceContext\(messages,kind\):\{\}/);
- assert.match(worker,/workers\.dev\/police\?v=11/);
+ assert.match(worker,/workers\.dev\/police\?v=12/);
 });
 test('police popup shows optional public context and retains original source link and location caveat',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
@@ -200,3 +200,10 @@ test('map timeline displays first, last and status with date across days',()=>{
  assert.match(render({first_at:'2026-12-03T22:30:00Z',updated_at:'2026-12-04T08:14:00Z',active:true}),/03[./]12/);
  assert.match(app.slice(app.indexOf('function renderPoliceAreaNotices('),app.indexOf('function focusPoliceNotice()')),/policeTimelineMarkup\(item\)/);
 });
+
+ test('Public order context retains generic facts without private details',()=>{
+ const worker=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const a=worker.indexOf('function publicPoliceContext('),b=worker.indexOf('function corsHeaders()',a);
+ const context=new Function(worker.slice(a,b)+';return publicPoliceContext')();
+ assert.deepEqual(context([{createdOn:'2026-12-13T00:15:00Z',text:'Politipatrulje kom over en slåsskamp på et privat arrangement på Rensvik. Patruljen fikk skilt partene før noen ble skadet. Privat adresse 12.'}],'orden'),{event_context:'Slåsskamp på privat arrangement',latest_context:'Partene ble skilt før noen ble skadet',latest_context_at:'2026-12-13T00:15:00.000Z'});
+ });
