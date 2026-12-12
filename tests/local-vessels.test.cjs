@@ -138,6 +138,7 @@ test('Kvikk requires exact MMSI and uses the local passenger vessel presentation
  assert.equal(found?.name,'Kvikk');
  assert.equal(found.category,'lokalferge');
  assert.equal(found.label,'Lokalt passasjerfartøy (Gripruta)');
+ assert.equal(found.photo,'images/vessels/kvikk.jpg');
  assert.equal(registry.identify({name:'KVIKK'}),null);
  assert.equal(registry.identify({...input,mmsi:'999999999'}),null);
  assert.equal(registry.identify({...input,name:'OTHER'}),null);

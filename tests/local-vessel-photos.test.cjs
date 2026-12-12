@@ -7,6 +7,8 @@ const source=fs.readFileSync(path.join(__dirname,'../vessel-photos.js'),'utf8');
 const registry=fs.readFileSync(path.join(__dirname,'../local-vessels.js'),'utf8');
 const cacheName=source.match(/const CACHE='([^']+)'/)[1];
 const vessels=[
+ {mmsi:'257398700',name:'KVIKK',file:'kvikk'},
+ {mmsi:'257812000',imo:'9367011',name:'BB ORCA',file:'bb-orca'},
  {mmsi:'257037570',name:'AQUA KING',file:'aqua-king'},
  {mmsi:'259014530',imo:'9923683',name:'MULTI ELECTRIC',file:'multi-electric'},
  {mmsi:'257096170',imo:'9894911',name:'FROEY JUNIOR',file:'froy-junior'},
@@ -80,7 +82,7 @@ function assertLocalCredit(node){
  assert.doesNotMatch(node.textContent,/Wikimedia|Commons|CC BY|undefined/);
 }
 
-test('all five identities render their own photographs and attribution in popup and detail',async()=>{
+test('all seven identities render their own photographs and attribution in popup and detail',async()=>{
  for(const v of vessels){
   const f=fixture(),p=f.popup(v),identity='vessel:'+v.mmsi,c=f.card(identity);
   await f.context.loadVesselPopupPhoto(v,p.popup);

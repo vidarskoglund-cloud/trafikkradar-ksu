@@ -4,7 +4,7 @@
 // positions, dimensions, coverage and movement continue to come from live AIS.
 const vessels=[
  {mmsi:'257398700',name:'Kvikk',aliases:['KVIKK'],
-  category:'lokalferge',label:'Lokalt passasjerfartøy (Gripruta)',photo:null},
+  category:'lokalferge',label:'Lokalt passasjerfartøy (Gripruta)',photo:'images/vessels/kvikk.jpg'},
  {mmsi:'257812000',imo:'9367011',name:'BB Orca',aliases:['BB ORCA'],
   category:'servicefartoy',label:'Avlusningsfartøy (havbruk)',photo:'images/vessels/bb-orca.jpg'},
  {mmsi:'257037570',name:'Aqua King',aliases:['AQUA KING'],
