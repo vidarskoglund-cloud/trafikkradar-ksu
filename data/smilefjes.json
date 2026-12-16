@@ -4,14 +4,14 @@
   "source": "Mattilsynet",
   "sourceUrl": "https://smilefjes.mattilsynet.no/",
   "license": "CC BY 4.0",
-  "sourceLastModified": "2026-12-15T03:18:23+00:00",
-  "fetchedAt": "2026-12-15T04:53:40.382554+00:00",
-  "sourceSha256": "805882ee4b0b71965744a2d7de5de67042641ca753848f0b8288b8b3a1b957f7",
-  "newestInspection": "2026-11-12",
+  "sourceLastModified": "2026-12-16T03:12:48+00:00",
+  "fetchedAt": "2026-12-16T14:25:57.684247+00:00",
+  "sourceSha256": "a568562c2b30c0dfdb239d9c12379a041667b35d92a5679db10ff946c47fdfef",
+  "newestInspection": "2026-12-15",
   "municipality": "1505",
   "candidateCount": 39,
-  "mappedCount": 35,
-  "omittedCount": 4,
+  "mappedCount": 36,
+  "omittedCount": 3,
   "places": [
     {
       "id": "Z1603160810474212024DIQTF_Tilsynsobjekt",
@@ -327,6 +327,21 @@
       "inspectionDate": "2026-11-11",
       "grade": 0,
       "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/lille_bistro_sticks.Z1611241003250953252BMOWM/",
+      "violationThemes": []
+    },
+    {
+      "id": "Z2510272059275450127NJABS_Tilsynsobjekt",
+      "inspectionId": "Z2601281100302650240QTJOO_TilsynAvtale",
+      "name": "McDonald’s Kristiansund",
+      "address": "Nordmørsveien 71",
+      "postalCode": "6517",
+      "postalPlace": "Kristiansund N",
+      "municipality": "1505",
+      "lat": 63.110399507112376,
+      "lon": 7.773937675693399,
+      "inspectionDate": "2026-01-28",
+      "grade": 0,
+      "restaurantUrl": "https://smilefjes.mattilsynet.no/spisested/kristiansund_n/mcdonalds_kristiansund.Z2510272059275450127NJABS/",
       "violationThemes": []
     },
     {
