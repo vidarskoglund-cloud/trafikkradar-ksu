@@ -3,6 +3,8 @@
 // Verified identities for the owner's photographs. This is presentation metadata:
 // positions, dimensions, coverage and movement continue to come from live AIS.
 const vessels=[
+ {mmsi:'259604000',imo:'9196735',name:'Fjordprinsessen',aliases:['FJORDPRINSESSEN'],
+  photo:'images/vessels/fjordprinsessen.jpg'},
  {mmsi:'258375000',imo:'9267596',name:'Ro Chief',aliases:['RO CHIEF'],
   category:'servicefartoy',label:'Brønnbåt (havbruk)',photo:'images/vessels/ro-chief.jpg'},
  {mmsi:'257086160',name:'Lilfix',aliases:['LILFIX'],

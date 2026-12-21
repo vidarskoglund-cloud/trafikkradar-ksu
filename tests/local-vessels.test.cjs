@@ -157,3 +157,25 @@ test('Framnæs accepts both verified name spellings but never a namesake',()=>{
  for(const name of ['FRAMNAES','FRAMNÆS']) assert.equal(registry.identify({mmsi:'257083000',name})?.photo,'images/vessels/framnaes.jpg');
  assert.equal(registry.identify({mmsi:'999999999',name:'FRAMNAES'}),null);
 });
+
+test('Fjordprinsessen uses its verified photograph without overriding its fast-ferry presentation',()=>{
+ const sample={mmsi:'259604000',imo:'9196735',name:'FJORDPRINSESSEN',category:'hurtigbat',course:93};
+ const found=registry.identify(sample);
+ assert.equal(found?.photo,'images/vessels/fjordprinsessen.jpg');
+ assert.equal(registry.identify({...sample,imo:0})?.photo,found.photo);
+ assert.equal(registry.identify({imo:sample.imo})?.photo,found.photo);
+ assert.equal(registry.identify({name:sample.name}),null);
+ assert.equal(registry.identify({...sample,mmsi:'999999999'}),null);
+ assert.equal(registry.identify({...sample,imo:'9999999'}),null);
+ assert.equal(registry.identify({...sample,name:'FJORDPRINSEN'}),null);
+ assert.equal(found.category,undefined);
+ assert.equal(found.label,undefined);
+ const photo=fs.readFileSync(path.join(__dirname,'..',found.photo));
+ assert.deepEqual([...photo.subarray(0,3)],[0xff,0xd8,0xff]);
+ const view=presentation();
+ const withPhoto=JSON.stringify(view.vesselIcon(sample));
+ const withLabel=view.vesselKind(sample);
+ delete view.KsuLocalVessels;
+ assert.equal(withPhoto,JSON.stringify(view.vesselIcon(sample)));
+ assert.equal(withLabel,view.vesselKind(sample));
+});
