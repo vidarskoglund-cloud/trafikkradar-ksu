@@ -26,12 +26,22 @@ Kristiansund Live er det nye profilnavnet for tidligere Kristiansund Trafikkrada
 - Ny avgrenset kandidat 11.12: offentlig forsvarsinformasjon under Lokale hendelser. AIS-type 35 får en dempet, kildeoppgitt typefarge i ordinær visning; ingen ny identifisering, dekning, fokus, sporing, varsling basert på posisjon eller Worker-endring. Offisielle kunngjøringer vedlikeholdes manuelt med kilde og gyldighet. CI/visuell kontroll gjenstår.
 - Eldre opplysninger beholdes som historikk der de er erstattet av dette checkpointet.
 
+## Nye fartøybilder – fast arbeidsflyt for alle chatter (12.12.2026)
+
+Når Vidar sender et eget fartøyfoto for Kristiansund LIVE, les først [Lokale fartøybilder – identitet, overføring og kontroll](docs/LOCAL-VESSEL-PHOTOS.md), spesielt «Verifisert overføringsbro fra vanlig ChatGPT til GitHub – 12.12.2026». Dette er den etablerte prosedyren, ikke en oppgave som skal løses på nytt for hvert bilde.
+
+- Kontroller eksisterende register, foto og åpne PR-er; verifiser MMSI/IMO, navn og type mot kilder før kobling. Bruk eksisterende kategori og bildefunksjon.
+- Klargjør JPEG uten EXIF, behold originalen og beregn lokal Git-objekthash. Bruk dokumentert filreferanse / privat midlertidig Drive-kopi / Base64 / Git Blob API dersom direkte binæroverføring ikke er tilgjengelig. Ikke be brukeren laste opp manuelt som første løsning.
+- Legg bildet i `images/vessels/`, oppdater `local-vessels.js`, skriptversjon og begge målrettede identitets- og fototestene. Krediter Vidar Skoglund. Kontroller tilbake-lest hash, rydd kun den midlertidige kopien, og kontroller PR og Pages. Skill publisering fra faktisk visuell kontroll.
+- BB Orca (#182) og MS Kvikk (#183) er konkrete referanser. Behold AIS-kilder, dekning, fokus, varsler og Worker uendret. Hvis en tilkobling mangler, dokumenter nøyaktig hvilket trinn som er blokkert, uten å hevde at bildet er publisert.
+
 ## Viktige lenker
 
 - [Publisert nettside](https://vidarskoglund-cloud.github.io/trafikkradar-ksu/)
 - [Systemoppsett – gjeldende kilde- og intervalloversikt](docs/SYSTEMOPPSETT.md)
 - [Driftskontroll – test og tilbakeføring](docs/DRIFTSKONTROLL.md)
 - [Utviklingsplan](docs/ROADMAP.md)
+- [Fartøybilder – fast prosedyre for nye bilder](docs/LOCAL-VESSEL-PHOTOS.md)
 - [Endringshistorikk – tidligere fullstendig START HER](docs/ENDRINGSHISTORIKK.md)
 - [#18 Stabilisering og driftssikkerhet](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/18)
 - [#19 Kodeoppdeling](https://github.com/vidarskoglund-cloud/trafikkradar-ksu/issues/19)
